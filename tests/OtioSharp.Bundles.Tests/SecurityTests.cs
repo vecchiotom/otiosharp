@@ -566,9 +566,16 @@ public class SecurityTests
         Assert.Equal(52, System.Runtime.InteropServices.Marshal.SizeOf(type));
         var expected = new Dictionary<string, int>
         {
-            ["FileAttributes"] = 0, ["CreationTimeLow"] = 4, ["LastAccessTimeLow"] = 12, ["LastWriteTimeLow"] = 20,
-            ["VolumeSerialNumber"] = 28, ["FileSizeHigh"] = 32, ["FileSizeLow"] = 36, ["NumberOfLinks"] = 40,
-            ["FileIndexHigh"] = 44, ["FileIndexLow"] = 48,
+            ["FileAttributes"] = 0,
+            ["CreationTimeLow"] = 4,
+            ["LastAccessTimeLow"] = 12,
+            ["LastWriteTimeLow"] = 20,
+            ["VolumeSerialNumber"] = 28,
+            ["FileSizeHigh"] = 32,
+            ["FileSizeLow"] = 36,
+            ["NumberOfLinks"] = 40,
+            ["FileIndexHigh"] = 44,
+            ["FileIndexLow"] = 48,
         };
         foreach (var (field, offset) in expected)
         {
