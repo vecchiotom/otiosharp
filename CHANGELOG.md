@@ -12,14 +12,15 @@ follow the git tags (`vX.Y.Z-preview.N`).
 ### Added
 
 - `OtioSharp.Adapters.Cmx3600`: a C# port of the OpenTimelineIO `cmx_3600` adapter that reads and
-  writes CMX 3600 EDL text, with a parity suite against the Python adapter.
+  writes CMX 3600 EDL text, with a parity suite against the Python adapter. The writer accepts tabs and refuses line breaks,
+  and the reader refuses nested compositions.
 - `OtioSharp.Adapters.Fcpx`: a C# port of the OpenTimelineIO `fcpx_xml` adapter that reads and
   writes FCPXML. It refuses with a named error where upstream silently drops content, and it
   bounds its input with `MaxBytes`, `MaxWork`, `MaxCopiedChars` and `MaxDistinctNames`. NTSC rates
   are read as integers, like upstream.
 - `OtioSharp.Bundles`: a C# port of the `otioz` and `otiod` adapters for `.otioz` and `.otiod`
   bundles, with limits against hostile archives and media confinement through `MediaRoots`
-  (`AllowAnyLocalFile` opts out). The native libraries target a glibc 2.28 floor, tested on 2.31.
+  (`AllowAnyLocalFile` opts out). The bundle code is tested on glibc 2.31, above the glibc 2.28 floor of the native libraries.
 - Read limits for EDL input: `MaxBytes` caps the input size and `MaxEvents` caps the event count.
 - README examples, a sample project, and a generated wiki with an API reference that is synced by
   a workflow.
@@ -30,7 +31,6 @@ follow the git tags (`vX.Y.Z-preview.N`).
 - **Breaking:** `OtioReadOptions.Default` is now an immutable shared instance with no setter, and
   the process-wide read settings are removed. Pass options on each call, or derive a copy:
   `OtioReadOptions.Default with { MaxDepth = 64 }`.
-- The EDL writer accepts tabs and refuses line breaks. The EDL reader refuses nested compositions.
 
 ## [0.1.0-preview.1]
 
