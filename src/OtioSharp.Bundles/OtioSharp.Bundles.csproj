@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <RootNamespace>OtioSharp.Bundles</RootNamespace>
+    <PackageId>OtioSharp.Bundles</PackageId>
+    <Description>OTIOZ and OTIOD file bundle adapters for OtioSharp: a C# port of the OpenTimelineIO otioz and otiod adapters that packs a timeline with its local media into a zip archive or a directory, and reads it back, without Python.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+  <Import Project="..\..\packaging\Packaging.props" />
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="" />
+    <InternalsVisibleTo Include="OtioSharp.Bundles.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OtioSharp\OtioSharp.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE fcpxml>
+
+<fcpxml version="1.8">
+    <resources>
+        <format id="r1" frameDuration="1/25s" name=""/>
+        <asset name="Nosrc" src="file:///tmp/Nosrc" format="r1" id="r2" duration="2/1s" start="0s" hasAudio="0" hasVideo="1"/>
+    </resources>
+    <asset-clip name="Nosrc" format="r1" ref="r2" duration="2/1s"/>
+    <project name="P" uid="">
+        <sequence duration="2/1s" format="r1">
+            <spine>
+                <clip name="Nosrc" offset="0s" duration="2/1s">
+                    <video offset="0s" ref="r2" duration="2/1s"/>
+                </clip>
+            </spine>
+        </sequence>
+    </project>
+</fcpxml>

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE fcpxml>
+
+<fcpxml version="1.8">
+    <resources>
+        <format id="r1" frameDuration="100/3000s" name=""/>
+        <asset name="IMG_0857" src="file:///Volumes/Media/otio/IMG_0857.MOV" format="r1" id="r2" duration="1022/15s" start="0s" hasAudio="1" hasVideo="1"/>
+        <asset name="IMG_0858" src="file:///Volumes/Media/otio/IMG_0858.MOV" format="r1" id="r3" duration="317/15s" start="0s" hasAudio="1" hasVideo="1"/>
+        <media name="compound_clip_1" id="r4">
+            <sequence duration="80/1s" format="r1">
+                <spine>
+                    <clip name="IMG_0233" offset="0s" duration="10/1s">
+                        <video offset="0s" ref="r5" duration="226/5s"/>
+                        <clip name="IMG_0233" offset="0s" duration="10/1s" lane="-1">
+                            <gap name="Gap" offset="0s" duration="226/5s">
+                                <audio offset="0s" ref="r5" duration="226/5s" lane="-1"/>
+                            </gap>
+                        </clip>
+                    </clip>
+                    <gap name="Gap" duration="30/1s" offset="10s" start="3600s">
+                        <clip name="IMG_0268" offset="3610s" duration="10/1s" lane="1">
+                            <video offset="0s" ref="r6" duration="553/15s"/>
+                        </clip>
+                        <clip name="IMG_0268" offset="108301/30s" duration="10/1s" lane="-1">
+                            <gap name="Gap" offset="0s" duration="553/15s">
+                                <audio offset="0s" ref="r6" duration="553/15s" lane="-1"/>
+                            </gap>
+                        </clip>
+                    </gap>
+                    <clip name="IMG_0857" offset="40s" duration="10/1s" start="157/30s">
+                        <video offset="0s" ref="r2" duration="1022/15s"/>
+                    </clip>
+                    <gap name="Gap" duration="10/1s" offset="50s" start="3600s"/>
+                    <clip name="IMG_0858" offset="60s" duration="10/1s">
+                        <video offset="0s" ref="r3" duration="317/15s"/>
+                    </clip>
+                </spine>
+            </sequence>
+        </media>
+        <asset name="IMG_0233" src="file:///Volumes/Media/otio/IMG_0233.MOV" format="r1" id="r5" duration="226/5s" start="0s" hasAudio="1" hasVideo="1"/>
+        <asset name="IMG_0268" src="file:///Volumes/Media/otio/IMG_0268.MOV" format="r1" id="r6" duration="553/15s" start="0s" hasAudio="1" hasVideo="1"/>
+    </resources>
+    <asset-clip name="IMG_0857" format="r1" ref="r2" duration="1022/15s">
+        <note>Truck in snow</note>
+        <keyword duration="204400/3000s" start="0s" value="snow"/>
+        <keyword duration="69400/3000s" start="43/3s" value="truck"/>
+        <metadata>
+            <md key="com.apple.proapps.studio.angle" value="B"/>
+        </metadata>
+    </asset-clip>
+    <asset-clip name="IMG_0858" format="r1" ref="r3" duration="317/15s"/>
+    <ref-clip name="compound_clip_1" duration="80/1s" ref="r4"/>
+</fcpxml>
