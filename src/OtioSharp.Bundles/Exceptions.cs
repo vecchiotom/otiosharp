@@ -41,7 +41,7 @@ public sealed class BundleLimitException : BundleException
     public string Limit { get; }
 }
 
-/// <summary>An archive entry or a media file is a symbolic link or another special file, which bundles never follow or create.</summary>
+/// <summary>An archive entry is a symbolic link or another special file, a media file is a symbolic link or reparse point (so is a parent directory when <see cref="BundleWriteOptions.MediaRoots"/> is set), or the platform cannot check files safely; bundles never follow or create links. A media path that names a special file such as a pipe or a device raises <see cref="NotAFileOnDiskException"/> instead.</summary>
 public sealed class BundleLinkException : BundleException
 {
     public BundleLinkException(string message, Exception? inner = null)

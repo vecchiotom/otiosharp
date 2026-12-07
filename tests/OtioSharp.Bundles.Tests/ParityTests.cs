@@ -64,10 +64,7 @@ public class ParityTests
         Assert.Equal(before, input.ToJson());
         if (entry.TryGetProperty("deviation", out _))
         {
-            var oracle = expect.GetProperty("entries").EnumerateArray().Select(item => item.GetString()!).Count(name => name.StartsWith("media/", StringComparison.Ordinal));
-            var ours = (format == "otioz" ? ZipEntries(target) : DirectoryEntries(target)).Count(name => name.StartsWith("media/", StringComparison.Ordinal));
-            Assert.Equal(2, oracle);
-            Assert.Equal(1, ours);
+            CheckDeduplicated(expect, format, target);
             return;
         }
 
@@ -89,6 +86,24 @@ public class ParityTests
         Assert.True(expectedContent.IsEquivalentTo(written), "content.otio differs from the Python adapter output");
     }
 
+    private static void CheckDeduplicated(JsonElement expect, string format, string target)
+    {
+        var oracleMedia = expect.GetProperty("entries").EnumerateArray().Select(item => item.GetString()!).Where(name => name.StartsWith("media/", StringComparison.Ordinal)).ToList();
+        var ourMedia = (format == "otioz" ? ZipEntries(target) : DirectoryEntries(target)).Where(name => name.StartsWith("media/", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2, oracleMedia.Count);
+        var stored = Assert.Single(ourMedia);
+        Assert.Contains(stored, oracleMedia);
+        Assert.Equal(File.ReadAllBytes(Path.Combine(Fixtures.Directory_, stored["media/".Length..])), ReadBytes(format, target, stored));
+        var expectedContent = File.ReadAllText(Fixtures.PathOf(expect.GetProperty("content").GetString()!));
+        foreach (var name in oracleMedia)
+        {
+            expectedContent = expectedContent.Replace("\"" + name + "\"", "\"" + stored + "\"", StringComparison.Ordinal);
+        }
+
+        var written = format == "otioz" ? OtioBundle.ReadOtioz(target) : OtioBundle.ReadOtiod(target);
+        Assert.True(OtioObject.ReadString(Substitute(expectedContent)).IsEquivalentTo(written), "content.otio differs from the Python adapter output beyond the deduplicated reference");
+    }
+
     private static void CheckError(JsonElement entry, JsonElement expect, Action write, string format, string target)
     {
         var python = expect.GetProperty("python").GetString();
@@ -98,7 +113,9 @@ public class ParityTests
             write();
             var urls = Fixtures.TargetUrls(format == "otioz" ? OtioBundle.ReadOtioz(target) : OtioBundle.ReadOtiod(target));
             Assert.Single(urls.Distinct());
-            Assert.Single(format == "otioz" ? ZipEntries(target) : DirectoryEntries(target), name => name.StartsWith("media/", StringComparison.Ordinal));
+            var stored = Assert.Single(format == "otioz" ? ZipEntries(target) : DirectoryEntries(target), name => name.StartsWith("media/", StringComparison.Ordinal));
+            Assert.Equal(File.ReadAllBytes(Path.Combine(Fixtures.Directory_, stored["media/".Length..])), ReadBytes(format, target, stored));
+            Assert.Equal(stored, urls[0]);
             return;
         }
 
@@ -122,11 +139,29 @@ public class ParityTests
 
     private static void CheckReadDirectory(JsonElement entry, Sandbox sandbox)
     {
-        var directory = sandbox.NewDirectory("bundle.otiod");
+        var options = entry.GetProperty("options");
+        var name = options.TryGetProperty("bundle_directory", out var custom) ? custom.GetString()! : "bundle.otiod";
+        var directory = sandbox.NewDirectory(name);
         File.Copy(Fixtures.PathOf(entry.GetProperty("input").GetString()!), Path.Combine(directory, "content.otio"));
-        var absolute = entry.GetProperty("options").GetProperty("absolute_media_reference_paths").GetBoolean();
+        var absolute = options.GetProperty("absolute_media_reference_paths").GetBoolean();
         var result = OtioBundle.ReadOtiod(directory, new BundleReadOptions { AbsoluteMediaReferencePaths = absolute });
-        CheckRead(entry, result, MediaUrls.FileUrl(directory));
+        var bundleUrl = MediaUrls.FileUrl(directory);
+        if (entry.GetProperty("expect").TryGetProperty("bundle_url_tail", out var tail))
+        {
+            var ours = bundleUrl[(bundleUrl.LastIndexOf('/') + 1)..];
+            Assert.Equal(tail.GetString(), Uri.UnescapeDataString(ours));
+            Assert.DoesNotContain('#', ours);
+            if (!OperatingSystem.IsWindows())
+            {
+                var form = entry.GetProperty("expect").GetProperty("bundle_url_form").GetString()!;
+                Assert.StartsWith(form[..form.IndexOf("{path}", StringComparison.Ordinal)], bundleUrl, StringComparison.Ordinal);
+                Assert.Equal(form.Replace("{path}", directory, StringComparison.Ordinal), Uri.UnescapeDataString(bundleUrl));
+            }
+
+            Assert.All(Fixtures.TargetUrls(result), url => Assert.StartsWith(bundleUrl + "/media/", url, StringComparison.Ordinal));
+        }
+
+        CheckRead(entry, result, bundleUrl);
     }
 
     private static void CheckRead(JsonElement entry, OtioObject result, string? bundleUrl)

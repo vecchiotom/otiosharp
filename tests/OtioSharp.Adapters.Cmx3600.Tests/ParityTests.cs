@@ -11,8 +11,18 @@ public class ParityTests
         ["NotSupportedError"] = typeof(EdlNotSupportedException),
     };
 
+    private static readonly Dictionary<string, Type> InternalPythonErrors = new()
+    {
+        ["TypeError"] = typeof(EdlNotSupportedException),
+        ["AttributeError"] = typeof(EdlNotSupportedException),
+        ["IndexError"] = typeof(EdlNotSupportedException),
+        ["ZeroDivisionError"] = typeof(EdlNotSupportedException),
+        ["ValueError"] = typeof(EdlNotSupportedException),
+    };
+
     private static readonly Dictionary<string, Type> KnownDeviations = new()
     {
+        ["write.transition_before_gap"] = typeof(EdlTimecodeException),
         ["read.inline_error_bad_frame_number"] = typeof(EdlTimecodeException),
         ["read.timecode_mismatch_rate24"] = typeof(EdlTimecodeException),
         ["read.inline_error_bad_timecode"] = typeof(EdlTimecodeException),
@@ -133,6 +143,11 @@ public class ParityTests
             {
                 Assert.Equal(parity.ExpectMessage, error!.Message);
             }
+        }
+        else
+        {
+            Assert.True(InternalPythonErrors.TryGetValue(parity.ExpectPython!, out var mapped), $"The Python error '{parity.ExpectPython}' of {parity.Id} has no expected exception type.");
+            Assert.IsType(mapped!, error);
         }
     }
 }

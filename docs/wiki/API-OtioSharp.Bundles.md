@@ -7,7 +7,7 @@
 | [`BundleFormatException`](#bundleformatexception) | sealed class | The archive or directory is not a well formed bundle: not a zip file, no content.otio, a size that disagrees with its header, a duplicate or unexpected entry, or an unsupported version. |
 | [`BundleLimitException`](#bundlelimitexception) | sealed class | A limit of `BundleLimits` was exceeded. |
 | [`BundleLimits`](#bundlelimits) | sealed class | Limits that protect against hostile archives and runaway media sets. The shared `Default` instance is immutable; derive another with `Default with { MaxEntries = 1000 }`. |
-| [`BundleLinkException`](#bundlelinkexception) | sealed class | An archive entry or a media file is a symbolic link or another special file, which bundles never follow or create. |
+| [`BundleLinkException`](#bundlelinkexception) | sealed class | An archive entry is a symbolic link or another special file, a media file is a symbolic link or reparse point (so is a parent directory when `MediaRoots` is set), or the platform cannot check files safely; bundles never follow or create links. A media path that names a special file such as a pipe or a device raises `NotAFileOnDiskException` instead. |
 | [`BundleMediaOutsideRootException`](#bundlemediaoutsiderootexception) | sealed class | A media file lies outside every directory of `MediaRoots`. |
 | [`BundleNameCollisionException`](#bundlenamecollisionexception) | sealed class | Two different media files would get the same name inside the bundle. |
 | [`BundleReadOptions`](#bundlereadoptions) | sealed class | Options for reading a bundle. |
@@ -98,7 +98,7 @@ Limits that protect against hostile archives and runaway media sets. The shared 
 public sealed class BundleLinkException : BundleException
 ```
 
-An archive entry or a media file is a symbolic link or another special file, which bundles never follow or create.
+An archive entry is a symbolic link or another special file, a media file is a symbolic link or reparse point (so is a parent directory when `MediaRoots` is set), or the platform cannot check files safely; bundles never follow or create links. A media path that names a special file such as a pipe or a device raises `NotAFileOnDiskException` instead.
 
 ### Constructors
 

@@ -20,9 +20,16 @@ internal static class XmlLoader
 
     internal static XElem LoadStream(Stream stream, FcpxReadOptions options)
     {
-        if (stream.CanSeek && stream.Length - stream.Position > options.MaxBytes)
+        try
         {
-            throw TooLarge(options);
+            if (stream.CanSeek && stream.Length - stream.Position > options.MaxBytes)
+            {
+                throw TooLarge(options);
+            }
+        }
+        catch (Exception error) when (error is ObjectDisposedException or NotSupportedException)
+        {
+            throw new FcpxParseException("io-error", "The input could not be read: " + Text.Truncate(error.Message), error);
         }
 
         var bounded = new BoundedStream(stream, options);
@@ -56,7 +63,7 @@ internal static class XmlLoader
         {
             throw new FcpxParseException("malformed-xml", "The XML is not well formed: " + Text.Truncate(error.Message), error);
         }
-        catch (IOException error)
+        catch (Exception error) when (error is IOException or ObjectDisposedException or NotSupportedException)
         {
             throw new FcpxParseException("io-error", "The input could not be read: " + Text.Truncate(error.Message), error);
         }

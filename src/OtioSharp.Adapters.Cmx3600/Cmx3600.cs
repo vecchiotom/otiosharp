@@ -36,7 +36,7 @@ public static class Cmx3600
         using var buffer = new MemoryStream();
         var chunk = new byte[81920];
         int read;
-        while ((read = stream.Read(chunk, 0, chunk.Length)) > 0)
+        while ((read = ReadChunk(() => stream.Read(chunk, 0, chunk.Length))) > 0)
         {
             if (buffer.Length + read > effective.MaxBytes)
             {
@@ -58,7 +58,7 @@ public static class Cmx3600
         var text = new StringBuilder();
         var chunk = new char[81920];
         int read;
-        while ((read = reader.Read(chunk, 0, chunk.Length)) > 0)
+        while ((read = ReadChunk(() => reader.Read(chunk, 0, chunk.Length))) > 0)
         {
             if (text.Length + read > effective.MaxBytes)
             {
@@ -90,6 +90,18 @@ public static class Cmx3600
         }
 
         return effective;
+    }
+
+    private static int ReadChunk(Func<int> read)
+    {
+        try
+        {
+            return read();
+        }
+        catch (Exception error) when (error is IOException or ObjectDisposedException or NotSupportedException)
+        {
+            throw new EdlParseException("The EDL could not be read from the stream or reader: " + error.Message, error);
+        }
     }
 
     private static EdlParseException TooLarge(Cmx3600ReadOptions options) =>
