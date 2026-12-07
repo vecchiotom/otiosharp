@@ -3,7 +3,10 @@ using System.Security.Cryptography;
 
 namespace OtioSharp.Bundles;
 
-internal sealed record PlannedMedia(string EntryName, string SourcePath, long Length);
+internal sealed record PlannedMedia(string EntryName, string SourcePath, long Length, FileIdentity? Identity, string[]? Roots, Action<string>? BeforeOpen)
+{
+    internal FileStream? Open() => NoFollowFile.OpenRead(SourcePath, Roots, BeforeOpen, Identity, out _);
+}
 
 internal sealed class MediaPlan
 {
@@ -48,6 +51,7 @@ internal static class MediaPlanner
         var roots = options.MediaRoots?.Select(Path.GetFullPath).ToArray();
         var references = new Dictionary<string, List<ExternalReference>>(PathComparer);
         var invalid = new HashSet<string>(PathComparer);
+        var identities = new Dictionary<string, FileIdentity?>(PathComparer);
         var replaced = 0;
 
         foreach (var clip in ClipsOf(result))
@@ -84,9 +88,14 @@ internal static class MediaPlanner
                 if (!references.ContainsKey(target) && !invalid.Contains(target))
                 {
                     CheckSource(target, roots);
-                    if (!File.Exists(target))
+                    using var probe = NoFollowFile.OpenRead(target, roots, options.BeforeOpen, null, out var identity);
+                    if (probe is null)
                     {
                         invalid.Add(target);
+                    }
+                    else
+                    {
+                        identities[target] = identity;
                     }
                 }
 
@@ -112,7 +121,7 @@ internal static class MediaPlanner
             }
         }
 
-        var media = Arrange(references, options);
+        var media = Arrange(references, options, roots, identities);
         CheckLimits(media, options.Limits);
         foreach (var item in media)
         {
@@ -150,10 +159,10 @@ internal static class MediaPlanner
 
     private sealed record Arranged(PlannedMedia Entry, List<ExternalReference> References);
 
-    private static List<Arranged> Arrange(Dictionary<string, List<ExternalReference>> references, BundleWriteOptions options)
+    private static List<Arranged> Arrange(Dictionary<string, List<ExternalReference>> references, BundleWriteOptions options, string[]? roots, Dictionary<string, FileIdentity?> identities)
     {
         var sources = references.Keys.Select(path => new { Path = path, Length = new FileInfo(path).Length, Name = EntryNames.ValidateFileName(System.IO.Path.GetFileName(path)) }).ToList();
-        var canonical = options.DeduplicateIdenticalFiles ? Canonical(sources.Select(source => (source.Path, source.Length)).ToList()) : new Dictionary<string, string>(PathComparer);
+        var canonical = options.DeduplicateIdenticalFiles ? Canonical(sources.Select(source => (source.Path, source.Length)).ToList(), options, roots, identities) : new Dictionary<string, string>(PathComparer);
         var representatives = new List<(string Path, long Length, string Name, List<ExternalReference> References)>();
         var indexByPath = new Dictionary<string, int>(PathComparer);
         foreach (var source in sources)
@@ -185,7 +194,7 @@ internal static class MediaPlanner
                 chosen = Renamed(name, used);
             }
 
-            arranged.Add(new Arranged(new PlannedMedia(OtioBundle.MediaDirectoryName + "/" + chosen, path, length), list));
+            arranged.Add(new Arranged(new PlannedMedia(OtioBundle.MediaDirectoryName + "/" + chosen, path, length, identities[path], roots, options.BeforeOpen), list));
         }
 
         return arranged;
@@ -208,7 +217,7 @@ internal static class MediaPlanner
         throw new BundleNameCollisionException("No free name was found for a media file: " + EntryNames.Printable(name));
     }
 
-    private static Dictionary<string, string> Canonical(List<(string Path, long Length)> sources)
+    private static Dictionary<string, string> Canonical(List<(string Path, long Length)> sources, BundleWriteOptions options, string[]? roots, Dictionary<string, FileIdentity?> identities)
     {
         var map = new Dictionary<string, string>(PathComparer);
         foreach (var group in sources.GroupBy(source => source.Length).Where(group => group.Count() > 1))
@@ -216,7 +225,7 @@ internal static class MediaPlanner
             var byHash = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var source in group)
             {
-                var hash = Convert.ToHexString(HashOf(source.Path));
+                var hash = Convert.ToHexString(HashOf(source.Path, options, roots, identities[source.Path]));
                 if (byHash.TryGetValue(hash, out var first))
                 {
                     map[source.Path] = first;
@@ -231,9 +240,10 @@ internal static class MediaPlanner
         return map;
     }
 
-    private static byte[] HashOf(string path)
+    private static byte[] HashOf(string path, BundleWriteOptions options, string[]? roots, FileIdentity? identity)
     {
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var stream = NoFollowFile.OpenRead(path, roots, options.BeforeOpen, identity, out _)
+            ?? throw new NotAFileOnDiskException($"The media file '{EntryNames.Printable(path)}' changed while it was being checked.");
         return SHA256.HashData(stream);
     }
 

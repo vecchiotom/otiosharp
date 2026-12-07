@@ -129,6 +129,8 @@ public sealed record BundleWriteOptions
     /// <summary>The archive limits applied to the media set. Default <see cref="BundleLimits.Default"/>.</summary>
     public BundleLimits Limits { get; init; } = BundleLimits.Default;
 
+    internal Action<string>? BeforeOpen { get; init; }
+
     /// <summary>When true, nothing is written and the result reports what would be written (upstream <c>dryrun</c>). Default false.</summary>
     public bool DryRun { get; init; }
 }

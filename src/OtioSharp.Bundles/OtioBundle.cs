@@ -128,18 +128,9 @@ public static class OtioBundle
         }
 
         var content = Path.Combine(root, ContentFileName);
-        if (LinkCheck.IsLink(content))
-        {
-            throw new BundleLinkException($"{ContentFileName} is a symbolic link, which is never followed.");
-        }
-
-        if (!File.Exists(content))
-        {
-            throw new BundleFormatException($"The directory has no {ContentFileName}.");
-        }
-
         OtioObject result;
-        using (var stream = new FileStream(content, FileMode.Open, FileAccess.Read, FileShare.Read))
+        using (var stream = NoFollowFile.OpenRead(content, null, null, null, out _)
+            ?? throw new BundleFormatException($"The directory has no {ContentFileName}."))
         {
             result = OtioObject.ReadStream(stream, options.ContentOptions);
         }
@@ -350,7 +341,8 @@ public static class OtioBundle
 
     private static void CopyChecked(PlannedMedia media, Stream output)
     {
-        using var source = new FileStream(media.SourcePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var source = media.Open()
+            ?? throw new NotAFileOnDiskException($"The media file '{EntryNames.Printable(media.SourcePath)}' changed while it was being copied.");
         var buffer = new byte[81920];
         long copied = 0;
         int read;

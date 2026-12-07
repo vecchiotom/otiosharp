@@ -419,6 +419,79 @@ public class SecurityTests
     }
 
     [Fact]
+    public void AFileSwappedForALinkBetweenPlanAndCopyIsRefusedAndNothingIsCopied()
+    {
+        using var sandbox = new Sandbox();
+        var media = sandbox.Combine("shot.png");
+        File.Copy(Path.Combine(Fixtures.Directory_, Fixtures.Dark), media);
+        var secret = sandbox.Combine("secret.txt");
+        File.WriteAllText(secret, "secret");
+        var opens = 0;
+        var options = Fixtures.Options() with
+        {
+            BeforeOpen = path =>
+            {
+                if (++opens == 2 && path == media)
+                {
+                    File.Delete(media);
+                    File.CreateSymbolicLink(media, secret);
+                }
+            },
+        };
+        if (!TryLinkFile(sandbox.Combine("probe"), secret))
+        {
+            return;
+        }
+
+        Assert.Throws<BundleLinkException>(() => OtioBundle.WriteOtioz(Fixtures.TimelineWith(MediaUrls.FileUrl(media)), sandbox.Combine("out.otioz"), options));
+        Assert.False(File.Exists(sandbox.Combine("out.otioz")));
+        Assert.Equal(2, opens);
+    }
+
+    [Fact]
+    public void AFileSwappedForAnotherFileBetweenPlanAndCopyIsRefusedOnWindows()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var sandbox = new Sandbox();
+        var media = sandbox.Combine("shot.png");
+        File.Copy(Path.Combine(Fixtures.Directory_, Fixtures.Dark), media);
+        var opens = 0;
+        var options = Fixtures.Options() with
+        {
+            BeforeOpen = path =>
+            {
+                if (++opens == 2 && path == media)
+                {
+                    File.Delete(media);
+                    File.Copy(Path.Combine(Fixtures.Directory_, Fixtures.Light), media);
+                }
+            },
+        };
+        Assert.Throws<NotAFileOnDiskException>(() => OtioBundle.WriteOtioz(Fixtures.TimelineWith(MediaUrls.FileUrl(media)), sandbox.Combine("out.otioz"), options));
+        Assert.False(File.Exists(sandbox.Combine("out.otioz")));
+    }
+
+    [Fact]
+    public void HardLinkedAndRegularMediaAreAccepted()
+    {
+        using var sandbox = new Sandbox();
+        var original = sandbox.Combine("original.png");
+        File.Copy(Path.Combine(Fixtures.Directory_, Fixtures.Dark), original);
+        var hard = sandbox.Combine("hard.png");
+        if (!TryHardLink(hard, original))
+        {
+            return;
+        }
+
+        var result = OtioBundle.WriteOtioz(Fixtures.TimelineWith(MediaUrls.FileUrl(hard)), sandbox.Combine("out.otioz"), Fixtures.Options());
+        Assert.Equal(["media/hard.png"], result.MediaEntries);
+    }
+
+    [Fact]
     public void MediaRootsConfineWhichFilesAreCopied()
     {
         using var sandbox = new Sandbox();
@@ -560,6 +633,24 @@ public class SecurityTests
         {
             Assert.Throws<BundleUnsafePathException>(() => EntryNames.SplitPath(name, true, out _));
         }
+    }
+
+    [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.Cdecl)]
+    private delegate int LinkFunction([System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.LPUTF8Str)] string existing, [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.LPUTF8Str)] string created);
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool CreateHardLinkW(string created, string existing, IntPtr security);
+
+    private static bool TryHardLink(string created, string existing)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return CreateHardLinkW(created, existing, IntPtr.Zero);
+        }
+
+        var export = System.Runtime.InteropServices.NativeLibrary.GetExport(System.Runtime.InteropServices.NativeLibrary.GetMainProgramHandle(), "link");
+        return System.Runtime.InteropServices.Marshal.GetDelegateForFunctionPointer<LinkFunction>(export)(existing, created) == 0;
     }
 
     private static bool TryLink(string link, string target)
