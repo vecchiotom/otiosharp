@@ -1,3 +1,4 @@
+// Derived from the OpenTimelineIO cmx_3600 adapter, Copyright Contributors to the OpenTimelineIO project, Apache-2.0.
 using System.Text.RegularExpressions;
 
 namespace OtioSharp.Adapters.Cmx3600;
@@ -63,7 +64,7 @@ internal static class EdlComments
         if (Cmx3600Metadata(clip) is { } cmx && cmx.TryGetValue("reel", out var storedReel) && PyCompat.IsTruthy(storedReel))
         {
             var stored = PyCompat.FormatValue(storedReel);
-            PyCompat.RejectLineBreaks(stored, "reel name");
+            PyCompat.RejectLineBreaks(stored, "reel name", allowTab: false);
             return stored;
         }
 
@@ -101,7 +102,7 @@ internal static class EdlComments
             }
         }
 
-        PyCompat.RejectLineBreaks(reel, "reel name");
+        PyCompat.RejectLineBreaks(reel, "reel name", allowTab: false);
         return reel;
     }
 

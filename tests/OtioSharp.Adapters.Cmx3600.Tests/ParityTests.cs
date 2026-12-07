@@ -20,6 +20,8 @@ public class ParityTests
         ["read.inline_error_split_truncated"] = typeof(EdlParseException),
     };
 
+    private static readonly HashSet<string> MessageDeviations = ["write.time_effect"];
+
     public static IEnumerable<object[]> ReadIds() => ParityManifest.ReadIds();
 
     public static IEnumerable<object[]> WriteIds() => ParityManifest.WriteIds();
@@ -127,6 +129,10 @@ public class ParityTests
         else if (ErrorTypes.TryGetValue(parity.ExpectPython!, out var expectedType))
         {
             Assert.IsType(expectedType, error);
+            if (!MessageDeviations.Contains(parity.Id))
+            {
+                Assert.Equal(parity.ExpectMessage, error!.Message);
+            }
         }
     }
 }

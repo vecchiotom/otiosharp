@@ -1,3 +1,4 @@
+// Derived from the OpenTimelineIO cmx_3600 adapter, Copyright Contributors to the OpenTimelineIO project, Apache-2.0.
 using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Text;
@@ -89,7 +90,7 @@ internal static class PyCompat
 
     internal static bool IsAsciiDigit(char character) => character is >= '0' and <= '9';
 
-    internal static void RejectLineBreaks(string? value, string field)
+    internal static void RejectLineBreaks(string? value, string field, bool allowTab = true)
     {
         if (value is null)
         {
@@ -98,7 +99,7 @@ internal static class PyCompat
 
         foreach (var character in value)
         {
-            if (character is '\r' or '\n' or '\u0085' or '\u2028' or '\u2029' || char.IsControl(character))
+            if (character is '\r' or '\n' or '\u0085' or '\u2028' or '\u2029' || (char.IsControl(character) && !(allowTab && character == '\t')))
             {
                 throw new EdlNotSupportedException(
                     $"The {field} contains a line break or control character (U+{(int)character:X4}) that would corrupt the EDL.");

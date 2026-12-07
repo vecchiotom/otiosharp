@@ -1,3 +1,4 @@
+// Derived from the OpenTimelineIO cmx_3600 adapter, Copyright Contributors to the OpenTimelineIO project, Apache-2.0.
 using System.Globalization;
 
 namespace OtioSharp.Adapters.Cmx3600;
@@ -229,11 +230,20 @@ internal static class EdlWriter
             var previous = index > 0 ? children[index - 1] : null;
             if (previous is Transition transition)
             {
+                if (child is not (Clip or Gap))
+                {
+                    throw new EdlNotSupportedException($"A transition must be followed by a clip or gap; found a {child.SchemaName}.");
+                }
+
                 events.Add(new DissolveEvent(events.Count > 0 ? events[^1] : null, transition, (Item)child, stack, video, rate, style, reelNameLength));
             }
             else if (child is Clip clip && clip.Enabled)
             {
                 events.Add(new CutEvent(clip, stack, video, rate, style, reelNameLength));
+            }
+            else if (child is not (Clip or Gap))
+            {
+                throw new EdlNotSupportedException($"The track contains a {child.SchemaName}; only clips, gaps and transitions are supported.");
             }
         }
 
@@ -281,6 +291,6 @@ internal static class EdlWriter
     }
 
     private static Item NeighbourItem(OtioList<Composable> children, int index, string position) =>
-        children[index] as Item
+        (children[index] is Clip or Gap ? (Item)children[index] : (Item?)null)
         ?? throw new EdlNotSupportedException($"A transition must have a clip or gap {position} it; found a {children[index].SchemaName}.");
 }

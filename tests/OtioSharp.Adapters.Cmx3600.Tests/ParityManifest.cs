@@ -9,7 +9,8 @@ public sealed record ParityCase(
     JsonElement Options,
     string ExpectType,
     string? ExpectFile,
-    string? ExpectPython)
+    string? ExpectPython,
+    string? ExpectMessage)
 {
     public override string ToString() => Id;
 }
@@ -64,7 +65,8 @@ internal static class ParityManifest
                 entry.GetProperty("options").Clone(),
                 type,
                 type == "error" ? null : expect.GetProperty("file").GetString(),
-                type == "error" ? expect.GetProperty("python").GetString() : null));
+                type == "error" ? expect.GetProperty("python").GetString() : null,
+                type == "error" ? expect.GetProperty("message").GetString() : null));
         }
 
         return cases;

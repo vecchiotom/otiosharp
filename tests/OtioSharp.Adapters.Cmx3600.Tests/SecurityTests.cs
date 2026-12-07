@@ -10,7 +10,7 @@ public class SecurityTests
 
     public static IEnumerable<object[]> Fields() =>
         new[] { "title", "clip name", "url", "comment", "marker name", "marker color", "stored reel", "reference name", "asc sat", "asc sop" }
-            .SelectMany(field => new[] { "\n", "\r", "\u0085", "\u2028", "\u2029", "\u0007", "\t" }.Select(value => new object[] { field, value }));
+            .SelectMany(field => new[] { "\n", "\r", "\u0085", "\u2028", "\u2029", "\u0007" }.Select(value => new object[] { field, value }));
 
     [Theory]
     [MemberData(nameof(Fields))]
@@ -69,6 +69,60 @@ public class SecurityTests
 
         var options = new Cmx3600WriteOptions { ReelNameLength = field == "stored reel" ? 8 : null };
         Assert.Throws<EdlNotSupportedException>(() => Cmx3600.Write(timeline, options));
+    }
+
+    [Fact]
+    public void Tabs_in_names_survive_a_read_then_write_but_not_in_reels()
+    {
+        var timeline = Read(Header + "* FROM CLIP NAME:  a\tb\n* SOME\tNOTE\n");
+        var text = Write(timeline);
+        Assert.Contains("a\tb", text);
+        Assert.Contains("* SOME\tNOTE", text);
+
+        var clip = MakeClip("c", "/x.mov", 0, 24, "bad\treel");
+        Assert.Throws<EdlNotSupportedException>(() => Write(MakeTimeline("t", clip)));
+    }
+
+    [Fact]
+    public void Nested_compositions_and_misplaced_transitions_are_named_errors()
+    {
+        Clip Fresh() => MakeClip("c", "/x.mov", 0, 24);
+        var nested = MakeTimeline("t", Fresh(), new Stack { SourceRange = Range(0, 24) });
+        Assert.Throws<EdlNotSupportedException>(() => Write(nested));
+
+        var transitionThenStack = MakeTimeline("t", Fresh(), MakeTransition(0, 6), new Stack { SourceRange = Range(0, 24) });
+        Assert.Throws<EdlNotSupportedException>(() => Write(transitionThenStack));
+
+        var stackThenTransition = MakeTimeline("t", new Stack { SourceRange = Range(0, 24) }, MakeTransition(6, 0), Fresh());
+        Assert.Throws<EdlNotSupportedException>(() => Write(stackThenTransition));
+    }
+
+    [Fact]
+    public void Input_size_and_event_count_are_capped()
+    {
+        var text = Header + Header.Replace("001", "002").Replace("00:00:00:00 00:00:01:00 00:00:00:00 00:00:01:00", "00:00:00:00 00:00:01:00 00:00:01:00 00:00:02:00");
+        Assert.Throws<EdlParseException>(() => Cmx3600.ReadString(text, new Cmx3600ReadOptions { MaxBytes = 50 }));
+        Assert.Throws<EdlParseException>(() => Cmx3600.ReadString(text, new Cmx3600ReadOptions { MaxEvents = 1 }));
+        Assert.Throws<EdlParseException>(() => Cmx3600.Read(new StringReader(text), new Cmx3600ReadOptions { MaxBytes = 50 }));
+        using (var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(text)))
+        {
+            Assert.Throws<EdlParseException>(() => Cmx3600.ReadStream(stream, new Cmx3600ReadOptions { MaxBytes = 50 }));
+        }
+
+        var path = Path.Combine(Path.GetTempPath(), "otiosharp-" + Guid.NewGuid().ToString("N") + ".edl");
+        try
+        {
+            File.WriteAllText(path, text);
+            Assert.Throws<EdlParseException>(() => Cmx3600.ReadFile(path, new Cmx3600ReadOptions { MaxBytes = 50 }));
+            Assert.Equal(2, Cmx3600.ReadFile(path, new Cmx3600ReadOptions { MaxEvents = 2 }).FindClips().Count);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => Cmx3600.ReadString(text, new Cmx3600ReadOptions { MaxBytes = 0 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Cmx3600.ReadString(text, new Cmx3600ReadOptions { MaxEvents = 0 }));
     }
 
     [Fact]

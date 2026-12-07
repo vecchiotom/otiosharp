@@ -1,3 +1,4 @@
+// Derived from the OpenTimelineIO cmx_3600 adapter, Copyright Contributors to the OpenTimelineIO project, Apache-2.0.
 
 namespace OtioSharp.Adapters.Cmx3600;
 
@@ -14,9 +15,12 @@ internal sealed class EdlParser
 
     private readonly Dictionary<string, Track> tracksByName = [];
     private readonly bool ignoreTimecodeMismatch;
+    private readonly int maxEvents;
+    private int events;
 
-    internal EdlParser(string edl, double rate, bool ignoreTimecodeMismatch)
+    internal EdlParser(string edl, double rate, bool ignoreTimecodeMismatch, int maxEvents = int.MaxValue)
     {
+        this.maxEvents = maxEvents;
         this.ignoreTimecodeMismatch = ignoreTimecodeMismatch;
         Timeline = new Timeline();
         ParseEdl(edl, rate);
@@ -39,6 +43,11 @@ internal sealed class EdlParser
 
     private void AddClip(string line, List<string> comments, double rate, string? transitionLine = null)
     {
+        if (++events > maxEvents)
+        {
+            throw new EdlParseException($"The EDL has more than {maxEvents} events.");
+        }
+
         var commentHandler = new CommentHandler(comments);
         var clipHandler = new ClipHandler(line, commentHandler.Handled, rate, transitionLine);
         var clip = clipHandler.Clip;
@@ -158,7 +167,10 @@ internal sealed class EdlParser
     }
 
     private static string Describe(RationalTime time) =>
-        $"RationalTime({PyCompat.FloatRepr(time.Value)}, {PyCompat.FloatRepr(time.Rate)})";
+        $"RationalTime({Short(time.Value)}, {Short(time.Rate)})";
+
+    private static string Short(double number) =>
+        number.ToString("G6", System.Globalization.CultureInfo.InvariantCulture).Replace('E', 'e');
 
     private static double ParseSpeed(string motion)
     {

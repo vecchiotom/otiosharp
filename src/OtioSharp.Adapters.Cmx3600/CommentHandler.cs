@@ -1,3 +1,4 @@
+// Derived from the OpenTimelineIO cmx_3600 adapter, Copyright Contributors to the OpenTimelineIO project, Apache-2.0.
 using System.Text.RegularExpressions;
 
 namespace OtioSharp.Adapters.Cmx3600;

@@ -1,3 +1,4 @@
+// Derived from the OpenTimelineIO cmx_3600 adapter, Copyright Contributors to the OpenTimelineIO project, Apache-2.0.
 namespace OtioSharp.Adapters.Cmx3600;
 
 /// <summary>The comment style written for media references. It mirrors the upstream <c>style</c> argument.</summary>
@@ -47,6 +48,12 @@ public sealed record Cmx3600ReadOptions
 
     /// <summary>When true, record timecode that overlaps or disagrees with the source duration is repaired instead of raising <see cref="EdlParseException"/>.</summary>
     public bool IgnoreTimecodeMismatch { get; init; }
+
+    /// <summary>The largest input accepted, in bytes of UTF-8. Larger input throws <see cref="EdlParseException"/> before it is split into lines. Default 64 MiB.</summary>
+    public long MaxBytes { get; init; } = 64L * 1024 * 1024;
+
+    /// <summary>The largest number of event lines accepted. More events throw <see cref="EdlParseException"/>. Default 1,000,000.</summary>
+    public int MaxEvents { get; init; } = 1_000_000;
 }
 
 /// <summary>Options for writing an EDL. Names follow the upstream adapter arguments.</summary>

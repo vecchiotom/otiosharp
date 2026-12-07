@@ -1,3 +1,4 @@
+// Derived from the OpenTimelineIO cmx_3600 adapter, Copyright Contributors to the OpenTimelineIO project, Apache-2.0.
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -6,38 +7,104 @@ namespace OtioSharp.Adapters.Cmx3600;
 /// <summary>Reads and writes CMX 3600 edit decision lists as OtioSharp timelines. A port of the OpenTimelineIO cmx_3600 adapter.</summary>
 public static class Cmx3600
 {
-    /// <summary>Reads EDL text. An <see cref="EdlParseException"/>, <see cref="EdlTimecodeException"/> or <see cref="OtioException"/> is thrown when the text cannot be read; nothing is skipped silently.</summary>
+    /// <summary>Reads EDL text. An <see cref="EdlParseException"/>, <see cref="EdlTimecodeException"/> or <see cref="OtioException"/> is thrown when the text cannot be read; nothing is skipped silently. Text larger than <see cref="Cmx3600ReadOptions.MaxBytes"/> is refused before it is split.</summary>
     public static Timeline ReadString(string edl, Cmx3600ReadOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(edl);
+        var effective = Validate(options);
+        if ((long)edl.Length * 3 > effective.MaxBytes && Encoding.UTF8.GetByteCount(edl) > effective.MaxBytes)
+        {
+            throw TooLarge(effective);
+        }
+
+        return Parse(edl, effective);
+    }
+
+    /// <summary>Reads an EDL file, decoded as UTF-8 (a byte order mark selects the matching encoding). The size is checked against <see cref="Cmx3600ReadOptions.MaxBytes"/> while reading, never loading more than the limit.</summary>
+    public static Timeline ReadFile(string path, Cmx3600ReadOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        return ReadStream(stream, options);
+    }
+
+    /// <summary>Reads EDL text from a stream, decoded as UTF-8, reading at most <see cref="Cmx3600ReadOptions.MaxBytes"/> bytes.</summary>
+    public static Timeline ReadStream(Stream stream, Cmx3600ReadOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        var effective = Validate(options);
+        using var buffer = new MemoryStream();
+        var chunk = new byte[81920];
+        int read;
+        while ((read = stream.Read(chunk, 0, chunk.Length)) > 0)
+        {
+            if (buffer.Length + read > effective.MaxBytes)
+            {
+                throw TooLarge(effective);
+            }
+
+            buffer.Write(chunk, 0, read);
+        }
+
+        using var reader = new StreamReader(new MemoryStream(buffer.GetBuffer(), 0, (int)buffer.Length), Encoding.UTF8, true);
+        return Parse(reader.ReadToEnd(), effective);
+    }
+
+    /// <summary>Reads EDL text from a reader, refusing more than <see cref="Cmx3600ReadOptions.MaxBytes"/> characters.</summary>
+    public static Timeline Read(TextReader reader, Cmx3600ReadOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(reader);
+        var effective = Validate(options);
+        var text = new StringBuilder();
+        var chunk = new char[81920];
+        int read;
+        while ((read = reader.Read(chunk, 0, chunk.Length)) > 0)
+        {
+            if (text.Length + read > effective.MaxBytes)
+            {
+                throw TooLarge(effective);
+            }
+
+            text.Append(chunk, 0, read);
+        }
+
+        return ReadString(text.ToString(), effective);
+    }
+
+    private static Cmx3600ReadOptions Validate(Cmx3600ReadOptions? options)
+    {
         var effective = options ?? new Cmx3600ReadOptions();
         if (!double.IsFinite(effective.Rate) || effective.Rate <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(options), effective.Rate, "The rate must be a positive finite number.");
         }
 
+        if (effective.MaxBytes <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), effective.MaxBytes, "MaxBytes must be positive.");
+        }
+
+        if (effective.MaxEvents <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), effective.MaxEvents, "MaxEvents must be positive.");
+        }
+
+        return effective;
+    }
+
+    private static EdlParseException TooLarge(Cmx3600ReadOptions options) =>
+        new($"The EDL is larger than the limit of {options.MaxBytes} bytes.");
+
+    private static Timeline Parse(string edl, Cmx3600ReadOptions options)
+    {
         try
         {
-            return new EdlParser(edl, effective.Rate, effective.IgnoreTimecodeMismatch).Timeline;
+            return new EdlParser(edl, options.Rate, options.IgnoreTimecodeMismatch, options.MaxEvents).Timeline;
         }
         catch (RegexMatchTimeoutException error)
         {
             throw new EdlParseException("A line took too long to match and was refused.", error);
         }
-    }
-
-    /// <summary>Reads an EDL file, decoded as UTF-8 (a byte order mark selects the matching encoding).</summary>
-    public static Timeline ReadFile(string path, Cmx3600ReadOptions? options = null)
-    {
-        ArgumentNullException.ThrowIfNull(path);
-        return ReadString(File.ReadAllText(path, Encoding.UTF8), options);
-    }
-
-    /// <summary>Reads EDL text from a reader.</summary>
-    public static Timeline Read(TextReader reader, Cmx3600ReadOptions? options = null)
-    {
-        ArgumentNullException.ThrowIfNull(reader);
-        return ReadString(reader.ReadToEnd(), options);
     }
 
     /// <summary>Writes the first track of the timeline as EDL text. The timeline passed in is not modified.</summary>
@@ -63,6 +130,10 @@ public static class Cmx3600
         catch (RegexMatchTimeoutException error)
         {
             throw new EdlNotSupportedException("A value took too long to match and was refused.", error);
+        }
+        catch (InvalidCastException error)
+        {
+            throw new EdlNotSupportedException("The timeline contains an object whose schema OtioSharp does not model.", error);
         }
     }
 

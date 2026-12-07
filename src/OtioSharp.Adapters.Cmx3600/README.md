@@ -40,6 +40,15 @@ generators, multi-track channel shorthands, and NTSC drop-frame timecode (`;` se
 All derive from `EdlException`. Nothing is skipped or repaired silently, except when
 `IgnoreTimecodeMismatch` is set, which is the documented repair mode.
 
+## Limits and differences from upstream
+
+- Reading refuses input over `Cmx3600ReadOptions.MaxBytes` (default 64 MiB) and more than
+  `MaxEvents` events (default 1,000,000), with `EdlParseException`. Files and streams are read with a
+  bounded buffer.
+- Writing refuses line breaks and control characters in any value (tabs are allowed except in reel
+  names), and refuses tracks that contain nested compositions or a transition next to one. The
+  upstream adapter silently drops such children; this port raises `EdlNotSupportedException`.
+
 ## Parity
 
 The behavior is checked against the Python adapter run as an oracle, never at run time. See

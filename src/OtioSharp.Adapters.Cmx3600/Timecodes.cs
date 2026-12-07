@@ -1,3 +1,4 @@
+// Derived from the OpenTimelineIO cmx_3600 adapter, Copyright Contributors to the OpenTimelineIO project, Apache-2.0.
 namespace OtioSharp.Adapters.Cmx3600;
 
 internal static class Timecodes

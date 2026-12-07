@@ -1,3 +1,4 @@
+// Derived from the OpenTimelineIO cmx_3600 adapter, Copyright Contributors to the OpenTimelineIO project, Apache-2.0.
 namespace OtioSharp.Adapters.Cmx3600;
 
 /// <summary>The base type of every error the CMX 3600 adapter raises for its own reasons.</summary>
