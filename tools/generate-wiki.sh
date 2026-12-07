@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$root"
+
+dotnet build src/OtioSharp/OtioSharp.csproj --configuration Release --framework net10.0 -p:MinVerSkip=true
+assemblies=(src/OtioSharp/bin/Release/net10.0/OtioSharp.dll)
+
+adapter=src/OtioSharp.Adapters.Cmx3600/OtioSharp.Adapters.Cmx3600.csproj
+if [ -f "$adapter" ]; then
+  dotnet build "$adapter" --configuration Release --framework net10.0 -p:MinVerSkip=true
+  assemblies+=(src/OtioSharp.Adapters.Cmx3600/bin/Release/net10.0/OtioSharp.Adapters.Cmx3600.dll)
+fi
+
+rm -f docs/wiki/API-*.md
+dotnet run --project tools/WikiGen --configuration Release -- --out docs/wiki "${assemblies[@]}"

@@ -11,23 +11,101 @@ OpenTimelineIO project. See `NOTICE`.
 
 ## Install
 
-    dotnet add package OtioSharp
+    dotnet add package OtioSharp --prerelease
 
 `OtioSharp` depends on one native runtime package per platform (`OtioSharp.Native.<rid>`), so the
-right library is restored automatically. Packages are currently published as `0.1.0-preview.N`;
-pass `--prerelease` to `dotnet add package`.
+right library is restored automatically. Packages are currently published as `0.1.0-preview.N`.
 
-## Quickstart
+## Example usage
 
-```csharp
-using OtioSharp;
+Install the package. It restores the native library for your platform.
 
-using var timeline = OtioObject.ReadFile("simple_cut.otio");
-string json = timeline.ToJson();
-
-using var copy = OtioObject.ReadString(json);
-Console.WriteLine(OtioObject.NativeVersion);
+```bash
+dotnet add package OtioSharp --prerelease
 ```
+
+The snippets below assume `using OtioSharp;`. They are built and run as tests from
+`samples/Examples`, and a test fails when this file drifts from that source.
+
+### Read a file
+
+```csharp readme:read-file
+using var timeline = (Timeline)OtioObject.ReadFile("simple_cut.otio");
+Console.WriteLine($"{timeline.Name}: {timeline.Duration.ToSeconds()} s");
+```
+
+### Walk the timeline
+
+A timeline holds a `Stack` of tracks; each track holds clips, gaps and transitions. `RangeOfChildAtIndex`
+gives the range a child covers inside its track.
+
+```csharp readme:walk-timeline
+using var timeline = (Timeline)OtioObject.ReadFile("simple_cut.otio");
+foreach (var child in timeline.Tracks.Children)
+{
+    if (child is not Track track)
+    {
+        continue;
+    }
+
+    Console.WriteLine($"{track.Name} ({track.Kind})");
+    for (var i = 0; i < track.Children.Count; i++)
+    {
+        if (track.Children[i] is Clip clip)
+        {
+            var range = track.RangeOfChildAtIndex(i);
+            Console.WriteLine($"  {clip.Name} starts at {range.StartTime.ToTimecode(24)} for {range.Duration.Value} frames");
+        }
+    }
+}
+```
+
+### Build a timeline and write it
+
+```csharp readme:build-and-write
+using var timeline = new Timeline { Name = "my cut" };
+var track = new Track { Name = "V1", Kind = "Video" };
+timeline.Tracks.Children.Add(track);
+
+var clip = new Clip
+{
+    Name = "shot 1",
+    SourceRange = new TimeRange(new RationalTime(10, 24), new RationalTime(48, 24)),
+    MediaReference = new ExternalReference
+    {
+        TargetUrl = "file:///media/shot1.mov",
+        AvailableRange = new TimeRange(new RationalTime(0, 24), new RationalTime(240, 24)),
+    },
+};
+track.Children.Add(clip);
+
+File.WriteAllText("my_cut.otio", timeline.ToJson());
+Console.WriteLine($"duration: {timeline.Duration.ToSeconds()} s");
+```
+
+### Read and write an EDL
+
+The CMX 3600 adapter ships as a separate package, `OtioSharp.Adapters.Cmx3600`, and needs
+`using OtioSharp.Adapters.Cmx3600;`.
+
+```csharp readme:edl
+using var timeline = new Timeline { Name = "my cut" };
+var track = new Track { Name = "V1", Kind = "Video" };
+timeline.Tracks.Children.Add(track);
+track.Children.Add(new Clip
+{
+    Name = "shot 1",
+    SourceRange = new TimeRange(new RationalTime(86400, 24), new RationalTime(48, 24)),
+    MediaReference = new ExternalReference { TargetUrl = "file:///media/shot1.mov" },
+});
+
+File.WriteAllText("cut.edl", Cmx3600.Write(timeline, new Cmx3600WriteOptions { Style = Cmx3600Style.Avid }));
+
+using var fromEdl = Cmx3600.ReadFile("cut.edl", new Cmx3600ReadOptions { Rate = 24 });
+Console.WriteLine($"{fromEdl.FindClips().Count} clip, {fromEdl.Duration.ToSeconds()} s");
+```
+
+More guides are on the [wiki](https://github.com/vecchiotom/otiosharp/wiki); the sources are in `docs/wiki`.
 
 ## EDL adapter
 
@@ -79,6 +157,10 @@ The API reference is generated with docfx (`docs/index.md`, `docfx.json`). Build
     dotnet tool restore
     dotnet docfx metadata docfx.json
     dotnet docfx build docfx.json --warningsAsErrors
+
+The wiki pages live in `docs/wiki` and are published to the repository wiki by the `wiki`
+workflow on each release tag. Regenerate the API reference pages locally with
+`tools/generate-wiki.sh`.
 
 ## Build from source
 

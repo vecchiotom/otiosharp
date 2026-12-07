@@ -13,12 +13,14 @@ public abstract class MetadataObject : OtioObject
     {
     }
 
+    /// <summary>The name of the object.</summary>
     public string Name
     {
         get => GetString("name");
         set => SetString("name", value);
     }
 
+    /// <summary>The free-form metadata dictionary of the object.</summary>
     public IDictionary<string, object?> Metadata => new OtioDictionary(this, "metadata");
 }
 
@@ -35,13 +37,17 @@ public abstract class Composable : MetadataObject
     {
     }
 
+    /// <summary>The composition that holds this object, or null.</summary>
     public Composition? Parent => GetObject<Composition>("parent");
 
+    /// <summary>The duration of the object.</summary>
     public RationalTime Duration => GetTime("duration")!.Value;
 
+    /// <summary>The range this object covers in its parent.</summary>
     public TimeRange RangeInParent => GetRange("range_in_parent")
         ?? throw new InvalidOperationException("The object has no parent.");
 
+    /// <summary>The trimmed range in the parent, or null when it has no parent.</summary>
     public TimeRange? TrimmedRangeInParent => GetRange("trimmed_range_in_parent");
 }
 
@@ -58,29 +64,37 @@ public abstract class Item : Composable
     {
     }
 
+    /// <summary>The part of the media used, or null to use the whole available range.</summary>
     public TimeRange? SourceRange
     {
         get => GetRange("source_range");
         set => SetRange("source_range", value);
     }
 
+    /// <summary>Whether the object takes part in playback and rendering.</summary>
     public bool Enabled
     {
         get => GetBool("enabled");
         set => SetBool("enabled", value);
     }
 
+    /// <summary>The range of media available.</summary>
     public TimeRange AvailableRange => GetRange("available_range")!.Value;
 
+    /// <summary>The source range when set, otherwise the available range.</summary>
     public TimeRange TrimmedRange => GetRange("trimmed_range")!.Value;
 
+    /// <summary>The trimmed range including transition overlaps.</summary>
     public TimeRange VisibleRange => GetRange("visible_range")!.Value;
 
+    /// <summary>The effects applied to the item.</summary>
     public OtioList<Effect> Effects => new(this, "effects");
 
+    /// <summary>The markers on the item.</summary>
     public OtioList<Marker> Markers => new(this, "markers");
 }
 
+/// <summary>Empty time in a track.</summary>
 public sealed class Gap : Item
 {
     public Gap()
@@ -94,6 +108,7 @@ public sealed class Gap : Item
     }
 }
 
+/// <summary>A segment of media in a track.</summary>
 public sealed class Clip : Item
 {
     public Clip()
@@ -106,6 +121,7 @@ public sealed class Clip : Item
     {
     }
 
+    /// <summary>The media the clip points at.</summary>
     public MediaReference? MediaReference
     {
         get => GetObject<MediaReference>("media_reference");
@@ -115,6 +131,7 @@ public sealed class Clip : Item
     /// <summary>The named media references of this clip (Clip.2). Setting <see cref="ActiveMediaReferenceKey"/> to a key outside the map throws.</summary>
     public OtioMediaReferences MediaReferences => new(this);
 
+    /// <summary>The key of the active entry in <see cref="MediaReferences"/>.</summary>
     public string ActiveMediaReferenceKey
     {
         get => GetString("active_media_reference_key");
@@ -135,16 +152,20 @@ public abstract class Composition : Item
     {
     }
 
+    /// <summary>The children, in order.</summary>
     public OtioList<Composable> Children => new(this, "children");
 
+    /// <summary>The range the child at <paramref name="index"/> covers inside this composition.</summary>
     public TimeRange RangeOfChildAtIndex(int index)
     {
         using var pin = Pin();
         return RangeOfChild(pin.Handle, index);
     }
 
+    /// <summary>Every clip below this object.</summary>
     public IEnumerable<Clip> EachClip() => FindClips();
 
+    /// <summary>Every clip below this object, optionally limited to a search range and to direct children.</summary>
     public IReadOnlyList<Clip> FindClips(TimeRange? searchRange = null, bool shallowSearch = false) =>
         FindClipsCore(searchRange, shallowSearch);
 
@@ -157,6 +178,7 @@ public abstract class Composition : Item
     }
 }
 
+/// <summary>A composition whose children play at the same time.</summary>
 public sealed class Stack : Composition
 {
     public Stack()
@@ -170,6 +192,7 @@ public sealed class Stack : Composition
     }
 }
 
+/// <summary>A composition whose children play one after another.</summary>
 public sealed class Track : Composition
 {
     public Track()
@@ -182,6 +205,7 @@ public sealed class Track : Composition
     {
     }
 
+    /// <summary>The kind of track, such as "Video" or "Audio".</summary>
     public string Kind
     {
         get => GetString("kind");
@@ -189,6 +213,7 @@ public sealed class Track : Composition
     }
 }
 
+/// <summary>The root of an edit: a stack of tracks with an optional global start time.</summary>
 public sealed class Timeline : MetadataObject
 {
     public Timeline()
@@ -201,26 +226,32 @@ public sealed class Timeline : MetadataObject
     {
     }
 
+    /// <summary>The stack of tracks.</summary>
     public Stack Tracks
     {
         get => GetObject<Stack>("tracks")!;
         set => SetObject("tracks", value);
     }
 
+    /// <summary>The timecode of the first frame, or null.</summary>
     public RationalTime? GlobalStartTime
     {
         get => GetTime("global_start_time");
         set => SetTime("global_start_time", value);
     }
 
+    /// <summary>The duration of the object.</summary>
     public RationalTime Duration => GetTime("duration")!.Value;
 
+    /// <summary>Every clip below this object.</summary>
     public IEnumerable<Clip> EachClip() => FindClips();
 
+    /// <summary>Every clip below this object, optionally limited to a search range and to direct children.</summary>
     public IReadOnlyList<Clip> FindClips(TimeRange? searchRange = null, bool shallowSearch = false) =>
         FindClipsCore(searchRange, shallowSearch);
 }
 
+/// <summary>A transition between two neighbouring items.</summary>
 public sealed class Transition : Composable
 {
     public Transition()
@@ -233,18 +264,21 @@ public sealed class Transition : Composable
     {
     }
 
+    /// <summary>The kind of transition, such as "SMPTE_Dissolve".</summary>
     public string TransitionType
     {
         get => GetString("transition_type");
         set => SetString("transition_type", value);
     }
 
+    /// <summary>The time the transition extends before the cut.</summary>
     public RationalTime InOffset
     {
         get => GetTime("in_offset")!.Value;
         set => SetTime("in_offset", value);
     }
 
+    /// <summary>The time the transition extends after the cut.</summary>
     public RationalTime OutOffset
     {
         get => GetTime("out_offset")!.Value;
@@ -252,6 +286,7 @@ public sealed class Transition : Composable
     }
 }
 
+/// <summary>A named range with a color and comment.</summary>
 public sealed class Marker : MetadataObject
 {
     public Marker()
@@ -264,18 +299,21 @@ public sealed class Marker : MetadataObject
     {
     }
 
+    /// <summary>The marker color name.</summary>
     public string Color
     {
         get => GetString("color");
         set => SetString("color", value);
     }
 
+    /// <summary>The marker comment.</summary>
     public string Comment
     {
         get => GetString("comment");
         set => SetString("comment", value);
     }
 
+    /// <summary>The range the marker covers.</summary>
     public TimeRange MarkedRange
     {
         get => GetRange("marked_range")!.Value;
@@ -283,6 +321,7 @@ public sealed class Marker : MetadataObject
     }
 }
 
+/// <summary>An effect applied to an item.</summary>
 public class Effect : MetadataObject
 {
     public Effect()
@@ -300,12 +339,14 @@ public class Effect : MetadataObject
     {
     }
 
+    /// <summary>The name of the effect.</summary>
     public string EffectName
     {
         get => GetString("effect_name");
         set => SetString("effect_name", value);
     }
 
+    /// <summary>Whether the object takes part in playback and rendering.</summary>
     public bool Enabled
     {
         get => GetBool("enabled");
@@ -327,6 +368,7 @@ public class TimeEffect : Effect
     }
 }
 
+/// <summary>A constant speed change.</summary>
 public class LinearTimeWarp : TimeEffect
 {
     public LinearTimeWarp()
@@ -344,6 +386,7 @@ public class LinearTimeWarp : TimeEffect
     {
     }
 
+    /// <summary>The speed factor; 2 plays twice as fast.</summary>
     public double TimeScalar
     {
         get => GetDouble("time_scalar");
@@ -351,6 +394,7 @@ public class LinearTimeWarp : TimeEffect
     }
 }
 
+/// <summary>Holds a single frame.</summary>
 public sealed class FreezeFrame : LinearTimeWarp
 {
     public FreezeFrame()
@@ -364,6 +408,7 @@ public sealed class FreezeFrame : LinearTimeWarp
     }
 }
 
+/// <summary>A reference to the media a clip plays.</summary>
 public abstract class MediaReference : MetadataObject
 {
     private protected MediaReference(string schemaName)
@@ -376,6 +421,7 @@ public abstract class MediaReference : MetadataObject
     {
     }
 
+    /// <summary>The range of media available.</summary>
     public TimeRange? AvailableRange
     {
         get => GetRange("available_range");
@@ -383,6 +429,7 @@ public abstract class MediaReference : MetadataObject
     }
 }
 
+/// <summary>Media that lives at a URL.</summary>
 public sealed class ExternalReference : MediaReference
 {
     public ExternalReference()
@@ -395,6 +442,7 @@ public sealed class ExternalReference : MediaReference
     {
     }
 
+    /// <summary>The URL of the media.</summary>
     public string TargetUrl
     {
         get => GetString("target_url");
@@ -402,6 +450,7 @@ public sealed class ExternalReference : MediaReference
     }
 }
 
+/// <summary>Media that is not available.</summary>
 public sealed class MissingReference : MediaReference
 {
     public MissingReference()
@@ -415,6 +464,7 @@ public sealed class MissingReference : MediaReference
     }
 }
 
+/// <summary>Media made by a generator, such as color bars.</summary>
 public sealed class GeneratorReference : MediaReference
 {
     public GeneratorReference()
@@ -427,22 +477,29 @@ public sealed class GeneratorReference : MediaReference
     {
     }
 
+    /// <summary>The kind of generator.</summary>
     public string GeneratorKind
     {
         get => GetString("generator_kind");
         set => SetString("generator_kind", value);
     }
 
+    /// <summary>The generator parameters.</summary>
     public IDictionary<string, object?> Parameters => new OtioDictionary(this, "parameters");
 }
 
+/// <summary>What to do when a frame of an image sequence is missing.</summary>
 public enum MissingFramePolicy
 {
+    /// <summary>Fail.</summary>
     Error = 0,
+    /// <summary>Repeat the previous frame.</summary>
     Hold = 1,
+    /// <summary>Use a black frame.</summary>
     Black = 2,
 }
 
+/// <summary>A numbered sequence of image files.</summary>
 public sealed class ImageSequenceReference : MediaReference
 {
     public ImageSequenceReference()
@@ -455,48 +512,56 @@ public sealed class ImageSequenceReference : MediaReference
     {
     }
 
+    /// <summary>The URL of the directory that holds the images.</summary>
     public string TargetUrlBase
     {
         get => GetString("target_url_base");
         set => SetString("target_url_base", value);
     }
 
+    /// <summary>The text before the frame number in a file name.</summary>
     public string NamePrefix
     {
         get => GetString("name_prefix");
         set => SetString("name_prefix", value);
     }
 
+    /// <summary>The text after the frame number in a file name, including the extension.</summary>
     public string NameSuffix
     {
         get => GetString("name_suffix");
         set => SetString("name_suffix", value);
     }
 
+    /// <summary>The frame number of the first image.</summary>
     public int StartFrame
     {
         get => (int)GetInt("start_frame");
         set => SetInt("start_frame", value);
     }
 
+    /// <summary>The step between frame numbers.</summary>
     public int FrameStep
     {
         get => (int)GetInt("frame_step");
         set => SetInt("frame_step", value);
     }
 
+    /// <summary>The frame rate of the sequence.</summary>
     public double Rate
     {
         get => GetDouble("rate");
         set => SetDouble("rate", value);
     }
 
+    /// <summary>The number of digits the frame number is padded to.</summary>
     public int FrameZeroPadding
     {
         get => (int)GetInt("frame_zero_padding");
         set => SetInt("frame_zero_padding", value);
     }
 
+    /// <summary>What to do when a frame of an image sequence is missing.</summary>
     public MissingFramePolicy MissingFramePolicy
     {
         get => (MissingFramePolicy)GetInt("missing_frame_policy");
@@ -504,6 +569,7 @@ public sealed class ImageSequenceReference : MediaReference
     }
 }
 
+/// <summary>A plain collection of objects.</summary>
 public sealed class SerializableCollection : MetadataObject
 {
     public SerializableCollection()
@@ -516,10 +582,13 @@ public sealed class SerializableCollection : MetadataObject
     {
     }
 
+    /// <summary>The children, in order.</summary>
     public OtioList<OtioObject> Children => new(this, "children");
 
+    /// <summary>Every clip below this object.</summary>
     public IEnumerable<Clip> EachClip() => FindClips();
 
+    /// <summary>Every clip below this object, optionally limited to a search range and to direct children.</summary>
     public IReadOnlyList<Clip> FindClips(TimeRange? searchRange = null, bool shallowSearch = false) =>
         FindClipsCore(searchRange, shallowSearch);
 }
@@ -532,8 +601,10 @@ public sealed class UnknownSchema : OtioObject
     {
     }
 
+    /// <summary>The schema name found in the document.</summary>
     public string OriginalSchemaName => GetString("original_schema_name");
 
+    /// <summary>The schema version found in the document.</summary>
     public int OriginalSchemaVersion => (int)GetInt("original_schema_version");
 }
 

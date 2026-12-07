@@ -15,6 +15,7 @@ public sealed class OtioList<T> : IList<T>
         this.key = key;
     }
 
+    /// <summary>The number of entries.</summary>
     public unsafe int Count
     {
         get
@@ -27,6 +28,7 @@ public sealed class OtioList<T> : IList<T>
         }
     }
 
+    /// <summary>Always false.</summary>
     public bool IsReadOnly => false;
 
     public unsafe T this[int index]
@@ -46,8 +48,10 @@ public sealed class OtioList<T> : IList<T>
         }
     }
 
+    /// <summary>Adds an entry.</summary>
     public void Add(T item) => Insert(Count, item);
 
+    /// <summary>Inserts an entry at an index.</summary>
     public unsafe void Insert(int index, T item)
     {
         ArgumentNullException.ThrowIfNull(item);
@@ -57,6 +61,7 @@ public sealed class OtioList<T> : IList<T>
         error.ThrowIfFailed(NativeMethods.ListInsert(pin.Handle, key, index, child.Handle, &error));
     }
 
+    /// <summary>Removes the entry at an index.</summary>
     public unsafe void RemoveAt(int index)
     {
         using var pin = owner.Pin();
@@ -64,6 +69,7 @@ public sealed class OtioList<T> : IList<T>
         error.ThrowIfFailed(NativeMethods.ListRemove(pin.Handle, key, index, &error));
     }
 
+    /// <summary>Removes every entry.</summary>
     public unsafe void Clear()
     {
         using var pin = owner.Pin();
@@ -71,6 +77,7 @@ public sealed class OtioList<T> : IList<T>
         error.ThrowIfFailed(NativeMethods.ListClear(pin.Handle, key, &error));
     }
 
+    /// <summary>The index of an entry, or -1.</summary>
     public int IndexOf(T item)
     {
         var count = Count;
@@ -86,8 +93,10 @@ public sealed class OtioList<T> : IList<T>
         return -1;
     }
 
+    /// <summary>Whether the time or range lies inside this range.</summary>
     public bool Contains(T item) => IndexOf(item) >= 0;
 
+    /// <summary>Removes an entry.</summary>
     public bool Remove(T item)
     {
         var index = IndexOf(item);
@@ -100,6 +109,7 @@ public sealed class OtioList<T> : IList<T>
         return true;
     }
 
+    /// <summary>Copies the entries to an array.</summary>
     public void CopyTo(T[] array, int arrayIndex)
     {
         for (var i = 0; i < Count; i++)
@@ -108,6 +118,7 @@ public sealed class OtioList<T> : IList<T>
         }
     }
 
+    /// <summary>Enumerates the entries.</summary>
     public IEnumerator<T> GetEnumerator()
     {
         var count = Count;

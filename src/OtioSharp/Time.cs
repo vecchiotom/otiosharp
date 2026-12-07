@@ -5,8 +5,11 @@ namespace OtioSharp;
 /// <summary>Controls drop-frame handling when formatting timecode.</summary>
 public enum DropFrameMode
 {
+    /// <summary>Use drop-frame for 29.97 and 59.94 rates, non-drop otherwise.</summary>
     InferFromRate = -1,
+    /// <summary>Never use drop-frame.</summary>
     ForceNo = 0,
+    /// <summary>Always use drop-frame.</summary>
     ForceYes = 1,
 }
 
@@ -20,22 +23,31 @@ public readonly record struct RationalTime(double Value, double Rate) : ICompara
     /// <summary>Hash of the time in seconds rounded to microseconds; values that compare equal hash alike except at rounding boundaries.</summary>
     public override int GetHashCode() => Math.Round(Value / Rate, 6).GetHashCode();
 
+    /// <summary>The time 0 at a rate of 1.</summary>
     public static RationalTime Zero => new(0, 1);
 
+    /// <summary>The time in seconds.</summary>
     public double ToSeconds() => ValueRescaledTo(1);
 
+    /// <summary>The value expressed at <paramref name="newRate"/>.</summary>
     public double ValueRescaledTo(double newRate) => newRate == Rate ? Value : Value * newRate / Rate;
 
+    /// <summary>This time expressed at another rate.</summary>
     public RationalTime RescaledTo(double newRate) => new(ValueRescaledTo(newRate), newRate);
 
+    /// <summary>This time expressed at another rate.</summary>
     public RationalTime RescaledTo(RationalTime other) => RescaledTo(other.Rate);
 
+    /// <summary>Creates a time from seconds.</summary>
     public static RationalTime FromSeconds(double seconds) => new(seconds, 1);
 
+    /// <summary>Creates a time from a frame number at a rate.</summary>
     public static RationalTime FromFrames(double frame, double rate) => new(frame, rate);
 
+    /// <summary>The value truncated to a whole frame number.</summary>
     public int ToFrames() => (int)Value;
 
+    /// <summary>Whether the two times differ by no more than <paramref name="delta"/> seconds.</summary>
     public bool AlmostEqual(RationalTime other, double delta = 0) =>
         Math.Abs(ValueRescaledTo(other.Rate) - other.Value) <= delta;
 
@@ -59,11 +71,13 @@ public readonly record struct RationalTime(double Value, double Rate) : ICompara
 
     public int CompareTo(RationalTime other) => (Value / Rate).CompareTo(other.Value / other.Rate);
 
+    /// <summary>The duration between a start and an exclusive end time.</summary>
     public static RationalTime DurationFromStartEndTime(RationalTime start, RationalTime endExclusive) =>
         endExclusive.Rate == start.Rate
             ? new RationalTime(endExclusive.Value - start.Value, start.Rate)
             : new RationalTime(endExclusive.ValueRescaledTo(start.Rate) - start.Value, start.Rate);
 
+    /// <summary>Formats the time as a SMPTE timecode string at <paramref name="rate"/>.</summary>
     public unsafe string ToTimecode(double rate, DropFrameMode dropFrame = DropFrameMode.InferFromRate)
     {
         NativeError error = default;
@@ -83,6 +97,7 @@ public readonly record struct RationalTime(double Value, double Rate) : ICompara
         }
     }
 
+    /// <summary>Parses a SMPTE timecode string at <paramref name="rate"/>.</summary>
     public static unsafe RationalTime FromTimecode(string timecode, double rate)
     {
         ArgumentNullException.ThrowIfNull(timecode);
@@ -108,8 +123,10 @@ public readonly record struct TimeRange(RationalTime StartTime, RationalTime Dur
     /// <summary>A constant: the tolerant equality cannot be paired with a finer hash.</summary>
     public override int GetHashCode() => 0;
 
+    /// <summary>The first time after the range.</summary>
     public RationalTime EndTimeExclusive => Duration + StartTime.RescaledTo(Duration);
 
+    /// <summary>The last time inside the range.</summary>
     public RationalTime EndTimeInclusive
     {
         get
@@ -126,9 +143,11 @@ public readonly record struct TimeRange(RationalTime StartTime, RationalTime Dur
         }
     }
 
+    /// <summary>Creates a range from a start and an exclusive end time.</summary>
     public static TimeRange FromStartEndTime(RationalTime start, RationalTime endExclusive) =>
         new(start, RationalTime.DurationFromStartEndTime(start, endExclusive));
 
+    /// <summary>The smallest range that contains this range and <paramref name="other"/>.</summary>
     public TimeRange ExtendedBy(TimeRange other)
     {
         var start = StartTime < other.StartTime ? StartTime : other.StartTime;
@@ -136,20 +155,24 @@ public readonly record struct TimeRange(RationalTime StartTime, RationalTime Dur
         return FromStartEndTime(start, end);
     }
 
+    /// <summary>Whether the time or range lies inside this range.</summary>
     public bool Contains(RationalTime time) => StartTime <= time && time < EndTimeExclusive;
 
+    /// <summary>Whether the time or range lies inside this range.</summary>
     public bool Contains(TimeRange other, double epsilonSeconds = DefaultEpsilonSeconds)
     {
         var (thisStart, thisEnd, otherStart, otherEnd) = Seconds(other);
         return otherStart - thisStart >= epsilonSeconds && thisEnd - otherEnd >= epsilonSeconds;
     }
 
+    /// <summary>Whether the range overlaps <paramref name="other"/>.</summary>
     public bool Overlaps(TimeRange other, double epsilonSeconds = DefaultEpsilonSeconds)
     {
         var (thisStart, thisEnd, otherStart, otherEnd) = Seconds(other);
         return otherStart - thisStart >= epsilonSeconds && thisEnd - otherStart >= epsilonSeconds && otherEnd - thisEnd >= epsilonSeconds;
     }
 
+    /// <summary>Whether the range intersects <paramref name="other"/>.</summary>
     public bool Intersects(TimeRange other, double epsilonSeconds = DefaultEpsilonSeconds)
     {
         var (thisStart, thisEnd, otherStart, otherEnd) = Seconds(other);
@@ -163,6 +186,7 @@ public readonly record struct TimeRange(RationalTime StartTime, RationalTime Dur
 /// <summary>An offset and scale applied to times, matching opentime's TimeTransform.</summary>
 public readonly record struct TimeTransform(RationalTime Offset, double Scale = 1, double Rate = -1)
 {
+    /// <summary>Applies the offset and scale to a time.</summary>
     public RationalTime AppliedTo(RationalTime time)
     {
         var result = new RationalTime(time.Value * Scale, time.Rate) + Offset;

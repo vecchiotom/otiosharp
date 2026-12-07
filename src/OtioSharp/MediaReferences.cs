@@ -12,6 +12,7 @@ public sealed class OtioMediaReferences : IDictionary<string, MediaReference>
         this.clip = clip;
     }
 
+    /// <summary>The number of entries.</summary>
     public unsafe int Count
     {
         get
@@ -24,10 +25,13 @@ public sealed class OtioMediaReferences : IDictionary<string, MediaReference>
         }
     }
 
+    /// <summary>Always false.</summary>
     public bool IsReadOnly => false;
 
+    /// <summary>The keys.</summary>
     public ICollection<string> Keys => KeyList();
 
+    /// <summary>The values.</summary>
     public ICollection<MediaReference> Values => KeyList().Select(key => this[key]).ToList();
 
     public unsafe MediaReference this[string key]
@@ -57,6 +61,7 @@ public sealed class OtioMediaReferences : IDictionary<string, MediaReference>
         }
     }
 
+    /// <summary>Adds an entry.</summary>
     public void Add(string key, MediaReference value)
     {
         if (ContainsKey(key))
@@ -67,8 +72,10 @@ public sealed class OtioMediaReferences : IDictionary<string, MediaReference>
         this[key] = value;
     }
 
+    /// <summary>Adds an entry.</summary>
     public void Add(KeyValuePair<string, MediaReference> item) => Add(item.Key, item.Value);
 
+    /// <summary>Removes every entry.</summary>
     public void Clear()
     {
         foreach (var key in KeyList().Where(key => key != clip.ActiveMediaReferenceKey))
@@ -77,11 +84,14 @@ public sealed class OtioMediaReferences : IDictionary<string, MediaReference>
         }
     }
 
+    /// <summary>Whether the time or range lies inside this range.</summary>
     public bool Contains(KeyValuePair<string, MediaReference> item) =>
         TryGetValue(item.Key, out var value) && value.IsSameObject(item.Value);
 
+    /// <summary>Whether the key exists.</summary>
     public bool ContainsKey(string key) => KeyList().Contains(key);
 
+    /// <summary>Copies the entries to an array.</summary>
     public void CopyTo(KeyValuePair<string, MediaReference>[] array, int arrayIndex)
     {
         foreach (var pair in this)
@@ -90,6 +100,7 @@ public sealed class OtioMediaReferences : IDictionary<string, MediaReference>
         }
     }
 
+    /// <summary>Removes an entry.</summary>
     public unsafe bool Remove(string key)
     {
         ArgumentNullException.ThrowIfNull(key);
@@ -104,8 +115,10 @@ public sealed class OtioMediaReferences : IDictionary<string, MediaReference>
         return true;
     }
 
+    /// <summary>Removes an entry.</summary>
     public bool Remove(KeyValuePair<string, MediaReference> item) => Contains(item) && Remove(item.Key);
 
+    /// <summary>Gets the value for a key if it exists.</summary>
     public bool TryGetValue(string key, out MediaReference value)
     {
         if (!ContainsKey(key))
@@ -118,6 +131,7 @@ public sealed class OtioMediaReferences : IDictionary<string, MediaReference>
         return true;
     }
 
+    /// <summary>Enumerates the entries.</summary>
     public IEnumerator<KeyValuePair<string, MediaReference>> GetEnumerator()
     {
         foreach (var key in KeyList())

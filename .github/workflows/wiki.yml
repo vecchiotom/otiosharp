@@ -1,0 +1,67 @@
+name: wiki
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wiki
+  cancel-in-progress: false
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  wiki:
+    name: publish wiki
+    runs-on: ubuntu-24.04
+    if: github.ref_type == 'tag' || github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Regenerate docs/wiki
+        run: tools/generate-wiki.sh
+      - name: Push to the wiki
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WIKI_URL: https://github.com/${{ github.repository }}.wiki.git
+        run: |
+          basic="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$basic"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=http.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $basic"
+          export GIT_TERMINAL_PROMPT=0
+
+          if ! git ls-remote --exit-code "$WIKI_URL" > /dev/null 2>&1; then
+            echo "::notice::The wiki repository does not exist yet, so the push is skipped. Open the Wiki tab, create the first page, then run this workflow again."
+            exit 0
+          fi
+
+          work="$(mktemp -d)"
+          git clone --quiet "$WIKI_URL" "$work/wiki"
+          find "$work/wiki" -maxdepth 1 -name '*.md' -delete
+          cp docs/wiki/*.md "$work/wiki/"
+          cd "$work/wiki"
+          git add --all
+          if git diff --cached --quiet; then
+            echo "::notice::The wiki is already up to date."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --quiet -m "Sync docs/wiki from ${GITHUB_SHA::12}"
+          branch="$(git symbolic-ref --short HEAD)"
+          git push --quiet origin "HEAD:$branch"

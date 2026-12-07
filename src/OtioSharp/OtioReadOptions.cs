@@ -5,9 +5,13 @@ namespace OtioSharp;
 /// <summary>Limits applied to untrusted text before it reaches the native parser.</summary>
 public sealed record OtioReadOptions
 {
+    /// <summary>The error code raised when the nesting limit is exceeded.</summary>
     public const int NestingTooDeepCode = 7;
+    /// <summary>The error code raised when the size limit is exceeded.</summary>
     public const int DocumentTooLargeCode = 8;
+    /// <summary>The error code raised when a file cannot be opened.</summary>
     public const int FileOpenFailedCode = 1007;
+    /// <summary>The largest nesting depth that can be configured.</summary>
     public const int MaxSupportedDepth = 1024;
 
     private readonly int maxDepth = DefaultMaxDepth;
