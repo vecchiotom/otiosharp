@@ -142,6 +142,34 @@ jobs:
             dotnet test OtioSharp.sln --configuration Release --framework net10.0 -p:MinVerSkip=true
           '
 
+  glibc-floor:
+    name: glibc floor ${{ matrix.rid }}
+    needs: native
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: linux-x64
+            runner: ubuntu-24.04
+          - rid: linux-arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: native-${{ matrix.rid }}
+          path: runtimes/${{ matrix.rid }}/native
+      - name: Test the bundles on glibc 2.31 (Ubuntu 20.04)
+        run: |
+          docker run --rm -e DEBIAN_FRONTEND=noninteractive -v "$PWD:/w" -w /w ubuntu@sha256:8feb4d8ca5354def3d8fce243717141ce31e2c428701f6682bd2fafe15388214 sh -ec '
+            cp -r /w /tmp/w
+            cd /tmp/w
+            sh .github/scripts/glibc-floor.sh
+          '
+
   pack:
     name: pack
     needs: native
@@ -175,12 +203,13 @@ jobs:
           done
           dotnet pack src/OtioSharp/OtioSharp.csproj --configuration Release
           dotnet pack src/OtioSharp.Adapters.Cmx3600/OtioSharp.Adapters.Cmx3600.csproj --configuration Release
+          dotnet pack src/OtioSharp.Bundles/OtioSharp.Bundles.csproj --configuration Release
           dotnet pack src/OtioSharp.Adapters.Fcpx/OtioSharp.Adapters.Fcpx.csproj --configuration Release
           ls -l artifacts/packages
       - name: Check package contents
         run: |
-          test "$(ls artifacts/packages/*.nupkg | wc -l)" = 8
-          test "$(ls artifacts/packages/*.snupkg | wc -l)" = 3
+          test "$(ls artifacts/packages/*.nupkg | wc -l)" = 9
+          test "$(ls artifacts/packages/*.snupkg | wc -l)" = 4
           for rid in win-x64 linux-x64 linux-musl-x64 linux-arm64 osx-arm64; do
             unzip -l artifacts/packages/OtioSharp.Native.$rid.*.nupkg | grep -q "runtimes/$rid/native/"
           done
@@ -192,6 +221,11 @@ jobs:
           unzip -p artifacts/packages/OtioSharp.Adapters.Cmx3600.[0-9]*.nupkg OtioSharp.Adapters.Cmx3600.nuspec > artifacts/OtioSharp.Adapters.Cmx3600.nuspec
           grep -q '<dependency id="OtioSharp" ' artifacts/OtioSharp.Adapters.Cmx3600.nuspec
           grep -E 'license|repository|readme|<version>' artifacts/OtioSharp.Adapters.Cmx3600.nuspec
+          unzip -p artifacts/packages/OtioSharp.Bundles.[0-9]*.nupkg OtioSharp.Bundles.nuspec > artifacts/OtioSharp.Bundles.nuspec
+          grep -q '<dependency id="OtioSharp" ' artifacts/OtioSharp.Bundles.nuspec
+          grep -E 'license|repository|readme|<version>' artifacts/OtioSharp.Bundles.nuspec
+          unzip -l artifacts/packages/OtioSharp.Bundles.[0-9]*.nupkg | grep -q 'README.md'
+          unzip -l artifacts/packages/OtioSharp.Bundles.[0-9]*.nupkg | grep -q 'NOTICE'
           unzip -p artifacts/packages/OtioSharp.Adapters.Fcpx.[0-9]*.nupkg OtioSharp.Adapters.Fcpx.nuspec > artifacts/OtioSharp.Adapters.Fcpx.nuspec
           grep -q '<dependency id="OtioSharp" ' artifacts/OtioSharp.Adapters.Fcpx.nuspec
           grep -E 'license|repository|readme|<version>' artifacts/OtioSharp.Adapters.Fcpx.nuspec
