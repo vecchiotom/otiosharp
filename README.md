@@ -1,5 +1,13 @@
 # OtioSharp
 
+[![OtioSharp on NuGet](https://img.shields.io/nuget/vpre/OtioSharp)](https://www.nuget.org/packages/OtioSharp)
+[![OtioSharp.Adapters.Cmx3600 on NuGet](https://img.shields.io/nuget/vpre/OtioSharp.Adapters.Cmx3600)](https://www.nuget.org/packages/OtioSharp.Adapters.Cmx3600)
+[![OtioSharp.Adapters.Fcpx on NuGet](https://img.shields.io/nuget/vpre/OtioSharp.Adapters.Fcpx)](https://www.nuget.org/packages/OtioSharp.Adapters.Fcpx)
+[![OtioSharp.Bundles on NuGet](https://img.shields.io/nuget/vpre/OtioSharp.Bundles)](https://www.nuget.org/packages/OtioSharp.Bundles)
+[![NuGet downloads of OtioSharp](https://img.shields.io/nuget/dt/OtioSharp)](https://www.nuget.org/packages/OtioSharp)
+[![CI status](https://github.com/vecchiotom/otiosharp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vecchiotom/otiosharp/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/github/license/vecchiotom/otiosharp)](LICENSE)
+
 Unofficial .NET bindings for [OpenTimelineIO](https://github.com/AcademySoftwareFoundation/OpenTimelineIO) (OTIO).
 
 OtioSharp wraps the official OpenTimelineIO C++ core through a small C ABI, so you can read, build
