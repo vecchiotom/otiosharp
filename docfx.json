@@ -4,6 +4,7 @@
       "src": [
         { "src": "src/OtioSharp", "files": ["OtioSharp.csproj"] },
         { "src": "src/OtioSharp.Adapters.Cmx3600", "files": ["OtioSharp.Adapters.Cmx3600.csproj"] },
+        { "src": "src/OtioSharp.Bundles", "files": ["OtioSharp.Bundles.csproj"] },
         { "src": "src/OtioSharp.Adapters.Fcpx", "files": ["OtioSharp.Adapters.Fcpx.csproj"] }
       ],
       "dest": "docs/api",
