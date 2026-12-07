@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  native:
+  build-test:
     name: native ${{ matrix.rid }}
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -34,7 +34,7 @@ jobs:
             runner: ubuntu-24.04-arm
             library: libotiosharp_native.so
           - rid: osx-arm64
-            runner: macos-14
+            runner: macos-15
             library: libotiosharp_native.dylib
     steps:
       - uses: actions/checkout@v4
@@ -70,34 +70,6 @@ jobs:
           name: native-${{ matrix.rid }}
           path: runtimes/${{ matrix.rid }}/native/${{ matrix.library }}
           if-no-files-found: error
-
-  test:
-    name: test ${{ matrix.rid }}
-    needs: native
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - rid: win-x64
-            runner: windows-2022
-          - rid: linux-x64
-            runner: ubuntu-24.04
-          - rid: linux-musl-x64
-            runner: ubuntu-24.04
-            alpine: true
-          - rid: linux-arm64
-            runner: ubuntu-24.04-arm
-          - rid: osx-arm64
-            runner: macos-14
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-      - uses: actions/download-artifact@v4
-        with:
-          name: native-${{ matrix.rid }}
-          path: runtimes/${{ matrix.rid }}/native
       - uses: actions/setup-dotnet@v4
         if: ${{ !matrix.alpine }}
         with:
@@ -112,6 +84,5 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/w" -w /w mcr.microsoft.com/dotnet/sdk:10.0-alpine sh -ec '
             apk add --no-cache git
-            git config --global --add safe.directory "*"
             dotnet test OtioSharp.sln --configuration Release
           '
