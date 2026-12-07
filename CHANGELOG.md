@@ -54,6 +54,6 @@ follow the git tags (`vX.Y.Z-preview.N`).
 - Files are read once under a size limit, and the same buffer is checked for depth and parsed.
   A file that cannot be opened fails closed, and read limits are validated.
 
-[Unreleased]: https://github.com/vecchiotom/otiosharp/compare/v0.1.0-preview.1...HEAD
+[Unreleased]: https://github.com/vecchiotom/otiosharp/compare/v0.1.0-preview.2...HEAD
 [0.1.0-preview.2]: https://github.com/vecchiotom/otiosharp/compare/v0.1.0-preview.1...v0.1.0-preview.2
 [0.1.0-preview.1]: https://github.com/vecchiotom/otiosharp/releases/tag/v0.1.0-preview.1
