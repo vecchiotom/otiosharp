@@ -49,7 +49,7 @@ internal static class NoFollowFile
         try
         {
             var buffer = new byte[512];
-            if (FstatImport.Value(descriptor, buffer) != 0)
+            if (Fstat(descriptor, buffer) != 0)
             {
                 throw new IOException($"The media file '{EntryNames.Printable(path)}' could not be inspected.");
             }
@@ -214,7 +214,23 @@ internal static class NoFollowFile
 
     private static readonly Lazy<OpenFunction> OpenImport = new(() => Import<OpenFunction>("open"));
     private static readonly Lazy<CloseFunction> CloseImport = new(() => Import<CloseFunction>("close"));
-    private static readonly Lazy<FstatFunction> FstatImport = new(() => Import<FstatFunction>("fstat"));
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int VersionedFstatFunction(int version, int descriptor, [Out] byte[] buffer);
+
+    private static readonly Lazy<Func<int, byte[], int>> FstatImport = new(() =>
+    {
+        if (NativeLibrary.TryGetExport(NativeLibrary.GetMainProgramHandle(), "fstat", out var plain))
+        {
+            var direct = Marshal.GetDelegateForFunctionPointer<FstatFunction>(plain);
+            return (descriptor, buffer) => direct(descriptor, buffer);
+        }
+
+        var versioned = Import<VersionedFstatFunction>("__fxstat");
+        var version = RuntimeInformation.ProcessArchitecture == Architecture.X64 ? 1 : 0;
+        return (descriptor, buffer) => versioned(version, descriptor, buffer);
+    });
+
+    private static int Fstat(int descriptor, byte[] buffer) => FstatImport.Value(descriptor, buffer);
     private static readonly Lazy<FcntlFunction> FcntlImport = new(() => Import<FcntlFunction>("fcntl"));
 
     private static int UnixOpen(string path, int flags) => OpenImport.Value(path, flags);

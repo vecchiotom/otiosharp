@@ -65,10 +65,12 @@ Errors from parsing `content.otio` are `OtioException`, as everywhere in OtioSha
 - Archive entry names are validated before anything is read or written. Absolute paths, `..`, drive
   letters, backslashes, control and formatting characters, trailing dots and spaces, reserved Windows
   names, alternate data streams and names that collide by case or Unicode normalization are refused.
-- Symbolic links, devices and other special files in an archive are refused; linked media files and
-  linked directories below a media root are never followed.
+- Symbolic links, devices and other special files in an archive are refused. A linked media file is
+  never followed. With `MediaRoots` set, a linked directory below a root is refused too; without roots
+  only the final path component is checked, so a linked parent directory is followed.
 - `BundleLimits` bounds the entry count (100,000), the size of one entry (64 GiB), the total
-  uncompressed size (256 GiB) and the compression ratio (100, for entries of 1 MiB or more). The count
+  uncompressed size (256 GiB) and the compression ratio (100, per entry from 4 KiB up and for the archive as
+  a whole from 1 MiB up; entries under 4 KiB are not ratio-checked, which bounds that part at 4 KiB per entry). The count
   is taken from the end-of-central-directory record, zip64 included, before the directory is parsed.
   Declared sizes and CRC-32 values are verified while reading.
 - `content.otio` is read with `OtioReadOptions` (size and nesting depth).
@@ -98,6 +100,14 @@ Errors from parsing `content.otio` are `OtioException`, as everywhere in OtioSha
   `Overwrite` is off by default. Directories are never replaced.
 - Extraction needs an existing directory, as upstream, but never overwrites any file, and unexpected
   archive entries are refused unless allowed.
+- A dry run counts a file shared by several references once, as the archive would store it.
+- `version.txt` is checked on read: a major version other than 1 is refused.
+- Making `.otiod` paths absolute throws for any reference that is not a safe relative path; upstream
+  joins whatever it finds.
+- Linked or unsafe media throws even under `MissingIfNotFile`; that policy only covers files that are
+  absent, not files, or not local.
+- Writing needs an existing parent directory for `.otioz` as well, and `MediaRoots` or
+  `AllowAnyLocalFile` must be set.
 - The archive is stored with fixed timestamps and attributes so equal input gives equal archives.
 
 ## Parity

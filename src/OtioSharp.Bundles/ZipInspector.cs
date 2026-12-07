@@ -12,7 +12,7 @@ internal static class ZipInspector
     private const uint EndOfCentralDirectory = 0x06054b50;
     private const uint Zip64Locator = 0x07064b50;
     private const uint Zip64EndOfCentralDirectory = 0x06064b50;
-    private const long RatioFloor = 16 * 1024;
+    private const long RatioFloor = 4 * 1024;
     private const long AggregateRatioFloor = 1024 * 1024;
 
     internal static CentralDirectory CheckCentralDirectory(Stream stream, BundleLimits limits)

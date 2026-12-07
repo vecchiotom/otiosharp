@@ -180,6 +180,13 @@ public class BundleTests
         var prefix = MediaUrls.FileUrl(target) + "/media/";
         Assert.All(Fixtures.TargetUrls(absolute), url => Assert.StartsWith(prefix, url, StringComparison.Ordinal));
         Assert.False(relative.IsEquivalentTo(absolute));
+        var conformed = (Timeline)timeline.Clone();
+        foreach (var clip in conformed.FindClips())
+        {
+            ((ExternalReference)clip.MediaReference!).TargetUrl = MediaUrls.FileUrl(Path.Combine(target, "media", Path.GetFileName(((ExternalReference)clip.MediaReference!).TargetUrl)));
+        }
+
+        Assert.True(conformed.IsEquivalentTo(absolute));
     }
 
     [Fact]

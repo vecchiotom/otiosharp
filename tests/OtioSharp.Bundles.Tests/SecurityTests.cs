@@ -160,6 +160,7 @@ public class SecurityTests
         var path = ZipFixture.Save(sandbox, [.. bytes]);
         var error = Bounded.Run(() => Assert.Throws<BundleLimitException>(() => OtioBundle.ReadOtioz(path)));
         Assert.Equal("MaxEntries", error.Limit);
+        Assert.Contains("declares", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -453,7 +454,7 @@ public class SecurityTests
     {
         using var sandbox = new Sandbox();
         var media = sandbox.Combine("shot.png");
-        File.Copy(Path.Combine(Fixtures.Directory_, Fixtures.Dark), media);
+        File.WriteAllBytes(media, new byte[1000]);
         var opens = 0;
         var options = Fixtures.Options() with
         {
@@ -461,7 +462,7 @@ public class SecurityTests
             {
                 if (++opens == 2 && path == media)
                 {
-                    File.Copy(Path.Combine(Fixtures.Directory_, Fixtures.Light), media + ".new");
+                    File.WriteAllBytes(media + ".new", Enumerable.Repeat((byte)7, 1000).ToArray());
                     File.Move(media + ".new", media, true);
                 }
             },
