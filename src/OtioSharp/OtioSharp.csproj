@@ -5,4 +5,7 @@
     <RootNamespace>OtioSharp</RootNamespace>
     <Description>Unofficial .NET bindings for OpenTimelineIO.</Description>
   </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OtioSharp.Tests" />
+  </ItemGroup>
 </Project>

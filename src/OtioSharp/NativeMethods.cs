@@ -17,6 +17,14 @@ internal unsafe struct NativeError
             return Marshal.PtrToStringUTF8((IntPtr)message) ?? string.Empty;
         }
     }
+
+    internal readonly void ThrowIfFailed(int status)
+    {
+        if (status != 0)
+        {
+            throw new OtioException(Code != 0 ? Code : status, GetMessage());
+        }
+    }
 }
 
 internal static unsafe partial class NativeMethods
@@ -43,6 +51,12 @@ internal static unsafe partial class NativeMethods
     [LibraryImport(Library, EntryPoint = "otio_write_string")]
     internal static partial IntPtr WriteString(IntPtr handle, int indent, NativeError* error);
 
+    [LibraryImport(Library, EntryPoint = "otio_write_string_downgraded", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial IntPtr WriteStringDowngraded(IntPtr handle, int indent, string manifest, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_schema_version_map")]
+    internal static partial IntPtr SchemaVersionMap(NativeError* error);
+
     [LibraryImport(Library, EntryPoint = "otio_string_free")]
     internal static partial void StringFree(IntPtr text);
 
@@ -51,4 +65,124 @@ internal static unsafe partial class NativeMethods
 
     [LibraryImport(Library, EntryPoint = "otio_release")]
     internal static partial void Release(IntPtr handle);
+
+    [LibraryImport(Library, EntryPoint = "otio_create", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial IntPtr Create(string schemaName, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_clone")]
+    internal static partial IntPtr Clone(IntPtr handle, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_schema_name")]
+    internal static partial IntPtr SchemaName(IntPtr handle);
+
+    [LibraryImport(Library, EntryPoint = "otio_schema_version")]
+    internal static partial int SchemaVersion(IntPtr handle);
+
+    [LibraryImport(Library, EntryPoint = "otio_is_unknown_schema")]
+    internal static partial int IsUnknownSchema(IntPtr handle);
+
+    [LibraryImport(Library, EntryPoint = "otio_is_equivalent")]
+    internal static partial int IsEquivalent(IntPtr left, IntPtr right);
+
+    [LibraryImport(Library, EntryPoint = "otio_is_same_object")]
+    internal static partial int IsSameObject(IntPtr left, IntPtr right);
+
+    [LibraryImport(Library, EntryPoint = "otio_get_string", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial IntPtr GetString(IntPtr handle, string key, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_set_string", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int SetString(IntPtr handle, string key, string value, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_get_double", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int GetDouble(IntPtr handle, string key, double* value, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_set_double", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int SetDouble(IntPtr handle, string key, double value, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_get_int", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int GetInt(IntPtr handle, string key, long* value, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_set_int", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int SetInt(IntPtr handle, string key, long value, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_get_bool", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int GetBool(IntPtr handle, string key, int* value, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_set_bool", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int SetBool(IntPtr handle, string key, int value, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_get_time", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int GetTime(IntPtr handle, string key, RationalTime* value, int* present, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_set_time", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int SetTime(IntPtr handle, string key, RationalTime* value, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_get_range", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int GetRange(IntPtr handle, string key, TimeRange* value, int* present, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_set_range", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int SetRange(IntPtr handle, string key, TimeRange* value, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_get_dict_json", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial IntPtr GetDictJson(IntPtr handle, string key, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_set_dict_json", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int SetDictJson(IntPtr handle, string key, string json, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_get_object", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial IntPtr GetObject(IntPtr handle, string key, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_set_object", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int SetObject(IntPtr handle, string key, IntPtr value, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_list_count", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int ListCount(IntPtr handle, string key, int* count, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_list_get", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial IntPtr ListGet(IntPtr handle, string key, int index, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_list_insert", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int ListInsert(IntPtr handle, string key, int index, IntPtr child, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_list_remove", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int ListRemove(IntPtr handle, string key, int index, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_list_clear", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int ListClear(IntPtr handle, string key, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_range_of_child_at_index")]
+    internal static partial int RangeOfChildAtIndex(IntPtr handle, int index, TimeRange* value, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_find_clips")]
+    internal static partial int FindClips(IntPtr handle, TimeRange* searchRange, int shallow, IntPtr** handles, int* count, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_handles_free")]
+    internal static partial void HandlesFree(IntPtr* handles);
+
+    [LibraryImport(Library, EntryPoint = "otio_rt_rescaled_to")]
+    internal static partial int RtRescaledTo(RationalTime time, double rate, RationalTime* result);
+
+    [LibraryImport(Library, EntryPoint = "otio_rt_add")]
+    internal static partial int RtAdd(RationalTime left, RationalTime right, RationalTime* result);
+
+    [LibraryImport(Library, EntryPoint = "otio_rt_subtract")]
+    internal static partial int RtSubtract(RationalTime left, RationalTime right, RationalTime* result);
+
+    [LibraryImport(Library, EntryPoint = "otio_rt_to_timecode")]
+    internal static partial IntPtr RtToTimecode(RationalTime time, double rate, int dropFrame, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_rt_from_timecode", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int RtFromTimecode(string timecode, double rate, RationalTime* result, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_tr_extended_by")]
+    internal static partial int TrExtendedBy(TimeRange range, TimeRange other, TimeRange* result);
+
+    [LibraryImport(Library, EntryPoint = "otio_tr_intersects")]
+    internal static partial int TrIntersects(TimeRange range, TimeRange other);
+
+    [LibraryImport(Library, EntryPoint = "otio_tr_contains_time")]
+    internal static partial int TrContainsTime(TimeRange range, RationalTime time);
+
+    [LibraryImport(Library, EntryPoint = "otio_tt_applied_to_time")]
+    internal static partial int TtAppliedToTime(RationalTime offset, double scale, double rate, RationalTime time, RationalTime* result);
 }
