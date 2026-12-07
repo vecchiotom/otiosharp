@@ -162,11 +162,12 @@ jobs:
         with:
           name: native-${{ matrix.rid }}
           path: runtimes/${{ matrix.rid }}/native
-      - name: Test the bundles on glibc 2.31 (Debian 11)
+      - name: Test the bundles on glibc 2.31 (Ubuntu 20.04)
         run: |
-          docker run --rm -v "$PWD:/w" -w /w mcr.microsoft.com/dotnet/sdk:8.0-bullseye-slim sh -ec '
-            ldd --version | head -n 1
-            dotnet test tests/OtioSharp.Bundles.Tests --configuration Release --framework net8.0 -p:MinVerSkip=true
+          docker run --rm -e DEBIAN_FRONTEND=noninteractive -v "$PWD:/w" -w /w ubuntu@sha256:8feb4d8ca5354def3d8fce243717141ce31e2c428701f6682bd2fafe15388214 sh -ec '
+            cp -r /w /tmp/w
+            cd /tmp/w
+            sh .github/scripts/glibc-floor.sh
           '
 
   pack:
