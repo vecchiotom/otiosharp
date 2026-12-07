@@ -14,6 +14,7 @@ mismatch between the two sides when parity files are given.
 
 import argparse
 import json
+import os
 import sys
 
 METHOD_TO_OPERATION = {
@@ -143,7 +144,15 @@ def missing_rows(csharp, python):
     return lines
 
 
-def build(csharp, python, csharp_rss, python_rss):
+def input_bytes(inputs, operation, size):
+    if not inputs:
+        return None
+    extension = "edl" if operation in ("read_edl", "write_edl") else "otio"
+    path = os.path.join(inputs, "timeline_%d.%s" % (size, extension))
+    return os.path.getsize(path) if os.path.exists(path) else None
+
+
+def build(csharp, python, csharp_rss, python_rss, inputs=None):
     results = []
     keys = sorted(set(csharp) & set(python), key=lambda key: (key[1], OPERATION_ORDER.index(key[0])))
     for key in keys:
@@ -154,6 +163,7 @@ def build(csharp, python, csharp_rss, python_rss):
             {
                 "operation": operation,
                 "size": size,
+                "input_bytes": input_bytes(inputs, operation, size),
                 "csharp_median_seconds": csharp[key]["median_seconds"],
                 "python_median_seconds": python[key]["median_seconds"],
                 "time_verdict": time_verdict(csharp[key], python[key]),
@@ -168,15 +178,16 @@ def build(csharp, python, csharp_rss, python_rss):
 
 def render(results, problems):
     lines = [
-        "| Operation | Clips | OtioSharp median | Python median | Faster | OtioSharp peak RSS growth | Python peak RSS growth | Lower memory | OtioSharp managed alloc/op |",
-        "|---|---:|---:|---:|---|---:|---:|---|---:|",
+        "| Operation | Clips | Input file | OtioSharp median | Python median | Faster | OtioSharp peak RSS growth | Python peak RSS growth | Lower memory | OtioSharp managed alloc/op |",
+        "|---|---:|---:|---:|---:|---|---:|---:|---|---:|",
     ]
     for row in results:
         lines.append(
-            "| %s | %d | %s | %s | %s | %s | %s | %s | %s |"
+            "| %s | %d | %s | %s | %s | %s | %s | %s | %s | %s |"
             % (
                 OPERATION_LABELS[row["operation"]],
                 row["size"],
+                format_bytes(row["input_bytes"]),
                 format_seconds(row["csharp_median_seconds"]),
                 format_seconds(row["python_median_seconds"]),
                 row["time_verdict"],
@@ -210,6 +221,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--csharp", required=True)
     parser.add_argument("--python", required=True)
+    parser.add_argument("--inputs", help="directory of generated inputs, to report their sizes")
     parser.add_argument("--csharp-parity")
     parser.add_argument("--python-parity")
     parser.add_argument("--csharp-rss")
@@ -225,6 +237,7 @@ def main(argv=None):
         python,
         rss_rows(load(args.csharp_rss) if args.csharp_rss else None),
         rss_rows(load(args.python_rss) if args.python_rss else None),
+        args.inputs,
     )
     problems = ["row %s" % line for line in missing_rows(csharp, python)]
     if args.csharp_parity or args.python_parity:

@@ -27,9 +27,13 @@ public static class Operations
 
     public static string EdlPath(int size) => Path.Combine(InputsDirectory, $"timeline_{size}.edl");
 
-    public static Timeline ReadTimeline(string path) => (Timeline)OtioObject.ReadFile(path);
+    public const long ReadLimitBytes = 512L * 1024 * 1024;
 
-    public static Timeline ReadEdlFile(string path) => Cmx3600.ReadFile(path, new Cmx3600ReadOptions { Rate = 24 });
+    public static OtioReadOptions OtioReadOptions { get; } = OtioSharp.OtioReadOptions.Default with { MaxBytes = ReadLimitBytes };
+
+    public static Timeline ReadTimeline(string path) => (Timeline)OtioObject.ReadFile(path, OtioReadOptions);
+
+    public static Timeline ReadEdlFile(string path) => Cmx3600.ReadFile(path, new Cmx3600ReadOptions { Rate = 24, MaxBytes = ReadLimitBytes });
 
     public static void WriteTimeline(Timeline timeline, string path) => File.WriteAllText(path, timeline.ToJson());
 

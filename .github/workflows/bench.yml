@@ -73,7 +73,7 @@ jobs:
           dotnet bench/OtioSharp.Benchmarks/bin/Release/net10.0/OtioSharp.Benchmarks.dll --filter '*' --artifacts bench/results/bdn 2>&1 | tee bench/results/logs/csharp-benchmarks.log
       - name: Run the Python benchmarks
         run: |
-          bench/.venv/bin/python bench/python/bench.py --inputs "$BENCH_INPUTS" --sizes "$BENCH_SIZES" -o bench/results/pyperf_raw.json --summary bench/results/python_results.json 2>&1 | tee bench/results/logs/python-benchmarks.log
+          bench/.venv/bin/python bench/python/bench.py --inputs "$BENCH_INPUTS" --sizes "$BENCH_SIZES" --large-from 50000 --large-processes 6 -o bench/results/pyperf_raw.json --summary bench/results/python_results.json 2>&1 | tee bench/results/logs/python-benchmarks.log
       - name: Measure peak memory
         run: |
           dotnet bench/OtioSharp.Benchmarks/bin/Release/net10.0/OtioSharp.Benchmarks.dll rss --out bench/results/rss_csharp.json 2>&1 | tee bench/results/logs/csharp-rss.log
@@ -87,6 +87,7 @@ jobs:
         continue-on-error: true
         run: |
           python3 bench/compare.py \
+            --inputs "$BENCH_INPUTS" \
             --csharp bench/results/bdn/results/OtioSharp.Benchmarks.TimelineBenchmarks-report-full.json \
             --python bench/results/python_results.json \
             --csharp-parity bench/results/parity_csharp.json \
