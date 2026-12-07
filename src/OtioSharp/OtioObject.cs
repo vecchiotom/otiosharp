@@ -55,13 +55,29 @@ public abstract class OtioObject : SafeHandle
         }
     }
 
-    /// <summary>Reads an .otio file and returns the root object as its typed wrapper. The file is checked against <paramref name="options"/> (default <see cref="OtioReadOptions.Default"/>) first.</summary>
-    public static unsafe OtioObject ReadFile(string path, OtioReadOptions? options = null)
+    /// <summary>Reads an .otio file and returns the root object as its typed wrapper. The file content is read once, checked against <paramref name="options"/> (default <see cref="OtioReadOptions.Default"/>), and that same content is parsed.</summary>
+    public static OtioObject ReadFile(string path, OtioReadOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(path);
-        (options ?? OtioReadOptions.Default).CheckFile(path);
-        NativeError error = default;
-        return Wrap(NativeMethods.ReadFile(path, &error), error);
+        string text;
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            text = (options ?? OtioReadOptions.Default).ReadChecked(stream);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return ReadFileNatively(path);
+        }
+
+        return ReadCheckedString(text);
+    }
+
+    /// <summary>Reads an OTIO JSON document from a stream, at most <see cref="OtioReadOptions.MaxBytes"/> bytes, checks it, and parses it.</summary>
+    public static OtioObject ReadStream(Stream stream, OtioReadOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        return ReadCheckedString((options ?? OtioReadOptions.Default).ReadChecked(stream));
     }
 
     /// <summary>Parses an OTIO JSON document and returns the root object as its typed wrapper. The text is checked against <paramref name="options"/> (default <see cref="OtioReadOptions.Default"/>) first.</summary>
@@ -69,8 +85,19 @@ public abstract class OtioObject : SafeHandle
     {
         ArgumentNullException.ThrowIfNull(json);
         (options ?? OtioReadOptions.Default).CheckText(json);
+        return ReadCheckedString(json);
+    }
+
+    private static unsafe OtioObject ReadCheckedString(string json)
+    {
         NativeError error = default;
         return Wrap(NativeMethods.ReadString(json, &error), error);
+    }
+
+    private static unsafe OtioObject ReadFileNatively(string path)
+    {
+        NativeError error = default;
+        return Wrap(NativeMethods.ReadFile(path, &error), error);
     }
 
     /// <summary>The largest indent accepted by <see cref="ToJson(int)"/>; larger values are clamped.</summary>
