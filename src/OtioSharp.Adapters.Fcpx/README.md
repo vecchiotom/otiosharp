@@ -39,7 +39,7 @@ reference's `fcpx` metadata, as upstream does.
 | Upstream | C# |
 | --- | --- |
 | (none; the adapter takes no arguments) | `FcpxReadOptions.UnsupportedElements` (`Refuse` by default, or `Drop`) |
-| (none) | `FcpxReadOptions` limits: `MaxBytes` (64 MiB), `MaxDepth` (256), `MaxElements`, `MaxAttributes`, `MaxAttributesPerElement`, `MaxAttributeLength`, `MaxTextLength`, `MaxNameLength`, `MaxObjects`, `MaxCompoundDepth`, `MaxFrames`, `MaxFrameRate` |
+| (none) | `FcpxReadOptions` limits: `MaxBytes` (64 MiB), `MaxDepth` (256), `MaxElements`, `MaxAttributes`, `MaxAttributesPerElement`, `MaxAttributeLength`, `MaxTextLength`, `MaxNameLength`, `MaxObjects`, `MaxWork`, `MaxCompoundDepth`, `MaxFrames`, `MaxFrameRate` |
 | event name from today's date | `FcpxWriteOptions.DefaultEventName` |
 | (none) | `FcpxWriteOptions` limits: `MaxItems`, `MaxNesting`, `MaxStringLength`, `MaxFrames` |
 

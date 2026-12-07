@@ -20,7 +20,9 @@ internal sealed class FcpxReader
     private readonly Dictionary<string, XElem> media = [];
     private readonly Dictionary<string, XElem> assetClipsByRef = [];
     private readonly Dictionary<XElem, List<XElem>> markersByClip = [];
+    private readonly Dictionary<XElem, (Dictionary<string, object?> Metadata, int Entries)> metadataByAssetClip = [];
     private int objects;
+    private long work;
 
     internal FcpxReader(XElem root, FcpxReadOptions options)
     {
@@ -186,8 +188,18 @@ internal sealed class FcpxReader
         return container;
     }
 
+    private void Charge(long amount = 1)
+    {
+        work += amount;
+        if (work > options.MaxWork)
+        {
+            throw new FcpxLimitException("work-limit-exceeded", $"Reading the document needs more than {options.MaxWork} units of work; a resource is probably referenced too many times.");
+        }
+    }
+
     private void Count()
     {
+        Charge();
         if (++objects > options.MaxObjects)
         {
             throw new FcpxLimitException("too-many-objects", $"The document builds more than {options.MaxObjects} objects.");
@@ -207,6 +219,7 @@ internal sealed class FcpxReader
         var itemsByLane = new Dictionary<string, List<TimelineItem>>();
         foreach (var element in sequence.Iter())
         {
+            Charge();
             if (!ComposableElements.Contains(element.Name))
             {
                 continue;
@@ -277,6 +290,7 @@ internal sealed class FcpxReader
         if (!markersByClip.TryGetValue(timingClip, out var markers))
         {
             markers = timingClip.Descendants("marker").ToList();
+            Charge(1 + markers.Count);
             markersByClip[timingClip] = markers;
         }
 
@@ -341,6 +355,7 @@ internal sealed class FcpxReader
         var current = element;
         while (current.Name is not ("clip" or "asset-clip" or "ref-clip"))
         {
+            Charge();
             current = current.Parent ?? throw Missing($"A '{Text.Truncate(element.Name)}' element is not inside a clip.", "orphan-element");
         }
 
@@ -405,7 +420,15 @@ internal sealed class FcpxReader
         var metadata = new Dictionary<string, object?>();
         if (assetId is not null && assetClipsByRef.TryGetValue(assetId, out var assetClip))
         {
-            metadata = CreateMetadata(assetClip);
+            if (!metadataByAssetClip.TryGetValue(assetClip, out var cached))
+            {
+                var built = CreateMetadata(assetClip);
+                cached = (built, CountEntries(built));
+                metadataByAssetClip[assetClip] = cached;
+            }
+
+            Charge(1 + cached.Entries);
+            metadata = cached.Metadata;
         }
 
         var reference = new ExternalReference { TargetUrl = asset.Get("src")!, AvailableRange = availableRange };
@@ -418,6 +441,7 @@ internal sealed class FcpxReader
         var metadata = new Dictionary<string, object?>();
         foreach (var element in item.Iter())
         {
+            Charge();
             switch (element.Name)
             {
                 case "md":
@@ -452,6 +476,9 @@ internal sealed class FcpxReader
 
         return metadata;
     }
+
+    private static int CountEntries(Dictionary<string, object?> metadata) =>
+        metadata.Values.Sum(value => value is List<object?> list ? list.Count : 1);
 
     private string FrameDurationOf(string? formatId)
     {

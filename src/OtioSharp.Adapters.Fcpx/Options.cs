@@ -49,6 +49,9 @@ public sealed record FcpxReadOptions
     /// <summary>The most OtioSharp objects (clips, gaps, stacks, tracks, markers) built from one document. Stops compound clips that reference each other from multiplying. Default 1,000,000.</summary>
     public int MaxObjects { get; init; } = 1_000_000;
 
+    /// <summary>The total work allowed for one read, counted in visited elements, metadata entries and built objects, with every repeat visit charged again. Stops a small document that references one large asset or compound clip many times. Default 20,000,000.</summary>
+    public long MaxWork { get; init; } = 20_000_000;
+
     /// <summary>The deepest nesting of compound clips (ref-clip inside media inside ref-clip). Default 64.</summary>
     public int MaxCompoundDepth { get; init; } = 64;
 
@@ -70,6 +73,7 @@ public sealed record FcpxReadOptions
         Positive(MaxNameLength, nameof(MaxNameLength));
         Positive(MaxObjects, nameof(MaxObjects));
         Positive(MaxCompoundDepth, nameof(MaxCompoundDepth));
+        Positive(MaxWork, nameof(MaxWork));
         Positive(MaxFrames, nameof(MaxFrames));
         Positive(MaxFrameRate, nameof(MaxFrameRate));
         if (!Enum.IsDefined(UnsupportedElements))

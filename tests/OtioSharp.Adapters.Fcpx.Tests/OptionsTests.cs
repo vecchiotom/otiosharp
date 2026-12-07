@@ -37,6 +37,7 @@ public class OptionsTests
         [new FcpxReadOptions { MaxObjects = 0 }],
         [new FcpxReadOptions { MaxCompoundDepth = 0 }],
         [new FcpxReadOptions { MaxFrames = 0 }],
+        [new FcpxReadOptions { MaxWork = 0 }],
         [new FcpxReadOptions { MaxFrameRate = 0 }],
         [new FcpxReadOptions { UnsupportedElements = (FcpxUnsupportedElements)7 }],
     ];

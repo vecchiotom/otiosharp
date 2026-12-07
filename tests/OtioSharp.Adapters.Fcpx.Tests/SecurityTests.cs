@@ -396,6 +396,38 @@ public class SecurityTests
     }
 
     [Fact]
+    public void Many_references_to_one_asset_with_large_metadata_hit_the_work_budget()
+    {
+        var md = string.Concat(Enumerable.Range(0, 2000).Select(i => $"<md key=\"k{i}\" value=\"v\"/>"));
+        var resources = Resources();
+        var refs = string.Concat(Enumerable.Range(0, 3000).Select(i => $"<asset-clip name=\"c{i}\" ref=\"r2\" format=\"r1\" offset=\"{i}s\" duration=\"1s\"/>"));
+        var text = Project(refs, resources).Replace("</fcpxml>", $"<asset-clip name=\"A\" ref=\"r2\" format=\"r1\" duration=\"10s\"><metadata>{md}</metadata></asset-clip></fcpxml>");
+        var failure = Refused(() => Fcpx.ReadString(text, new FcpxReadOptions { MaxWork = 1_000_000, MaxObjects = 10_000_000 }));
+        Assert.Equal("work-limit-exceeded", failure.Code);
+    }
+
+    [Fact]
+    public void Many_references_to_one_large_compound_clip_hit_the_work_budget()
+    {
+        var inner = string.Concat(Enumerable.Range(0, 2000).Select(i => $"<asset-clip name=\"i{i}\" ref=\"r2\" format=\"r1\" offset=\"{i}s\" duration=\"1s\"/>"));
+        var media = $"<media id=\"m0\" name=\"big\"><sequence format=\"r1\" duration=\"2000s\"><spine>{inner}</spine></sequence></media>";
+        var resources = Resources().Replace("</resources>", media + "</resources>");
+        var refs = string.Concat(Enumerable.Range(0, 2000).Select(i => $"<ref-clip name=\"x{i}\" ref=\"m0\" offset=\"{i}s\" duration=\"1s\"/>"));
+        var failure = Refused(() => Fcpx.ReadString(Project(refs, resources), new FcpxReadOptions { MaxWork = 1_000_000, MaxObjects = 100_000_000 }));
+        Assert.Equal("work-limit-exceeded", failure.Code);
+    }
+
+    [Fact]
+    public void Moderate_reuse_of_assets_and_compound_clips_still_reads()
+    {
+        var inner = string.Concat(Enumerable.Range(0, 20).Select(i => $"<asset-clip name=\"i{i}\" ref=\"r2\" format=\"r1\" offset=\"{i}s\" duration=\"1s\"/>"));
+        var media = $"<media id=\"m0\" name=\"mid\"><sequence format=\"r1\" duration=\"20s\"><spine>{inner}</spine></sequence></media>";
+        var resources = Resources().Replace("</resources>", media + "</resources>");
+        var refs = string.Concat(Enumerable.Range(0, 20).Select(i => $"<ref-clip name=\"x{i}\" ref=\"m0\" offset=\"{i}s\" duration=\"1s\"/>"));
+        Assert.IsType<Timeline>(Fcpx.ReadString(Project(refs, resources)));
+    }
+
+    [Fact]
     public void Roles_and_other_attributes_do_not_change_what_is_read()
     {
         var text = Minimal().Replace("format=\"r1\" offset", "format=\"r1\" audioRole=\"dialogue\" videoRole=\"video\" tcStart=\"0s\" offset");
