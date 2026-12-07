@@ -10,6 +10,20 @@ public class ParityTests
         ["read.empty_fcpxml"] = "no-timeline-content",
     };
 
+    private static readonly Dictionary<string, string> ReadErrorCodes = new()
+    {
+        ["read.error_bad_time"] = "invalid-number",
+        ["read.error_frame_duration"] = "invalid-frame-duration",
+        ["read.error_marker_completed"] = "invalid-marker-completed",
+        ["read.error_missing_asset"] = "missing-resource",
+        ["read.error_missing_format"] = "missing-resource",
+        ["read.error_no_clip_name"] = "missing-attribute",
+        ["read.error_no_sequence"] = "missing-element",
+        ["read.error_orphan_video"] = "orphan-element",
+        ["read.error_unknown_compound"] = "missing-resource",
+        ["read.error_zero_denominator"] = "division-by-zero",
+    };
+
     private static readonly Dictionary<string, string> WriteDeviations = new()
     {
         ["write.rate_23976"] = "unsupported-frame-rate",
@@ -56,7 +70,9 @@ public class ParityTests
 
         if (parity.ExpectType == "error")
         {
-            Assert.ThrowsAny<FcpxException>(() => Fcpx.ReadFile(path, options));
+            var error = Assert.ThrowsAny<FcpxException>(() => Fcpx.ReadFile(path, options));
+            Assert.Equal(ReadErrorCodes[id], error.Code);
+            Assert.IsType<FcpxParseException>(error);
             return;
         }
 
@@ -89,7 +105,7 @@ public class ParityTests
 
         if (parity.ExpectType == "error" && !WriteSucceedsWhereUpstreamFails.Contains(id))
         {
-            Assert.ThrowsAny<FcpxException>(() => Fcpx.Write(input));
+            Assert.Throws<FcpxUnsupportedException>(() => Fcpx.Write(input));
             return;
         }
 

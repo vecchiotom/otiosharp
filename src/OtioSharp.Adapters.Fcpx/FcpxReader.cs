@@ -20,9 +20,10 @@ internal sealed class FcpxReader
     private readonly Dictionary<string, XElem> media = [];
     private readonly Dictionary<string, XElem> assetClipsByRef = [];
     private readonly Dictionary<XElem, List<XElem>> markersByClip = [];
-    private readonly Dictionary<XElem, (Dictionary<string, object?> Metadata, int Entries)> metadataByAssetClip = [];
+    private readonly Dictionary<XElem, (Dictionary<string, object?> Metadata, int Entries, long Chars)> metadataByAssetClip = [];
     private int objects;
     private long work;
+    private long copied;
 
     internal FcpxReader(XElem root, FcpxReadOptions options)
     {
@@ -197,6 +198,15 @@ internal sealed class FcpxReader
         }
     }
 
+    private void Copy(long characters)
+    {
+        copied += characters;
+        if (copied > options.MaxCopiedChars)
+        {
+            throw new FcpxLimitException("copy-limit-exceeded", $"Reading the document copies more than {options.MaxCopiedChars} characters; a long value is probably referenced too many times.");
+        }
+    }
+
     private void Count()
     {
         Charge();
@@ -284,19 +294,29 @@ internal sealed class FcpxReader
         {
             var mediaElement = CompoundClipById(element.Get("ref"));
             var sequence = mediaElement.FindChild("sequence") ?? throw Missing("A compound clip has no sequence.");
+            Copy(mediaElement.Get("name")?.Length ?? 0);
             composable = SequenceToStack(sequence, Required(mediaElement, "name"), sourceRange, depth + 1);
         }
 
         if (!markersByClip.TryGetValue(timingClip, out var markers))
         {
-            markers = timingClip.Descendants("marker").ToList();
-            Charge(1 + markers.Count);
+            markers = [];
+            foreach (var descendant in timingClip.Iter())
+            {
+                Charge();
+                if (!ReferenceEquals(descendant, timingClip) && descendant.Name == "marker")
+                {
+                    markers.Add(descendant);
+                }
+            }
             markersByClip[timingClip] = markers;
         }
 
+        Copy(timingClip.Get("name")?.Length ?? 0);
         foreach (var marker in markers)
         {
             Count();
+            Copy((marker.Get("value")?.Length ?? 0) + 64);
             composable.Markers.Add(MarkerOf(marker, defaultFormat));
         }
 
@@ -423,14 +443,16 @@ internal sealed class FcpxReader
             if (!metadataByAssetClip.TryGetValue(assetClip, out var cached))
             {
                 var built = CreateMetadata(assetClip);
-                cached = (built, CountEntries(built));
+                cached = (built, CountEntries(built), CharsOf(built));
                 metadataByAssetClip[assetClip] = cached;
             }
 
             Charge(1 + cached.Entries);
+            Copy(cached.Chars * 2);
             metadata = cached.Metadata;
         }
 
+        Copy(asset.Get("src")!.Length);
         var reference = new ExternalReference { TargetUrl = asset.Get("src")!, AvailableRange = availableRange };
         reference.Metadata["fcpx"] = metadata;
         return reference;
@@ -476,6 +498,14 @@ internal sealed class FcpxReader
 
         return metadata;
     }
+
+    private static long CharsOf(object? value) => value switch
+    {
+        string text => text.Length + 8,
+        Dictionary<string, object?> dictionary => dictionary.Sum(pair => pair.Key.Length + 8 + CharsOf(pair.Value)),
+        List<object?> list => list.Sum(CharsOf) + 8,
+        _ => 8,
+    };
 
     private static int CountEntries(Dictionary<string, object?> metadata) =>
         metadata.Values.Sum(value => value is List<object?> list ? list.Count : 1);

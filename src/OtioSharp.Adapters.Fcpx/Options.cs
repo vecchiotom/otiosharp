@@ -37,11 +37,11 @@ public sealed record FcpxReadOptions
     /// <summary>The most attributes accepted on one element. Default 256.</summary>
     public int MaxAttributesPerElement { get; init; } = 256;
 
-    /// <summary>The longest attribute value accepted, in characters. Default 1,048,576.</summary>
-    public int MaxAttributeLength { get; init; } = 1 << 20;
+    /// <summary>The longest attribute value accepted, in characters. Default 65,536.</summary>
+    public int MaxAttributeLength { get; init; } = 64 * 1024;
 
-    /// <summary>The longest text content of one element accepted, in characters. Default 1,048,576.</summary>
-    public int MaxTextLength { get; init; } = 1 << 20;
+    /// <summary>The longest text content of one element accepted, in characters. Default 65,536.</summary>
+    public int MaxTextLength { get; init; } = 64 * 1024;
 
     /// <summary>The longest element or attribute name accepted, in characters. Default 256.</summary>
     public int MaxNameLength { get; init; } = 256;
@@ -51,6 +51,9 @@ public sealed record FcpxReadOptions
 
     /// <summary>The total work allowed for one read, counted in visited elements, metadata entries and built objects, with every repeat visit charged again. Stops a small document that references one large asset or compound clip many times. Default 20,000,000.</summary>
     public long MaxWork { get; init; } = 20_000_000;
+
+    /// <summary>The total characters copied into OtioSharp objects (URLs, names, metadata, marker values), counted again for every reference that copies them. Default 134,217,728.</summary>
+    public long MaxCopiedChars { get; init; } = 128L * 1024 * 1024;
 
     /// <summary>The deepest nesting of compound clips (ref-clip inside media inside ref-clip). Default 64.</summary>
     public int MaxCompoundDepth { get; init; } = 64;
@@ -74,6 +77,11 @@ public sealed record FcpxReadOptions
         Positive(MaxObjects, nameof(MaxObjects));
         Positive(MaxCompoundDepth, nameof(MaxCompoundDepth));
         Positive(MaxWork, nameof(MaxWork));
+        Positive(MaxCopiedChars, nameof(MaxCopiedChars));
+        if (MaxBytes > 1L << 30)
+        {
+            throw new ArgumentOutOfRangeException(nameof(MaxBytes), MaxBytes, "MaxBytes cannot exceed 1 GiB.");
+        }
         Positive(MaxFrames, nameof(MaxFrames));
         Positive(MaxFrameRate, nameof(MaxFrameRate));
         if (!Enum.IsDefined(UnsupportedElements))

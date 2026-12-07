@@ -41,7 +41,7 @@ Resources (formats, assets and compound clips), the spine with clips, asset clip
 ## Limits and differences from upstream
 
 - Reading refuses what upstream ignores: transitions, filters, titles, retimes and other elements this adapter does not read raise `FcpxUnsupportedException` (`unsupported-element`). Set `FcpxReadOptions.UnsupportedElements` to `Drop` to read as upstream does and get the skipped names back. Roles are not modeled.
-- The XML parser has DTD processing off and no resolver: a DOCTYPE with anything beyond its name raises `FcpxSecurityException`, and entities and XInclude are never processed. Input size (64 MiB), depth (256), element and attribute counts, string lengths and the number of objects built are bounded by `FcpxReadOptions`.
+- The XML parser has DTD processing off and no resolver: a DOCTYPE with anything beyond its name raises `FcpxSecurityException`, and entities and XInclude are never processed. Input size (64 MiB), depth (256), element and attribute counts, string lengths, the number of objects built, the total work (`MaxWork`) and the characters copied per reference (`MaxCopiedChars`) are bounded by `FcpxReadOptions`.
 - Media URLs are data and are never opened; the format name is always empty because the upstream `ffprobe` call is not ported.
 - Writing refuses what upstream drops or breaks: frame rates without an FCPXML frame duration, effects, transitions, disabled items, other track kinds, other media references and connected clips with no clip underneath. Every value is written through `XmlWriter`; characters XML cannot hold are refused.
 - Upstream reads 29.97 and 23.98 content at the integer rates 29 and 23. The port keeps that, so a timeline read from such a document cannot be written back.

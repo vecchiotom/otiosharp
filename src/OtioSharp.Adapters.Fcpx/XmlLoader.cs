@@ -56,6 +56,10 @@ internal static class XmlLoader
         {
             throw new FcpxParseException("malformed-xml", "The XML is not well formed: " + Text.Truncate(error.Message), error);
         }
+        catch (IOException error)
+        {
+            throw new FcpxParseException("io-error", "The input could not be read: " + Text.Truncate(error.Message), error);
+        }
         catch (DecoderFallbackException error)
         {
             throw new FcpxParseException("invalid-encoding", "The input is not valid UTF-8.", error);

@@ -107,18 +107,20 @@ Options for reading FCPXML. Immutable; `Default` is a shared read-only instance.
 ### Properties
 
 - `static FcpxReadOptions Default { get; }` - The default options.
-- `int MaxAttributeLength { get; init; }` - The longest attribute value accepted, in characters. Default 1,048,576.
+- `int MaxAttributeLength { get; init; }` - The longest attribute value accepted, in characters. Default 65,536.
 - `int MaxAttributes { get; init; }` - The most attributes accepted in the whole document. Default 4,000,000.
 - `int MaxAttributesPerElement { get; init; }` - The most attributes accepted on one element. Default 256.
 - `long MaxBytes { get; init; }` - The largest input accepted, in bytes of UTF-8. Larger input throws `FcpxLimitException` before it is loaded. Default 64 MiB.
 - `int MaxCompoundDepth { get; init; }` - The deepest nesting of compound clips (ref-clip inside media inside ref-clip). Default 64.
+- `long MaxCopiedChars { get; init; }` - The total characters copied into OtioSharp objects (URLs, names, metadata, marker values), counted again for every reference that copies them. Default 134,217,728.
 - `int MaxDepth { get; init; }` - The deepest element nesting accepted. Default 256.
 - `int MaxElements { get; init; }` - The most elements accepted. Default 1,000,000.
 - `int MaxFrameRate { get; init; }` - The highest integer frame rate accepted from a frameDuration. Default 100,000.
 - `long MaxFrames { get; init; }` - The largest frame count accepted for any time value, in either direction. Default 1,000,000,000,000.
 - `int MaxNameLength { get; init; }` - The longest element or attribute name accepted, in characters. Default 256.
 - `int MaxObjects { get; init; }` - The most OtioSharp objects (clips, gaps, stacks, tracks, markers) built from one document. Stops compound clips that reference each other from multiplying. Default 1,000,000.
-- `int MaxTextLength { get; init; }` - The longest text content of one element accepted, in characters. Default 1,048,576.
+- `int MaxTextLength { get; init; }` - The longest text content of one element accepted, in characters. Default 65,536.
+- `long MaxWork { get; init; }` - The total work allowed for one read, counted in visited elements, metadata entries and built objects, with every repeat visit charged again. Stops a small document that references one large asset or compound clip many times. Default 20,000,000.
 - `FcpxUnsupportedElements UnsupportedElements { get; init; }` - What to do with elements upstream does not read. Default `Refuse`.
 
 

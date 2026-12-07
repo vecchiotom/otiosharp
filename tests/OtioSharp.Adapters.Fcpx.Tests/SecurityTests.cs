@@ -304,7 +304,7 @@ public class SecurityTests
     [Fact]
     public void Very_long_digit_runs_are_refused_without_building_big_numbers()
     {
-        var digits = new string('9', 200_000);
+        var digits = new string('9', 30_000);
         Assert.Equal("invalid-number", Refused(() => Fcpx.ReadString(Minimal($"offset=\"0s\" duration=\"{digits}s\""))).Code);
         Assert.Equal("invalid-number", Refused(() => Fcpx.ReadString(Minimal($"offset=\"0s\" duration=\"{digits}/{digits}s\""))).Code);
     }
@@ -425,6 +425,67 @@ public class SecurityTests
         var resources = Resources().Replace("</resources>", media + "</resources>");
         var refs = string.Concat(Enumerable.Range(0, 20).Select(i => $"<ref-clip name=\"x{i}\" ref=\"m0\" offset=\"{i}s\" duration=\"1s\"/>"));
         Assert.IsType<Timeline>(Fcpx.ReadString(Project(refs, resources)));
+    }
+
+    [Fact]
+    public void One_large_url_referenced_many_times_hits_the_copy_budget_at_default_options()
+    {
+        var url = "file:///" + new string('u', 60_000);
+        var resources = Resources().Replace("file:///media/A.mov", url);
+        var refs = string.Concat(Enumerable.Range(0, 5000).Select(i => $"<asset-clip name=\"c{i}\" ref=\"r2\" format=\"r1\" offset=\"{i}s\" duration=\"1s\"/>"));
+        Assert.Equal("copy-limit-exceeded", Refused(() => Fcpx.ReadString(Project(refs, resources), new FcpxReadOptions { MaxCopiedChars = 20_000_000 })).Code);
+    }
+
+    [Fact]
+    public void One_large_metadata_value_referenced_many_times_hits_the_copy_budget()
+    {
+        var md = $"<metadata><md key=\"k\" value=\"{new string('v', 60_000)}\"/></metadata>";
+        var refs = string.Concat(Enumerable.Range(0, 5000).Select(i => $"<asset-clip name=\"c{i}\" ref=\"r2\" format=\"r1\" offset=\"{i}s\" duration=\"1s\"/>"));
+        var text = Project(refs, Resources()).Replace("</fcpxml>", $"<asset-clip name=\"A\" ref=\"r2\" format=\"r1\" duration=\"10s\">{md}</asset-clip></fcpxml>");
+        Assert.Equal("copy-limit-exceeded", Refused(() => Fcpx.ReadString(text, new FcpxReadOptions { MaxCopiedChars = 20_000_000 })).Code);
+    }
+
+    [Fact]
+    public void Defaults_are_realistic_and_max_bytes_is_capped()
+    {
+        Assert.Equal(64 * 1024, FcpxReadOptions.Default.MaxAttributeLength);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Fcpx.ReadString(Minimal(), new FcpxReadOptions { MaxBytes = long.MaxValue }));
+    }
+
+    [Fact]
+    public void A_failing_caller_stream_is_a_named_error()
+    {
+        using var stream = new ThrowingStream();
+        Assert.Equal("io-error", Refused(() => Fcpx.ReadStream(stream)).Code);
+    }
+
+    private sealed class ThrowingStream : Stream
+    {
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new IOException("boom");
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     [Fact]

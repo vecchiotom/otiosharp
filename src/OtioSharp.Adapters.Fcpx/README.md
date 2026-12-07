@@ -39,11 +39,13 @@ reference's `fcpx` metadata, as upstream does.
 | Upstream | C# |
 | --- | --- |
 | (none; the adapter takes no arguments) | `FcpxReadOptions.UnsupportedElements` (`Refuse` by default, or `Drop`) |
-| (none) | `FcpxReadOptions` limits: `MaxBytes` (64 MiB), `MaxDepth` (256), `MaxElements`, `MaxAttributes`, `MaxAttributesPerElement`, `MaxAttributeLength`, `MaxTextLength`, `MaxNameLength`, `MaxObjects`, `MaxWork`, `MaxCompoundDepth`, `MaxFrames`, `MaxFrameRate` |
+| (none) | `FcpxReadOptions` limits: `MaxBytes` (64 MiB), `MaxDepth` (256), `MaxElements`, `MaxAttributes`, `MaxAttributesPerElement`, `MaxAttributeLength`, `MaxTextLength`, `MaxNameLength`, `MaxObjects`, `MaxWork`, `MaxCopiedChars`, `MaxCompoundDepth`, `MaxFrames`, `MaxFrameRate` |
 | event name from today's date | `FcpxWriteOptions.DefaultEventName` |
 | (none) | `FcpxWriteOptions` limits: `MaxItems`, `MaxNesting`, `MaxStringLength`, `MaxFrames` |
 
 Options are immutable records; `Default` is a shared read-only instance.
+
+Known limitation: like upstream, 29.97 and 23.98 content is read at the integer rates 29 and 23, so exact NTSC rates are not preserved and such a timeline cannot be written back; a follow-up will address it.
 
 ## Errors
 
@@ -58,7 +60,7 @@ All derive from `FcpxException`, which has a stable `Code`.
 
 The input is treated as hostile. XML is parsed with DTD processing off and no resolver, so entities,
 external DTDs and XInclude are never processed, and a DOCTYPE with anything beyond its name is refused.
-Input size, depth, element and attribute counts and string lengths are bounded before they are spent.
+Input size, depth, element and attribute counts and string lengths are bounded before they are spent, and total work and copied characters (counted again for every reference to a shared value) are bounded by `MaxWork` and `MaxCopiedChars`.
 Time values are parsed by hand with bounded digits and checked ranges. Media URLs are data: they are
 never opened or resolved, and the upstream `ffprobe` call is not ported. On write, every value goes
 through `XmlWriter`, and characters XML cannot hold and unsafe attribute names are refused.
