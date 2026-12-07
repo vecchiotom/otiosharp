@@ -1,0 +1,37 @@
+# Performance
+
+Numbers are added after the first benchmark run. This page has none yet.
+
+## Method
+
+The `bench` workflow runs the same five operations on the same generated inputs with OtioSharp and with the Python `opentimelineio` package, on a GitHub Actions runner, and publishes a table of medians and memory per operation and size.
+
+- Operations: read `.otio`, write `.otio`, walk all clips (name and source range of each clip), read EDL, write EDL.
+- Sizes: 10, 1,000 and 50,000 clips, one video track and one audio track, with a few markers and transitions.
+- OtioSharp: BenchmarkDotNet with the memory diagnoser, on the `OtioSharp` and `OtioSharp.Adapters.Cmx3600` projects.
+- Python: `opentimelineio` 0.18.1 and `otio-cmx3600-adapter` 1.0.0, timed with pyperf.
+- Memory: peak resident memory growth of a fresh process per operation, which includes native memory on both sides.
+
+Numbers vary by runner, so compare rows within one run.
+
+## Environment of the run
+
+| Field | Value |
+|---|---|
+| Runner | to be filled from the run |
+| OS | to be filled from the run |
+| CPU model | to be filled from the run |
+| Cores | to be filled from the run |
+| RAM | to be filled from the run |
+| .NET SDK | to be filled from the run |
+| Python | to be filled from the run |
+| opentimelineio | to be filled from the run |
+| BenchmarkDotNet | to be filled from the run |
+
+## Results
+
+To be added after the first benchmark run.
+
+## Reproduce
+
+See `bench/README.md` in the repository.
