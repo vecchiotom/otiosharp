@@ -1,0 +1,51 @@
+// Derived from the OpenTimelineIO fcpx_xml adapter, Copyright Contributors to the OpenTimelineIO project, Apache-2.0.
+namespace OtioSharp.Adapters.Fcpx;
+
+/// <summary>The base type of every error the FCPXML adapter raises for its own reasons. <see cref="Code"/> is a stable, machine-readable name for the reason.</summary>
+public abstract class FcpxException : Exception
+{
+    private protected FcpxException(string code, string message, Exception? inner)
+        : base(message, inner)
+    {
+        Code = code;
+    }
+
+    /// <summary>A stable kebab-case name for the reason, such as "dtd-refused" or "unsupported-element".</summary>
+    public string Code { get; }
+}
+
+/// <summary>The FCPXML text is malformed, or refers to something it does not define (upstream: an uncaught Python error).</summary>
+public sealed class FcpxParseException : FcpxException
+{
+    public FcpxParseException(string code, string message, Exception? inner = null)
+        : base(code, message, inner)
+    {
+    }
+}
+
+/// <summary>A configured limit was exceeded: input size, nesting depth, element or attribute counts, string lengths, object counts or number ranges.</summary>
+public sealed class FcpxLimitException : FcpxException
+{
+    public FcpxLimitException(string code, string message, Exception? inner = null)
+        : base(code, message, inner)
+    {
+    }
+}
+
+/// <summary>The input uses an XML feature that is refused outright because it is a vector for attacks: a DOCTYPE with an internal subset or external identifier (entities, external DTDs).</summary>
+public sealed class FcpxSecurityException : FcpxException
+{
+    public FcpxSecurityException(string code, string message, Exception? inner = null)
+        : base(code, message, inner)
+    {
+    }
+}
+
+/// <summary>The FCPXML or the timeline contains a construct this adapter does not model; upstream drops it silently or fails, this port names it and refuses.</summary>
+public sealed class FcpxUnsupportedException : FcpxException
+{
+    public FcpxUnsupportedException(string code, string message, Exception? inner = null)
+        : base(code, message, inner)
+    {
+    }
+}

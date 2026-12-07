@@ -1,0 +1,870 @@
+// Derived from the OpenTimelineIO fcpx_xml adapter, Copyright Contributors to the OpenTimelineIO project, Apache-2.0.
+using System.Globalization;
+using System.Text;
+using System.Xml;
+
+namespace OtioSharp.Adapters.Fcpx;
+
+internal sealed class FcpxWriter
+{
+    private static readonly (double Rate, string FrameDuration)[] FrameDurations =
+    [
+        (23.98, "1001/24000s"),
+        (24, "25/600s"),
+        (25, "1/25s"),
+        (29.97, "1001/30000s"),
+        (30, "100/3000s"),
+        (50, "1/50s"),
+        (59.94, "1001/60000s"),
+        (60, "1/60s"),
+    ];
+
+    private readonly OtioObject input;
+    private readonly FcpxWriteOptions options;
+    private readonly XElem fcpxml;
+    private readonly XElem resources;
+    private readonly XElem eventResource;
+    private readonly List<Timeline> timelines;
+    private readonly Dictionary<string, XElem> formatsByFrameDuration = [];
+    private readonly Dictionary<string, XElem> formatsById = [];
+    private readonly Dictionary<string, XElem> assetsBySrc = [];
+    private readonly Dictionary<string, XElem> assetsById = [];
+    private readonly Dictionary<string, XElem> mediaByName = [];
+    private readonly Dictionary<string, XElem> mediaById = [];
+    private readonly Dictionary<string, XElem> assetClipsByName = [];
+    private readonly Dictionary<XElem, SpineState> spines = [];
+    private int resourceCount;
+    private int itemCount;
+
+    internal FcpxWriter(OtioObject input, FcpxWriteOptions options)
+    {
+        this.input = input;
+        this.options = options;
+        fcpxml = new XElem("fcpxml");
+        fcpxml.Attributes.Add(new KeyValuePair<string, string>("version", "1.8"));
+        resources = fcpxml.Add("resources");
+        timelines = input switch
+        {
+            Timeline timeline => [timeline],
+            SerializableCollection or Composition => Descendants(input).OfType<Timeline>().ToList(),
+            _ => throw new FcpxUnsupportedException("unsupported-input", $"A {input.SchemaName} cannot be written; pass a Timeline, a SerializableCollection, a Stack or a Track."),
+        };
+
+        eventResource = timelines.Count > 1 ? fcpxml.Add("event", ("name", EventName())) : fcpxml;
+    }
+
+    internal string ToXml()
+    {
+        foreach (var project in timelines)
+        {
+            var topSequence = StackToSequence(project.Tracks, false, 0);
+            var projectElement = new XElem("project");
+            projectElement.Attributes.Add(new KeyValuePair<string, string>("name", project.Name));
+            projectElement.Attributes.Add(new KeyValuePair<string, string>("uid", UidOf(project.Metadata, string.Empty)));
+            projectElement.Append(topSequence);
+            eventResource.Append(projectElement);
+        }
+
+        if (timelines.Count == 0)
+        {
+            foreach (var clip in Descendants(input).OfType<Clip>())
+            {
+                if (clip.Parent is null)
+                {
+                    AddAsset(clip, false);
+                }
+            }
+
+            foreach (var stack in Descendants(input).OfType<Stack>())
+            {
+                eventResource.Append(ElementForItem(stack, 0, true, true, 0)!);
+            }
+        }
+
+        MoveMarkersToEnd(fcpxml);
+        return Serialize();
+    }
+
+    internal static IEnumerable<OtioObject> Descendants(OtioObject root)
+    {
+        var pending = new Stack<OtioObject>();
+        foreach (var child in ChildrenOf(root).Reverse())
+        {
+            pending.Push(child);
+        }
+
+        while (pending.Count > 0)
+        {
+            var next = pending.Pop();
+            yield return next;
+            foreach (var child in ChildrenOf(next).Reverse())
+            {
+                pending.Push(child);
+            }
+        }
+    }
+
+    private static IEnumerable<OtioObject> ChildrenOf(OtioObject item) => item switch
+    {
+        SerializableCollection collection => collection.Children.ToList(),
+        Composition composition => composition.Children.Cast<OtioObject>().ToList(),
+        Timeline timeline => timeline.Tracks.Children.Cast<OtioObject>().ToList(),
+        _ => [],
+    };
+
+    private static FcpxUnsupportedException Unsupported(string code, string message) => new(code, message);
+
+    private static void MoveMarkersToEnd(XElem root)
+    {
+        foreach (var element in root.Iter())
+        {
+            var firstMarker = element.Children.FindIndex(child => child.Name == "marker");
+            if (firstMarker < 0)
+            {
+                continue;
+            }
+
+            var others = element.Children.Where(child => child.Name != "marker").ToList();
+            var markers = element.Children.Where(child => child.Name == "marker").ToList();
+            element.Children.Clear();
+            element.Children.AddRange(others);
+            element.Children.AddRange(markers);
+        }
+    }
+
+    private static string? FrameDurationFor(double framerate)
+    {
+        var truncated = Math.Truncate(framerate);
+        foreach (var (rate, frameDuration) in FrameDurations)
+        {
+            if (rate == truncated)
+            {
+                return frameDuration;
+            }
+        }
+
+        foreach (var (rate, frameDuration) in FrameDurations)
+        {
+            if (rate == framerate)
+            {
+                return frameDuration;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsMissing(MediaReference? reference) => reference is null or MissingReference;
+
+    private static IDictionary<string, object?>? AsDictionary(object? value) => value as IDictionary<string, object?>;
+
+    private string EventName()
+    {
+        var name = (input as MetadataObject)?.Name;
+        if (!string.IsNullOrEmpty(name))
+        {
+            return name;
+        }
+
+        if (options.DefaultEventName is not null)
+        {
+            return options.DefaultEventName;
+        }
+
+        var today = DateTime.Today;
+        return string.Create(CultureInfo.InvariantCulture, $"{today.Month:00}-{today.Day,2}-{today.Year % 100:00}");
+    }
+
+    private string UidOf(IDictionary<string, object?> metadata, string fallback)
+    {
+        if (!metadata.TryGetValue("fcpx", out var fcpx))
+        {
+            return fallback;
+        }
+
+        var dictionary = AsDictionary(fcpx) ?? throw Unsupported("invalid-metadata", "The 'fcpx' metadata must be a dictionary.");
+        if (!dictionary.TryGetValue("uid", out var uid) || uid is null or false or "")
+        {
+            return fallback;
+        }
+
+        return uid as string ?? throw Unsupported("invalid-metadata", "The 'fcpx' uid must be a string.");
+    }
+
+    private string NextResourceId() => "r" + (++resourceCount).ToString(CultureInfo.InvariantCulture);
+
+    private void CountItem()
+    {
+        if (++itemCount > options.MaxItems)
+        {
+            throw new FcpxLimitException("too-many-items", $"The timeline has more than {options.MaxItems} items.");
+        }
+    }
+
+    private string Rational(RationalTime time) => FcpxTime.CalculateRationalNumber(time.Value, time.Rate, options.MaxFrames);
+
+    private string FromRational(RationalTime time) => FcpxTime.FromRationalTime(time, options.MaxFrames);
+
+    private XElem StackToSequence(Stack stack, bool compoundClip, int depth)
+    {
+        if (depth > options.MaxNesting)
+        {
+            throw new FcpxLimitException("nesting-too-deep", $"Stacks nest deeper than the limit of {options.MaxNesting}.");
+        }
+
+        RejectUnsupported(stack);
+        var formatElement = FindOrCreateFormatFrom(stack.Duration);
+        var sequence = new XElem("sequence");
+        sequence.Attributes.Add(new KeyValuePair<string, string>("duration", Rational(stack.Duration)));
+        sequence.Attributes.Add(new KeyValuePair<string, string>("format", formatElement.Get("id")!));
+        var spine = sequence.Add("spine");
+        var videoTracks = new List<Track>();
+        var audioTracks = new List<Track>();
+        foreach (var child in stack.Children)
+        {
+            if (child is not Track track)
+            {
+                throw Unsupported("unsupported-nesting", $"A stack holds a {child.SchemaName} where a Track is expected.");
+            }
+
+            RejectUnsupported(track);
+            switch (track.Kind)
+            {
+                case "Video":
+                    videoTracks.Add(track);
+                    break;
+                case "Audio":
+                    audioTracks.Add(track);
+                    break;
+                default:
+                    throw Unsupported("unsupported-track-kind", $"A track has the kind '{Text.Truncate(track.Kind)}'; only Video and Audio tracks can be written.");
+            }
+        }
+
+        for (var index = 0; index < videoTracks.Count; index++)
+        {
+            TrackForSpine(videoTracks[index], index, spine, compoundClip, depth);
+        }
+
+        for (var index = 0; index < audioTracks.Count; index++)
+        {
+            TrackForSpine(audioTracks[index], -(index + 1), spine, compoundClip, depth);
+        }
+
+        return sequence;
+    }
+
+    private void RejectUnsupported(Item item)
+    {
+        if (!item.Enabled)
+        {
+            throw Unsupported("unsupported-disabled", $"'{Text.Truncate((item as MetadataObject)?.Name)}' is disabled; FCPXML written by this adapter would enable it.");
+        }
+
+        if (item.Effects.Count > 0)
+        {
+            throw Unsupported("unsupported-effect", $"'{Text.Truncate(item.Name)}' has effects (retimes, filters); they cannot be written and are not dropped silently.");
+        }
+    }
+
+    private void TrackForSpine(Track track, int laneId, XElem spine, bool compound, int depth)
+    {
+        var lanable = new List<Composable>();
+        foreach (var descendant in Descendants(track))
+        {
+            switch (descendant)
+            {
+                case Transition:
+                    throw Unsupported("unsupported-transition", "A track contains a transition; transitions cannot be written and are not dropped silently.");
+                case Track nested when nested.Parent is Track:
+                    throw Unsupported("unsupported-nesting", "A track is nested inside another track.");
+                case Clip or Gap or Stack:
+                    lanable.Add((Composable)descendant);
+                    break;
+            }
+        }
+
+        foreach (var child in lanable)
+        {
+            if (ItemInCompoundClip(child) && !compound)
+            {
+                continue;
+            }
+
+            var childElement = ElementForItem((Item)child, laneId, false, compound, depth)!;
+            if (laneId == 0)
+            {
+                spine.Append(childElement);
+                SpineOf(spine).AddPrimary(this, childElement);
+                continue;
+            }
+
+            if (child is Gap)
+            {
+                continue;
+            }
+
+            if (child.Parent is null || !child.Parent.IsSameObject(track))
+            {
+                throw Unsupported("unsupported-nesting", "A connected clip inside a compound clip is nested more than one level below its track.");
+            }
+
+            var start = ((Item)child).TrimmedRangeInParent?.StartTime ?? throw Unsupported("unsupported-nesting", "An item has no range in its parent.");
+            var formatId = FindOrCreateFormatFrom(track.Duration).Get("id")!;
+            var parentElement = SpineOf(spine).Find(this, start, formatId)
+                ?? throw Unsupported("connected-clip-without-parent", "A clip on an upper track starts where the first video track has no clip; FCPXML needs a clip to connect it to.");
+            var offset = OffsetBasedOnParent(childElement, parentElement, formatId);
+            childElement.Set("offset", FromRational(offset));
+            parentElement.Append(childElement);
+        }
+    }
+
+    private bool ItemInCompoundClip(Composable item)
+    {
+        var stackCount = 0;
+        var parent = item.Parent;
+        while (parent is not null)
+        {
+            if (parent is Stack)
+            {
+                stackCount++;
+            }
+
+            parent = parent.Parent;
+        }
+
+        return stackCount > 1;
+    }
+
+    private XElem? ElementForItem(Item item, int lane, bool refOnly, bool compound, int depth)
+    {
+        CountItem();
+        RejectUnsupported(item);
+        var duration = Rational(item.Duration);
+        XElem element;
+        switch (item)
+        {
+            case Clip clip:
+                var assetId = AddAsset(clip, compound);
+                element = ElementForClip(clip, assetId, duration, lane);
+                break;
+            case Gap gap:
+                element = ElementForGap(gap, duration);
+                break;
+            case Stack stack:
+                element = ElementForStack(stack, duration, refOnly, depth);
+                break;
+            default:
+                return null;
+        }
+
+        if (lane != 0)
+        {
+            element.Set("lane", lane.ToString(CultureInfo.InvariantCulture));
+        }
+
+        foreach (var marker in item.Markers)
+        {
+            CountItem();
+            var markerElement = new XElem("marker");
+            markerElement.Attributes.Add(new KeyValuePair<string, string>("start", FromRational(marker.MarkedRange.StartTime)));
+            markerElement.Attributes.Add(new KeyValuePair<string, string>("duration", FromRational(marker.MarkedRange.Duration)));
+            markerElement.Attributes.Add(new KeyValuePair<string, string>("value", marker.Name));
+            if (marker.Color == "RED")
+            {
+                markerElement.Set("completed", "0");
+            }
+
+            if (marker.Color == "GREEN")
+            {
+                markerElement.Set("completed", "1");
+            }
+
+            element.Append(markerElement);
+        }
+
+        return element;
+    }
+
+    private XElem ElementForClip(Clip item, string assetId, string duration, int lane)
+    {
+        var range = item.TrimmedRangeInParent ?? throw Unsupported("unsupported-nesting", $"The clip '{Text.Truncate(item.Name)}' has no range in a parent.");
+        var element = new XElem("clip");
+        element.Attributes.Add(new KeyValuePair<string, string>("name", item.Name));
+        element.Attributes.Add(new KeyValuePair<string, string>("offset", FromRational(range.StartTime)));
+        element.Attributes.Add(new KeyValuePair<string, string>("duration", duration));
+        var source = item.SourceRange ?? throw Unsupported("missing-source-range", $"The clip '{Text.Truncate(item.Name)}' has no source range.");
+        var start = FromRational(source.StartTime);
+        if (start != "0s")
+        {
+            element.Set("start", start);
+        }
+
+        var track = item.Parent as Track ?? throw Unsupported("unsupported-nesting", $"The clip '{Text.Truncate(item.Name)}' is not directly inside a track.");
+        if (track.Kind == "Video")
+        {
+            element.Add("video", ("offset", "0s"), ("ref", assetId), ("duration", FindAssetDuration(item)));
+        }
+        else
+        {
+            var gap = element.Add("gap", ("name", "Gap"), ("offset", "0s"), ("duration", FindAssetDuration(item)));
+            var audio = gap.Add("audio", ("offset", "0s"), ("ref", assetId), ("duration", FindAssetDuration(item)));
+            if (lane != 0)
+            {
+                audio.Set("lane", lane.ToString(CultureInfo.InvariantCulture));
+            }
+        }
+
+        return element;
+    }
+
+    private XElem ElementForGap(Gap item, string duration)
+    {
+        var range = item.TrimmedRangeInParent ?? throw Unsupported("unsupported-nesting", "A gap has no range in a parent.");
+        var element = new XElem("gap");
+        element.Attributes.Add(new KeyValuePair<string, string>("name", "Gap"));
+        element.Attributes.Add(new KeyValuePair<string, string>("duration", duration));
+        element.Attributes.Add(new KeyValuePair<string, string>("offset", FromRational(range.StartTime)));
+        element.Attributes.Add(new KeyValuePair<string, string>("start", "3600s"));
+        return element;
+    }
+
+    private XElem ElementForStack(Stack item, string duration, bool refOnly, int depth)
+    {
+        var mediaElement = AddCompoundClip(item, depth);
+        var element = new XElem("ref-clip");
+        element.Attributes.Add(new KeyValuePair<string, string>("name", item.Name));
+        element.Attributes.Add(new KeyValuePair<string, string>("duration", duration));
+        element.Attributes.Add(new KeyValuePair<string, string>("ref", mediaElement.Get("id")!));
+        if (!refOnly)
+        {
+            var range = item.TrimmedRangeInParent ?? throw Unsupported("unsupported-nesting", "A stack has no range in a parent.");
+            element.Set("offset", FromRational(range.StartTime));
+            var source = item.SourceRange ?? throw Unsupported("missing-source-range", $"The stack '{Text.Truncate(item.Name)}' has no source range.");
+            element.Set("start", FromRational(source.StartTime));
+        }
+
+        if (item.Parent is Track { Kind: "Audio" })
+        {
+            element.Set("srcEnable", "audio");
+        }
+
+        return element;
+    }
+
+    private string FindAssetDuration(Clip item)
+    {
+        if (!IsMissing(item.MediaReference))
+        {
+            return Rational(AvailableRangeOf(item).Duration);
+        }
+
+        return Rational(item.Duration);
+    }
+
+    private string FindAssetStart(Clip item)
+    {
+        if (!IsMissing(item.MediaReference))
+        {
+            return Rational(AvailableRangeOf(item).StartTime);
+        }
+
+        var source = item.SourceRange ?? throw Unsupported("missing-source-range", $"The clip '{Text.Truncate(item.Name)}' has no source range.");
+        return Rational(source.StartTime);
+    }
+
+    private static TimeRange AvailableRangeOf(Clip item)
+    {
+        if (item.MediaReference is not ExternalReference reference)
+        {
+            throw Unsupported("unsupported-media-reference", $"The clip '{Text.Truncate(item.Name)}' uses a {item.MediaReference?.SchemaName} media reference; only ExternalReference and MissingReference can be written.");
+        }
+
+        return reference.AvailableRange ?? throw Unsupported("missing-available-range", $"The external reference of '{Text.Truncate(item.Name)}' has no available range.");
+    }
+
+    private XElem FindOrCreateFormatFrom(RationalTime duration)
+    {
+        var frameDuration = FrameDurationFor(duration.Rate)
+            ?? throw Unsupported("unsupported-frame-rate", $"The frame rate {duration.Rate.ToString(CultureInfo.InvariantCulture)} has no FCPXML frame duration; supported rates are 23.98, 24, 25, 29.97, 30, 50, 59.94 and 60.");
+        if (formatsByFrameDuration.TryGetValue(frameDuration, out var existing))
+        {
+            return existing;
+        }
+
+        var format = resources.Add("format", ("id", NextResourceId()), ("frameDuration", frameDuration), ("name", string.Empty));
+        formatsByFrameDuration[frameDuration] = format;
+        formatsById[format.Get("id")!] = format;
+        return format;
+    }
+
+    private string AddAsset(Clip clip, bool compoundOnly)
+    {
+        var formatElement = FindOrCreateFormatFrom(clip.Duration);
+        var asset = CreateAssetElement(clip, formatElement);
+        if (!compoundOnly && !(assetClipsByName.TryGetValue(clip.Name, out var existing) && existing.Children.Count > 0))
+        {
+            CreateAssetClipElement(clip, formatElement, asset.Get("id")!);
+        }
+
+        if (clip.Parent is null)
+        {
+            asset.Set("hasAudio", "1");
+            asset.Set("hasVideo", "1");
+            return asset.Get("id")!;
+        }
+
+        if (clip.Parent is Track { Kind: "Audio" })
+        {
+            asset.Set("hasAudio", "1");
+        }
+
+        if (clip.Parent is Track { Kind: "Video" })
+        {
+            asset.Set("hasVideo", "1");
+        }
+
+        return asset.Get("id")!;
+    }
+
+    private void CreateAssetClipElement(Clip clip, XElem formatElement, string resourceId)
+    {
+        var duration = FindAssetDuration(clip);
+        var assetClip = eventResource.Add("asset-clip", ("name", clip.Name), ("format", formatElement.Get("id")!), ("ref", resourceId), ("duration", duration));
+        assetClipsByName.TryAdd(clip.Name, assetClip);
+        if (IsMissing(clip.MediaReference))
+        {
+            return;
+        }
+
+        IDictionary<string, object?> fcpxMetadata = new Dictionary<string, object?>();
+        if (clip.MediaReference!.Metadata.TryGetValue("fcpx", out var fcpx))
+        {
+            fcpxMetadata = AsDictionary(fcpx) ?? throw Unsupported("invalid-metadata", "The 'fcpx' metadata of a media reference must be a dictionary.");
+        }
+
+        fcpxMetadata.TryGetValue("note", out var note);
+        if (note is not null and not "" && note is not false)
+        {
+            var noteElement = assetClip.Add("note");
+            noteElement.Text = note as string ?? throw Unsupported("invalid-metadata", "A note must be a string.");
+        }
+
+        if (fcpxMetadata.TryGetValue("keywords", out var keywords) && keywords is not null)
+        {
+            foreach (var keyword in (keywords as System.Collections.IEnumerable) ?? throw Unsupported("invalid-metadata", "The keywords must be a list."))
+            {
+                var attributes = AsDictionary(keyword) ?? throw Unsupported("invalid-metadata", "A keyword must be a dictionary of attributes.");
+                var keywordElement = assetClip.Add("keyword");
+                foreach (var attribute in attributes)
+                {
+                    VerifyAttributeName(attribute.Key);
+                    keywordElement.Attributes.Add(new KeyValuePair<string, string>(attribute.Key, attribute.Value as string ?? throw Unsupported("invalid-metadata", "A keyword attribute must be a string.")));
+                }
+            }
+        }
+
+        if (fcpxMetadata.TryGetValue("metadata", out var entries) && entries is not null)
+        {
+            var metadataElement = assetClip.Add("metadata");
+            foreach (var entry in (entries as System.Collections.IEnumerable) ?? throw Unsupported("invalid-metadata", "The metadata must be a list."))
+            {
+                var pair = AsDictionary(entry);
+                if (pair is null || pair.Count != 1)
+                {
+                    throw Unsupported("invalid-metadata", "Each metadata entry must be a dictionary with exactly one key and value.");
+                }
+
+                var (key, value) = pair.First();
+                metadataElement.Add("md", ("key", key), ("value", value as string ?? throw Unsupported("invalid-metadata", "A metadata value must be a string.")));
+            }
+        }
+    }
+
+    private static void VerifyAttributeName(string name)
+    {
+        try
+        {
+            XmlConvert.VerifyNCName(name);
+        }
+        catch (Exception error) when (error is XmlException or ArgumentException)
+        {
+            throw Unsupported("invalid-xml-name", $"'{Text.Truncate(name)}' cannot be an XML attribute name: " + Text.Truncate(error.Message));
+        }
+
+        if (name.StartsWith("xmlns", StringComparison.Ordinal))
+        {
+            throw Unsupported("invalid-xml-name", "Attribute names starting with 'xmlns' are refused.");
+        }
+    }
+
+    private XElem CreateAssetElement(Clip clip, XElem formatElement)
+    {
+        var targetUrl = TargetUrlFromClip(clip);
+        if (assetsBySrc.TryGetValue(targetUrl, out var existing))
+        {
+            return existing;
+        }
+
+        var formatId = formatElement.Get("id")!;
+        var id = NextResourceId();
+        var asset = resources.Add("asset", ("name", clip.Name), ("src", targetUrl), ("format", formatId), ("id", id), ("duration", FindAssetDuration(clip)), ("start", FindAssetStart(clip)), ("hasAudio", "0"), ("hasVideo", "0"));
+        assetsBySrc[targetUrl] = asset;
+        assetsById[id] = asset;
+        return asset;
+    }
+
+    private static string TargetUrlFromClip(Clip clip)
+    {
+        if (!IsMissing(clip.MediaReference))
+        {
+            return (clip.MediaReference as ExternalReference ?? throw Unsupported("unsupported-media-reference", $"The clip '{Text.Truncate(clip.Name)}' uses a {clip.MediaReference!.SchemaName} media reference; only ExternalReference and MissingReference can be written.")).TargetUrl;
+        }
+
+        return "file:///tmp/" + clip.Name;
+    }
+
+    private XElem AddCompoundClip(Stack item, int depth)
+    {
+        if (mediaByName.TryGetValue(item.Name, out var existing))
+        {
+            return existing;
+        }
+
+        var resourceId = NextResourceId();
+        var name = item.Name.Length > 0 ? item.Name : "compound_clip_" + resourceId;
+        var mediaElement = resources.Add("media", ("name", name), ("id", resourceId));
+        mediaByName.TryAdd(name, mediaElement);
+        mediaById[resourceId] = mediaElement;
+        var uid = UidOf(item.Metadata, string.Empty);
+        if (uid.Length > 0)
+        {
+            mediaElement.Set("uid", uid);
+        }
+
+        mediaElement.Append(StackToSequence(item, true, depth + 1));
+        return mediaElement;
+    }
+
+    private SpineState SpineOf(XElem spine)
+    {
+        if (!spines.TryGetValue(spine, out var state))
+        {
+            state = new SpineState();
+            spines[spine] = state;
+        }
+
+        return state;
+    }
+
+    private RationalTime OffsetBasedOnParent(XElem child, XElem parent, string defaultFormatId)
+    {
+        var parentRate = FrameRateFromElement(parent, defaultFormatId);
+        var parentOffset = FcpxTime.ToRationalTime(parent.Get("offset"), parentRate, options.MaxFrames);
+        var childOffset = FcpxTime.ToRationalTime(child.Get("offset"), FrameRateFromElement(child, defaultFormatId), options.MaxFrames);
+        var parentStart = FcpxTime.ToRationalTime(parent.Get("start"), parentRate, options.MaxFrames);
+        return childOffset - parentOffset + parentStart;
+    }
+
+    private int FrameRateFromElement(XElem element, string defaultFormatId)
+    {
+        string? formatId = null;
+        switch (element.Name)
+        {
+            case "gap":
+                formatId = defaultFormatId;
+                break;
+            case "ref-clip":
+                formatId = element.Get("ref") is { } mediaId && mediaById.TryGetValue(mediaId, out var mediaElement)
+                    ? mediaElement.FindChild("sequence")?.Get("format")
+                    : null;
+                break;
+            case "clip":
+                var gap = element.FindChild("gap");
+                var assetRef = gap is not null ? gap.FindChild("audio")?.Get("ref") : element.FindChild("video")?.Get("ref");
+                formatId = assetRef is not null && assetsById.TryGetValue(assetRef, out var assetElement) ? assetElement.Get("format") : null;
+                break;
+            case "asset-clip":
+                formatId = element.Get("ref") is { } ref2 && assetsById.TryGetValue(ref2, out var asset) ? asset.Get("format") : null;
+                break;
+        }
+
+        if (formatId is null || !formatsById.TryGetValue(formatId, out var format))
+        {
+            throw Unsupported("internal-structure", "A written element refers to a format that was not written.");
+        }
+
+        return FcpxTime.FrameRate(format.Get("frameDuration")!, int.MaxValue - 1);
+    }
+
+    private string Serialize()
+    {
+        Validate(fcpxml);
+        var output = new StringBuilder();
+        output.Append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE fcpxml>\n");
+        var settings = new XmlWriterSettings
+        {
+            Indent = true,
+            IndentChars = "    ",
+            NewLineChars = "\n",
+            NewLineHandling = NewLineHandling.Entitize,
+            OmitXmlDeclaration = true,
+            ConformanceLevel = ConformanceLevel.Fragment,
+            CheckCharacters = true,
+            CloseOutput = false,
+        };
+
+        using (var writer = XmlWriter.Create(output, settings))
+        {
+            WriteElement(writer, fcpxml);
+        }
+
+        output.Append('\n');
+        return output.ToString();
+    }
+
+    private void Validate(XElem root)
+    {
+        foreach (var element in root.Iter())
+        {
+            foreach (var attribute in element.Attributes)
+            {
+                VerifyAttributeName(attribute.Key);
+                VerifyText(attribute.Value, $"the '{attribute.Key}' attribute of '{element.Name}'");
+            }
+
+            if (element.Text is not null)
+            {
+                VerifyText(element.Text, $"the text of '{element.Name}'");
+            }
+        }
+    }
+
+    private void VerifyText(string value, string where)
+    {
+        if (value.Length > options.MaxStringLength)
+        {
+            throw new FcpxLimitException("value-too-long", $"A value is longer than the limit of {options.MaxStringLength} characters.");
+        }
+
+        try
+        {
+            XmlConvert.VerifyXmlChars(value);
+        }
+        catch (XmlException)
+        {
+            throw Unsupported("invalid-xml-character", $"{where} contains a character that XML cannot hold (a control character or an unpaired surrogate).");
+        }
+    }
+
+    private static void WriteElement(XmlWriter writer, XElem element)
+    {
+        writer.WriteStartElement(element.Name);
+        foreach (var attribute in element.Attributes)
+        {
+            writer.WriteAttributeString(attribute.Key, attribute.Value);
+        }
+
+        if (element.Text is not null)
+        {
+            writer.WriteString(element.Text);
+        }
+
+        foreach (var child in element.Children)
+        {
+            WriteElement(writer, child);
+        }
+
+        writer.WriteEndElement();
+    }
+
+    private sealed class SpineState
+    {
+        private readonly List<XElem> primaryItems = [];
+        private readonly Dictionary<string, ParentIndex> indexes = [];
+
+        internal void AddPrimary(FcpxWriter owner, XElem element)
+        {
+            primaryItems.Add(element);
+            foreach (var index in indexes.Values)
+            {
+                index.Add(owner, element);
+            }
+        }
+
+        internal XElem? Find(FcpxWriter owner, RationalTime time, string formatId)
+        {
+            if (!indexes.TryGetValue(formatId, out var index))
+            {
+                index = new ParentIndex(formatId);
+                indexes[formatId] = index;
+                foreach (var element in primaryItems)
+                {
+                    index.Add(owner, element);
+                }
+            }
+
+            return index.Find(time);
+        }
+    }
+
+    private sealed class ParentIndex(string formatId)
+    {
+        private readonly List<(XElem Element, RationalTime Offset, RationalTime Total)> candidates = [];
+        private bool sorted = true;
+
+        internal void Add(FcpxWriter owner, XElem element)
+        {
+            if (element.Name is not ("clip" or "asset-clip" or "gap" or "ref-clip") ||
+                element.Get("lane") is not null ||
+                (element.Name == "gap" && element.FindChild("audio") is not null))
+            {
+                return;
+            }
+
+            var rate = owner.FrameRateFromElement(element, formatId);
+            var offset = FcpxTime.ToRationalTime(element.Get("offset"), rate, owner.options.MaxFrames);
+            var duration = FcpxTime.ToRationalTime(element.Get("duration"), rate, owner.options.MaxFrames);
+            var total = offset + duration;
+            if (candidates.Count > 0)
+            {
+                var last = candidates[^1];
+                sorted &= offset >= last.Offset && total >= last.Total;
+            }
+
+            candidates.Add((element, offset, total));
+        }
+
+        internal XElem? Find(RationalTime time)
+        {
+            if (!sorted)
+            {
+                foreach (var (element, offset, total) in candidates)
+                {
+                    if (!(offset > time) && total > time)
+                    {
+                        return element;
+                    }
+                }
+
+                return null;
+            }
+
+            int low = 0, high = candidates.Count;
+            while (low < high)
+            {
+                var middle = (low + high) / 2;
+                if (candidates[middle].Total > time)
+                {
+                    high = middle;
+                }
+                else
+                {
+                    low = middle + 1;
+                }
+            }
+
+            return low < candidates.Count && !(candidates[low].Offset > time) ? candidates[low].Element : null;
+        }
+    }
+}

@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE fcpxml>
+
+<fcpxml version="1.8">
+    <resources>
+        <format id="r1" frameDuration="100/3000s" name=""/>
+        <asset name="IMG_0715" src="file:///Volumes/Media/otio/IMG_0715.MOV" format="r1" id="r2" duration="54/5s" start="0s" hasAudio="1" hasVideo="1"/>
+        <media name="compound_clip_1" id="r3">
+            <sequence duration="30/1s" format="r1">
+                <spine>
+                    <clip name="IMG_0233" offset="0s" duration="10/1s">
+                        <video offset="0s" ref="r4" duration="226/5s"/>
+                        <clip name="IMG_0233" offset="0s" duration="10/1s" lane="-1">
+                            <gap name="Gap" offset="0s" duration="226/5s">
+                                <audio offset="0s" ref="r4" duration="226/5s" lane="-1"/>
+                            </gap>
+                        </clip>
+                    </clip>
+                    <gap name="Gap" duration="30/1s" offset="10s" start="3600s">
+                        <clip name="IMG_0268" offset="3610s" duration="10/1s" lane="1">
+                            <video offset="0s" ref="r7" duration="553/15s"/>
+                        </clip>
+                        <clip name="IMG_0268" offset="108301/30s" duration="10/1s" lane="-1">
+                            <gap name="Gap" offset="0s" duration="553/15s">
+                                <audio offset="0s" ref="r7" duration="553/15s" lane="-1"/>
+                            </gap>
+                        </clip>
+                    </gap>
+                    <clip name="IMG_0857" offset="40s" duration="10/1s" start="157/30s">
+                        <video offset="0s" ref="r5" duration="1022/15s"/>
+                    </clip>
+                    <gap name="Gap" duration="10/1s" offset="50s" start="3600s"/>
+                    <clip name="IMG_0858" offset="60s" duration="10/1s">
+                        <video offset="0s" ref="r6" duration="317/15s"/>
+                    </clip>
+                </spine>
+            </sequence>
+        </media>
+        <asset name="IMG_0233" src="file:///Volumes/Media/otio/IMG_0233.MOV" format="r1" id="r4" duration="226/5s" start="0s" hasAudio="1" hasVideo="1"/>
+        <asset name="IMG_0857" src="file:///Volumes/Media/otio/IMG_0857.MOV" format="r1" id="r5" duration="1022/15s" start="0s" hasAudio="0" hasVideo="1"/>
+        <asset name="IMG_0858" src="file:///Volumes/Media/otio/IMG_0858.MOV" format="r1" id="r6" duration="317/15s" start="0s" hasAudio="0" hasVideo="1"/>
+        <asset name="IMG_0268" src="file:///Volumes/Media/otio/IMG_0268.MOV" format="r1" id="r7" duration="553/15s" start="0s" hasAudio="1" hasVideo="1"/>
+        <asset name="IMG_0687" src="file:///Volumes/Media/otio/IMG_0687.MOV" format="r1" id="r8" duration="347/15s" start="0s" hasAudio="1" hasVideo="1"/>
+        <asset name="IMG_0513" src="file:///Volumes/Media/otio/IMG_0513.MOV" format="r1" id="r9" duration="52/5s" start="0s" hasAudio="1" hasVideo="1"/>
+        <asset name="IMG_0740" src="file:///Volumes/Media/otio/IMG_0740.MOV" format="r1" id="r10" duration="1333/30s" start="0s" hasAudio="0" hasVideo="1"/>
+    </resources>
+    <event name="OpenTimeline_Event">
+        <asset-clip name="IMG_0715" format="r1" ref="r2" duration="54/5s"/>
+        <asset-clip name="IMG_0233" format="r1" ref="r4" duration="226/5s"/>
+        <asset-clip name="IMG_0687" format="r1" ref="r8" duration="347/15s"/>
+        <asset-clip name="IMG_0268" format="r1" ref="r7" duration="553/15s"/>
+        <asset-clip name="IMG_0513" format="r1" ref="r9" duration="52/5s">
+            <note>A simple note</note>
+            <keyword duration="6240/600s" start="0s" value="snow, truck"/>
+            <keyword duration="19300/3000s" start="1s" value="tree"/>
+            <metadata>
+                <md key="com.apple.proapps.studio.reel" value="5"/>
+                <md key="com.apple.proapps.studio.scene" value="17"/>
+                <md key="com.apple.proapps.studio.shot" value="3"/>
+            </metadata>
+        </asset-clip>
+        <asset-clip name="IMG_0268" format="r1" ref="r7" duration="553/15s"/>
+        <asset-clip name="IMG_0740" format="r1" ref="r10" duration="1333/30s"/>
+        <asset-clip name="IMG_0857" format="r1" ref="r5" duration="1022/15s"/>
+        <asset-clip name="IMG_0715" format="r1" ref="r2" duration="54/5s"/>
+        <asset-clip name="IMG_0687" format="r1" ref="r8" duration="347/15s"/>
+        <asset-clip name="IMG_0233" format="r1" ref="r4" duration="226/5s"/>
+        <asset-clip name="IMG_0687" format="r1" ref="r8" duration="347/15s"/>
+        <project name="OpenTimeline_Project" uid="">
+            <sequence duration="150/1s" format="r1">
+                <spine>
+                    <clip name="IMG_0715" offset="0s" duration="10/1s">
+                        <video offset="0s" ref="r2" duration="54/5s"/>
+                        <clip name="IMG_0715" offset="0s" duration="10/1s" lane="-1">
+                            <gap name="Gap" offset="0s" duration="54/5s">
+                                <audio offset="0s" ref="r2" duration="54/5s" lane="-1"/>
+                            </gap>
+                        </clip>
+                        <marker start="6s" duration="1/30s" value="Marker 1"/>
+                    </clip>
+                    <gap name="Gap" duration="70/1s" offset="10s" start="3600s">
+                        <clip name="IMG_0513" offset="3610s" duration="10/1s" lane="1">
+                            <video offset="0s" ref="r9" duration="52/5s"/>
+                            <marker start="2s" duration="1/30s" value="Marker 5" completed="0"/>
+                        </clip>
+                        <clip name="IMG_0268" offset="3640s" duration="19/2s" lane="1">
+                            <video offset="0s" ref="r7" duration="553/15s"/>
+                        </clip>
+                        <clip name="IMG_0740" offset="7299/2s" duration="19/2s" start="1/2s" lane="1">
+                            <video offset="0s" ref="r10" duration="1333/30s"/>
+                            <marker start="167/30s" duration="1/30s" value="Marker 4"/>
+                        </clip>
+                        <clip name="IMG_0857" offset="109637/30s" duration="10/1s" lane="2">
+                            <video offset="0s" ref="r5" duration="1022/15s"/>
+                        </clip>
+                        <clip name="IMG_0513" offset="108329/30s" duration="10/1s" lane="-1">
+                            <gap name="Gap" offset="0s" duration="52/5s">
+                                <audio offset="0s" ref="r9" duration="52/5s" lane="-1"/>
+                            </gap>
+                            <marker start="211/30s" duration="0s" value="Marker 2"/>
+                        </clip>
+                        <clip name="IMG_0687" offset="3630s" duration="10/1s" start="107/30s" lane="-1">
+                            <gap name="Gap" offset="0s" duration="347/15s">
+                                <audio offset="0s" ref="r8" duration="347/15s" lane="-1"/>
+                            </gap>
+                            <marker start="29/15s" duration="0s" value="Marker 3"/>
+                        </clip>
+                    </gap>
+                    <ref-clip name="compound_clip_1" duration="30/1s" ref="r3" offset="80s" start="109/30s">
+                        <marker start="109/30s" duration="1/30s" value="Marker 7" completed="1"/>
+                        <marker start="141/10s" duration="1/30s" value="Marker 8"/>
+                    </ref-clip>
+                    <clip name="IMG_0233" offset="110s" duration="10/1s">
+                        <video offset="0s" ref="r4" duration="226/5s"/>
+                        <clip name="IMG_0233" offset="5s" duration="5/1s" start="86/15s" lane="-1">
+                            <gap name="Gap" offset="0s" duration="226/5s">
+                                <audio offset="0s" ref="r4" duration="226/5s" lane="-1"/>
+                            </gap>
+                        </clip>
+                    </clip>
+                    <clip name="IMG_0687" offset="120s" duration="10/1s" start="188/15s">
+                        <video offset="0s" ref="r8" duration="347/15s"/>
+                        <clip name="IMG_0687" offset="188/15s" duration="10/1s" start="188/15s" lane="-1">
+                            <gap name="Gap" offset="0s" duration="347/15s">
+                                <audio offset="0s" ref="r8" duration="347/15s" lane="-1"/>
+                            </gap>
+                        </clip>
+                    </clip>
+                    <clip name="IMG_0268" offset="130s" duration="10/1s" start="116/15s">
+                        <video offset="0s" ref="r7" duration="553/15s"/>
+                    </clip>
+                    <ref-clip name="compound_clip_1" duration="10/1s" ref="r3" offset="140s" start="19/10s">
+                        <ref-clip name="compound_clip_1" duration="10/1s" ref="r3" offset="19/10s" start="0s" srcEnable="audio" lane="-1"/>
+                    </ref-clip>
+                </spine>
+            </sequence>
+        </project>
+        <asset-clip name="IMG_0715" format="r1" ref="r2" duration="54/5s"/>
+        <asset-clip name="IMG_0233" format="r1" ref="r4" duration="226/5s"/>
+        <asset-clip name="IMG_0687" format="r1" ref="r8" duration="347/15s"/>
+        <asset-clip name="IMG_0268" format="r1" ref="r7" duration="553/15s"/>
+        <asset-clip name="IMG_0268" format="r1" ref="r7" duration="553/15s"/>
+        <asset-clip name="IMG_0740" format="r1" ref="r10" duration="1333/30s"/>
+        <asset-clip name="IMG_0857" format="r1" ref="r5" duration="1022/15s"/>
+        <asset-clip name="IMG_0715" format="r1" ref="r2" duration="54/5s"/>
+        <asset-clip name="IMG_0687" format="r1" ref="r8" duration="347/15s"/>
+        <asset-clip name="IMG_0233" format="r1" ref="r4" duration="226/5s"/>
+        <asset-clip name="IMG_0687" format="r1" ref="r8" duration="347/15s"/>
+        <project name="OpenTimeline_Project 1" uid="">
+            <sequence duration="150/1s" format="r1">
+                <spine>
+                    <clip name="IMG_0715" offset="0s" duration="10/1s">
+                        <video offset="0s" ref="r2" duration="54/5s"/>
+                        <clip name="IMG_0715" offset="0s" duration="10/1s" lane="-1">
+                            <gap name="Gap" offset="0s" duration="54/5s">
+                                <audio offset="0s" ref="r2" duration="54/5s" lane="-1"/>
+                            </gap>
+                        </clip>
+                        <marker start="6s" duration="1/30s" value="Marker 1"/>
+                    </clip>
+                    <gap name="Gap" duration="70/1s" offset="10s" start="3600s">
+                        <clip name="IMG_0513" offset="3610s" duration="10/1s" lane="1">
+                            <video offset="0s" ref="r9" duration="52/5s"/>
+                            <marker start="2s" duration="1/30s" value="Marker 5" completed="0"/>
+                        </clip>
+                        <clip name="IMG_0268" offset="3640s" duration="19/2s" lane="1">
+                            <video offset="0s" ref="r7" duration="553/15s"/>
+                        </clip>
+                        <clip name="IMG_0740" offset="7299/2s" duration="19/2s" start="1/2s" lane="1">
+                            <video offset="0s" ref="r10" duration="1333/30s"/>
+                            <marker start="167/30s" duration="1/30s" value="Marker 4"/>
+                        </clip>
+                        <clip name="IMG_0857" offset="109637/30s" duration="10/1s" lane="2">
+                            <video offset="0s" ref="r5" duration="1022/15s"/>
+                        </clip>
+                        <clip name="IMG_0513" offset="108329/30s" duration="10/1s" lane="-1">
+                            <gap name="Gap" offset="0s" duration="52/5s">
+                                <audio offset="0s" ref="r9" duration="52/5s" lane="-1"/>
+                            </gap>
+                            <marker start="211/30s" duration="0s" value="Marker 2"/>
+                        </clip>
+                        <clip name="IMG_0687" offset="3630s" duration="10/1s" start="107/30s" lane="-1">
+                            <gap name="Gap" offset="0s" duration="347/15s">
+                                <audio offset="0s" ref="r8" duration="347/15s" lane="-1"/>
+                            </gap>
+                            <marker start="29/15s" duration="0s" value="Marker 3"/>
+                        </clip>
+                    </gap>
+                    <ref-clip name="compound_clip_1" duration="30/1s" ref="r3" offset="80s" start="109/30s">
+                        <marker start="109/30s" duration="1/30s" value="Marker 7" completed="1"/>
+                        <marker start="141/10s" duration="1/30s" value="Marker 8"/>
+                    </ref-clip>
+                    <clip name="IMG_0233" offset="110s" duration="10/1s">
+                        <video offset="0s" ref="r4" duration="226/5s"/>
+                        <clip name="IMG_0233" offset="5s" duration="5/1s" start="86/15s" lane="-1">
+                            <gap name="Gap" offset="0s" duration="226/5s">
+                                <audio offset="0s" ref="r4" duration="226/5s" lane="-1"/>
+                            </gap>
+                        </clip>
+                    </clip>
+                    <clip name="IMG_0687" offset="120s" duration="10/1s" start="188/15s">
+                        <video offset="0s" ref="r8" duration="347/15s"/>
+                        <clip name="IMG_0687" offset="188/15s" duration="10/1s" start="188/15s" lane="-1">
+                            <gap name="Gap" offset="0s" duration="347/15s">
+                                <audio offset="0s" ref="r8" duration="347/15s" lane="-1"/>
+                            </gap>
+                        </clip>
+                    </clip>
+                    <clip name="IMG_0268" offset="130s" duration="10/1s" start="116/15s">
+                        <video offset="0s" ref="r7" duration="553/15s"/>
+                    </clip>
+                    <ref-clip name="compound_clip_1" duration="10/1s" ref="r3" offset="140s" start="19/10s">
+                        <ref-clip name="compound_clip_1" duration="10/1s" ref="r3" offset="19/10s" start="0s" srcEnable="audio" lane="-1"/>
+                    </ref-clip>
+                </spine>
+            </sequence>
+        </project>
+    </event>
+</fcpxml>

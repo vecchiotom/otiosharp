@@ -1,0 +1,1095 @@
+{
+  "cases": [
+    {
+      "expect": {
+        "file": "expected/read/clips_container.otio",
+        "schema": "SerializableCollection",
+        "type": "otio"
+      },
+      "id": "read.clips_container",
+      "input": "fixtures/inline/clips_container.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "refuse"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/connected_audio.otio",
+        "schema": "Timeline",
+        "type": "otio"
+      },
+      "id": "read.connected_audio",
+      "input": "fixtures/inline/connected_audio.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "refuse"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/connected_bare_audio.otio",
+        "schema": "Timeline",
+        "type": "otio"
+      },
+      "id": "read.connected_bare_audio",
+      "input": "fixtures/inline/connected_bare_audio.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "refuse"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/connected_video.otio",
+        "schema": "Timeline",
+        "type": "otio"
+      },
+      "id": "read.connected_video",
+      "input": "fixtures/inline/connected_video.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "refuse"
+      }
+    },
+    {
+      "expect": {
+        "type": "none"
+      },
+      "id": "read.empty_fcpxml",
+      "input": "fixtures/inline/empty_fcpxml.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "refuse"
+      }
+    },
+    {
+      "expect": {
+        "message": "invalid literal for int() with base 10: 'abc'",
+        "python": "ValueError",
+        "type": "error"
+      },
+      "id": "read.error_bad_time",
+      "input": "fixtures/inline/error_bad_time.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "refuse"
+      }
+    },
+    {
+      "expect": {
+        "message": "not enough values to unpack (expected 2, got 1)",
+        "python": "ValueError",
+        "type": "error"
+      },
+      "id": "read.error_frame_duration",
+      "input": "fixtures/inline/error_frame_duration.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "refuse"
+      }
+    },
+    {
+      "expect": {
+        "message": "cannot access local variable 'color' where it is not associated with a value",
+        "python": "UnboundLocalError",
+        "type": "error"
+      },
+      "id": "read.error_marker_completed",
+      "input": "fixtures/inline/error_marker_completed.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "refuse"
+      }
+    },
+    {
+      "expect": {
+        "message": "'NoneType' object has no attribute 'find'",
+        "python": "AttributeError",
+        "type": "error"
+      },
+      "id": "read.error_missing_asset",
+      "input": "fixtures/inline/error_missing_asset.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "refuse"
+      }
+    },
+    {
+      "expect": {
+        "message": "'NoneType' object has no attribute 'find'",
+        "python": "AttributeError",
+        "type": "error"
+      },
+      "id": "read.error_missing_format",
+      "input": "fixtures/inline/error_missing_format.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "refuse"
+      }
+    },
+    {
+      "expect": {
+        "message": "__init__(): incompatible constructor arguments. The following argument types are supported:\n    1. opentimelineio._otio.Clip(name: str = '', media_reference: opentimelineio._otio.MediaReference = None",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "read.error_no_clip_name",
+      "input": "fixtures/inline/error_no_clip_name.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "refuse"
+      }
+    },
+    {
+      "expect": {
+        "message": "'NoneType' object has no attribute 'iter'",
+        "python": "AttributeError",
+        "type": "error"
+      },
+      "id": "read.error_no_sequence",
+      "input": "fixtures/inline/error_no_sequence.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "refuse"
+      }
+    },
+    {
+      "expect": {
+        "message": "'NoneType' object has no attribute 'tag'",
+        "python": "AttributeError",
+        "type": "error"
+      },
+      "id": "read.error_orphan_video",
+      "input": "fixtures/inline/error_orphan_video.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "refuse"
+      }
+    },
+    {
+      "expect": {
+        "message": "'NoneType' object has no attribute 'find'",
+        "python": "AttributeError",
+        "type": "error"
+      },
+      "id": "read.error_unknown_compound",
+      "input": "fixtures/inline/error_unknown_compound.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "refuse"
+      }
+    },
+    {
+      "expect": {
+        "message": "float division by zero",
+        "python": "ZeroDivisionError",
+        "type": "error"
+      },
+      "id": "read.error_zero_denominator",
+      "input": "fixtures/inline/error_zero_denominator.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "refuse"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/event_asset_clip_metadata.otio",
+        "schema": "SerializableCollection",
+        "type": "otio"
+      },
+      "id": "read.event_asset_clip_metadata",
+      "input": "fixtures/inline/event_asset_clip_metadata.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "refuse"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/event_two_projects.otio",
+        "schema": "SerializableCollection",
+        "type": "otio"
+      },
+      "id": "read.event_two_projects",
+      "input": "fixtures/inline/event_two_projects.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "refuse"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/fcpx_clips.otio",
+        "schema": "SerializableCollection",
+        "type": "otio"
+      },
+      "id": "read.fcpx_clips",
+      "input": "fixtures/fcpx_clips.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "drop"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/fcpx_event.otio",
+        "schema": "SerializableCollection",
+        "type": "otio"
+      },
+      "id": "read.fcpx_event",
+      "input": "fixtures/fcpx_event.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "drop"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/fcpx_example.otio",
+        "schema": "SerializableCollection",
+        "type": "otio"
+      },
+      "id": "read.fcpx_example",
+      "input": "fixtures/fcpx_example.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "drop"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/fcpx_library.otio",
+        "schema": "SerializableCollection",
+        "type": "otio"
+      },
+      "id": "read.fcpx_library",
+      "input": "fixtures/fcpx_library.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "drop"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/fcpx_project.otio",
+        "schema": "Timeline",
+        "type": "otio"
+      },
+      "id": "read.fcpx_project",
+      "input": "fixtures/fcpx_project.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "drop"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/library_first_event.otio",
+        "schema": "SerializableCollection",
+        "type": "otio"
+      },
+      "id": "read.library_first_event",
+      "input": "fixtures/inline/library_first_event.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "refuse"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/markers_colors.otio",
+        "schema": "Timeline",
+        "type": "otio"
+      },
+      "id": "read.markers_colors",
+      "input": "fixtures/inline/markers_colors.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "refuse"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/missing_src.otio",
+        "schema": "Timeline",
+        "type": "otio"
+      },
+      "id": "read.missing_src",
+      "input": "fixtures/inline/missing_src.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "refuse"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/nested_spine_lane.otio",
+        "schema": "Timeline",
+        "type": "otio"
+      },
+      "id": "read.nested_spine_lane",
+      "input": "fixtures/inline/nested_spine_lane.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "refuse"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/ref_clip_compound.otio",
+        "schema": "Timeline",
+        "type": "otio"
+      },
+      "id": "read.ref_clip_compound",
+      "input": "fixtures/inline/ref_clip_compound.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "refuse"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/spine_cuts.otio",
+        "schema": "Timeline",
+        "type": "otio"
+      },
+      "id": "read.spine_cuts",
+      "input": "fixtures/inline/spine_cuts.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "refuse"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/spine_cuts_2997.otio",
+        "schema": "Timeline",
+        "type": "otio"
+      },
+      "id": "read.spine_cuts_2997",
+      "input": "fixtures/inline/spine_cuts_2997.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "refuse"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/spine_cuts_30.otio",
+        "schema": "Timeline",
+        "type": "otio"
+      },
+      "id": "read.spine_cuts_30",
+      "input": "fixtures/inline/spine_cuts_30.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "refuse"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/two_lanes_sorted_as_strings.otio",
+        "schema": "Timeline",
+        "type": "otio"
+      },
+      "id": "read.two_lanes_sorted_as_strings",
+      "input": "fixtures/inline/two_lanes_sorted_as_strings.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "refuse"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/unnamed_project.otio",
+        "schema": "Timeline",
+        "type": "otio"
+      },
+      "id": "read.unnamed_project",
+      "input": "fixtures/inline/unnamed_project.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "refuse"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/version_1_10_header.otio",
+        "schema": "Timeline",
+        "type": "otio"
+      },
+      "id": "read.version_1_10_header",
+      "input": "fixtures/inline/version_1_10_header.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "refuse"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/video_audio_clip.otio",
+        "schema": "Timeline",
+        "type": "otio"
+      },
+      "id": "read.video_audio_clip",
+      "input": "fixtures/inline/video_audio_clip.fcpxml",
+      "kind": "read",
+      "options": {
+        "unsupported": "refuse"
+      }
+    },
+    {
+      "expect": {
+        "message": "'NoneType' object has no attribute 'get'",
+        "python": "AttributeError",
+        "type": "error"
+      },
+      "id": "write.audio_only_timeline",
+      "input": "expected/write/audio_only_timeline.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/audio_over_video.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.audio_over_video",
+      "input": "expected/write/audio_over_video.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/collection_clips_and_stack.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.collection_clips_and_stack",
+      "input": "expected/write/collection_clips_and_stack.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/collection_one_timeline.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.collection_one_timeline",
+      "input": "expected/write/collection_one_timeline.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/collection_two_timelines.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.collection_two_timelines",
+      "input": "expected/write/collection_two_timelines.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/compound.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.compound",
+      "input": "expected/write/compound.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/compound_audio_track.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.compound_audio_track",
+      "input": "expected/write/compound_audio_track.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/compound_unnamed_twice.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.compound_unnamed_twice",
+      "input": "expected/write/compound_unnamed_twice.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "message": "'NoneType' object has no attribute 'get'",
+        "python": "AttributeError",
+        "type": "error"
+      },
+      "id": "write.connected_beyond_spine",
+      "input": "expected/write/connected_beyond_spine.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/connected_on_second_clip.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.connected_on_second_clip",
+      "input": "expected/write/connected_on_second_clip.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/connected_video.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.connected_video",
+      "input": "expected/write/connected_video.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/disabled_clip.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.disabled_clip",
+      "input": "expected/write/disabled_clip.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/empty_timeline.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.empty_timeline",
+      "input": "expected/write/empty_timeline.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "message": "'opentimelineio._otio.GeneratorReference' object has no attribute 'target_url'",
+        "python": "AttributeError",
+        "type": "error"
+      },
+      "id": "write.generator_reference",
+      "input": "expected/write/generator_reference.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/marker_other_colors.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.marker_other_colors",
+      "input": "expected/write/marker_other_colors.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/markers.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.markers",
+      "input": "expected/write/markers.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/metadata_empty_list.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.metadata_empty_list",
+      "input": "expected/write/metadata_empty_list.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/metadata_note_keywords.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.metadata_note_keywords",
+      "input": "expected/write/metadata_note_keywords.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/missing_reference.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.missing_reference",
+      "input": "expected/write/missing_reference.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "message": "invalid predicate",
+        "python": "SyntaxError",
+        "type": "error"
+      },
+      "id": "write.name_with_apostrophe",
+      "input": "expected/write/name_with_apostrophe.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "message": "'NoneType' object has no attribute 'start_time'",
+        "python": "AttributeError",
+        "type": "error"
+      },
+      "id": "write.no_source_range",
+      "input": "expected/write/no_source_range.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/rate_23976.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.rate_23976",
+      "input": "expected/write/rate_23976.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "message": "not enough values to unpack (expected 2, got 1)",
+        "python": "ValueError",
+        "type": "error"
+      },
+      "id": "write.rate_mix",
+      "input": "expected/write/rate_mix.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_clips_container.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.roundtrip_clips_container",
+      "input": "expected/write/roundtrip_clips_container.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_connected_audio.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.roundtrip_connected_audio",
+      "input": "expected/write/roundtrip_connected_audio.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_connected_bare_audio.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.roundtrip_connected_bare_audio",
+      "input": "expected/write/roundtrip_connected_bare_audio.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_connected_video.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.roundtrip_connected_video",
+      "input": "expected/write/roundtrip_connected_video.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_event_asset_clip_metadata.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.roundtrip_event_asset_clip_metadata",
+      "input": "expected/write/roundtrip_event_asset_clip_metadata.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_event_two_projects.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.roundtrip_event_two_projects",
+      "input": "expected/write/roundtrip_event_two_projects.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_fcpx_clips.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.roundtrip_fcpx_clips",
+      "input": "expected/write/roundtrip_fcpx_clips.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_fcpx_event.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.roundtrip_fcpx_event",
+      "input": "expected/write/roundtrip_fcpx_event.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_fcpx_example.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.roundtrip_fcpx_example",
+      "input": "expected/write/roundtrip_fcpx_example.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_fcpx_library.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.roundtrip_fcpx_library",
+      "input": "expected/write/roundtrip_fcpx_library.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_fcpx_project.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.roundtrip_fcpx_project",
+      "input": "expected/write/roundtrip_fcpx_project.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_library_first_event.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.roundtrip_library_first_event",
+      "input": "expected/write/roundtrip_library_first_event.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_markers_colors.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.roundtrip_markers_colors",
+      "input": "expected/write/roundtrip_markers_colors.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_missing_src.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.roundtrip_missing_src",
+      "input": "expected/write/roundtrip_missing_src.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_nested_spine_lane.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.roundtrip_nested_spine_lane",
+      "input": "expected/write/roundtrip_nested_spine_lane.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_ref_clip_compound.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.roundtrip_ref_clip_compound",
+      "input": "expected/write/roundtrip_ref_clip_compound.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_spine_cuts.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.roundtrip_spine_cuts",
+      "input": "expected/write/roundtrip_spine_cuts.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_spine_cuts_2997.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.roundtrip_spine_cuts_2997",
+      "input": "expected/write/roundtrip_spine_cuts_2997.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_spine_cuts_30.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.roundtrip_spine_cuts_30",
+      "input": "expected/write/roundtrip_spine_cuts_30.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_two_lanes_sorted_as_strings.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.roundtrip_two_lanes_sorted_as_strings",
+      "input": "expected/write/roundtrip_two_lanes_sorted_as_strings.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_unnamed_project.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.roundtrip_unnamed_project",
+      "input": "expected/write/roundtrip_unnamed_project.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_version_1_10_header.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.roundtrip_version_1_10_header",
+      "input": "expected/write/roundtrip_version_1_10_header.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_video_audio_clip.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.roundtrip_video_audio_clip",
+      "input": "expected/write/roundtrip_video_audio_clip.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/same_url_twice.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.same_url_twice",
+      "input": "expected/write/same_url_twice.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/subtitle_track.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.subtitle_track",
+      "input": "expected/write/subtitle_track.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/time_effect.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.time_effect",
+      "input": "expected/write/time_effect.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/transition.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.transition",
+      "input": "expected/write/transition.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/two_audio_tracks.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.two_audio_tracks",
+      "input": "expected/write/two_audio_tracks.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/uid_metadata.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.uid_metadata",
+      "input": "expected/write/uid_metadata.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/unicode_names.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.unicode_names",
+      "input": "expected/write/unicode_names.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/unnamed_timeline.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.unnamed_timeline",
+      "input": "expected/write/unnamed_timeline.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/url_with_spaces_and_quotes.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.url_with_spaces_and_quotes",
+      "input": "expected/write/url_with_spaces_and_quotes.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/video_audio.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.video_audio",
+      "input": "expected/write/video_audio.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/video_cuts.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.video_cuts",
+      "input": "expected/write/video_cuts.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/video_cuts_2398.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.video_cuts_2398",
+      "input": "expected/write/video_cuts_2398.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/video_cuts_25.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.video_cuts_25",
+      "input": "expected/write/video_cuts_25.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/video_cuts_2997.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.video_cuts_2997",
+      "input": "expected/write/video_cuts_2997.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/video_cuts_30.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.video_cuts_30",
+      "input": "expected/write/video_cuts_30.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/video_cuts_50.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.video_cuts_50",
+      "input": "expected/write/video_cuts_50.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/video_cuts_5994.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.video_cuts_5994",
+      "input": "expected/write/video_cuts_5994.input.otio",
+      "kind": "write",
+      "options": {}
+    },
+    {
+      "expect": {
+        "file": "expected/write/video_cuts_60.fcpxml",
+        "type": "xml"
+      },
+      "id": "write.video_cuts_60",
+      "input": "expected/write/video_cuts_60.input.otio",
+      "kind": "write",
+      "options": {}
+    }
+  ],
+  "oracle": {
+    "adapter_commit": "09e76ab1505805563e1210c6f265325b9a2ce242",
+    "opentimelineio": "0.18.1",
+    "otio-fcpx-xml-adapter": "1.0.0"
+  }
+}

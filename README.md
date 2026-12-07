@@ -187,3 +187,36 @@ Packing needs the native library for every RID under `runtimes/<rid>/native` (CI
 ## License
 
 Apache-2.0. See `LICENSE` and `NOTICE`.
+
+## FCPXML adapter
+
+`OtioSharp.Adapters.Fcpx` is a C# port of the OpenTimelineIO `fcpx_xml` adapter: it reads and writes
+Final Cut Pro X FCPXML (resources, spine, gaps, compound clips, connected clips as stacked tracks, markers)
+as OtioSharp objects, with no Python.
+
+    dotnet add package OtioSharp.Adapters.Fcpx
+
+```csharp readme:fcpx
+using var timeline = new Timeline { Name = "my cut" };
+var track = new Track { Name = "V1", Kind = "Video" };
+timeline.Tracks.Children.Add(track);
+track.Children.Add(new Clip
+{
+    Name = "shot 1",
+    SourceRange = new TimeRange(new RationalTime(0, 24), new RationalTime(48, 24)),
+    MediaReference = new ExternalReference
+    {
+        TargetUrl = "file:///media/shot1.mov",
+        AvailableRange = new TimeRange(new RationalTime(0, 24), new RationalTime(240, 24)),
+    },
+});
+
+string xml = Fcpx.Write(timeline);
+using var fromXml = Fcpx.AsTimeline(Fcpx.ReadString(xml));
+Console.WriteLine($"{fromXml.FindClips().Count} clip, {fromXml.Duration.ToSeconds()} s");
+```
+
+Untrusted input is expected: DTDs and entities are refused, and sizes, depth and counts are bounded. Its
+behavior is checked against the Python adapter as a test oracle, see
+`tests/OtioSharp.Adapters.Fcpx.Tests/Parity/README.md`.
+

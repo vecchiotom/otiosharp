@@ -1,0 +1,128 @@
+// Derived from the OpenTimelineIO fcpx_xml adapter, Copyright Contributors to the OpenTimelineIO project, Apache-2.0.
+namespace OtioSharp.Adapters.Fcpx;
+
+internal sealed class XElem
+{
+    internal XElem(string name, XElem? parent = null)
+    {
+        Name = name;
+        Parent = parent;
+    }
+
+    internal string Name { get; }
+
+    internal XElem? Parent { get; set; }
+
+    internal List<KeyValuePair<string, string>> Attributes { get; } = [];
+
+    internal List<XElem> Children { get; } = [];
+
+    internal string? Text { get; set; }
+
+    internal string? Get(string name)
+    {
+        foreach (var attribute in Attributes)
+        {
+            if (attribute.Key == name)
+            {
+                return attribute.Value;
+            }
+        }
+
+        return null;
+    }
+
+    internal void Set(string name, string value)
+    {
+        for (var index = 0; index < Attributes.Count; index++)
+        {
+            if (Attributes[index].Key == name)
+            {
+                Attributes[index] = new KeyValuePair<string, string>(name, value);
+                return;
+            }
+        }
+
+        Attributes.Add(new KeyValuePair<string, string>(name, value));
+    }
+
+    internal XElem Add(string name, params (string Key, string Value)[] attributes)
+    {
+        var child = new XElem(name, this);
+        foreach (var (key, value) in attributes)
+        {
+            child.Attributes.Add(new KeyValuePair<string, string>(key, value));
+        }
+
+        Children.Add(child);
+        return child;
+    }
+
+    internal void Append(XElem child)
+    {
+        child.Parent = this;
+        Children.Add(child);
+    }
+
+    internal XElem? FindChild(string name)
+    {
+        foreach (var child in Children)
+        {
+            if (child.Name == name)
+            {
+                return child;
+            }
+        }
+
+        return null;
+    }
+
+    internal IEnumerable<XElem> ChildrenNamed(string name)
+    {
+        foreach (var child in Children)
+        {
+            if (child.Name == name)
+            {
+                yield return child;
+            }
+        }
+    }
+
+    internal IEnumerable<XElem> Iter()
+    {
+        var pending = new Stack<XElem>();
+        pending.Push(this);
+        while (pending.Count > 0)
+        {
+            var element = pending.Pop();
+            yield return element;
+            for (var index = element.Children.Count - 1; index >= 0; index--)
+            {
+                pending.Push(element.Children[index]);
+            }
+        }
+    }
+
+    internal IEnumerable<XElem> Descendants(string name)
+    {
+        foreach (var element in Iter())
+        {
+            if (!ReferenceEquals(element, this) && element.Name == name)
+            {
+                yield return element;
+            }
+        }
+    }
+
+    internal string PathFromRoot()
+    {
+        var parts = new List<string>();
+        for (var element = this; element is not null; element = element.Parent)
+        {
+            parts.Add(element.Name);
+        }
+
+        parts.Reverse();
+        return "/" + string.Join('/', parts);
+    }
+}

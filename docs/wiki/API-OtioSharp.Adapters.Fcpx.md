@@ -1,0 +1,185 @@
+# Namespace OtioSharp.Adapters.Fcpx
+
+| Type | Kind | Summary |
+| --- | --- | --- |
+| [`Fcpx`](#fcpx) | static class | Reads and writes Final Cut Pro X (FCPXML) documents as OtioSharp objects. A port of the OpenTimelineIO fcpx_xml adapter. |
+| [`FcpxDroppedElement`](#fcpxdroppedelement) | sealed class | An element name the reader skipped because upstream does not read it, with the path of its first occurrence and how often it occurred. |
+| [`FcpxException`](#fcpxexception) | abstract class | The base type of every error the FCPXML adapter raises for its own reasons. `Code` is a stable, machine-readable name for the reason. |
+| [`FcpxLimitException`](#fcpxlimitexception) | sealed class | A configured limit was exceeded: input size, nesting depth, element or attribute counts, string lengths, object counts or number ranges. |
+| [`FcpxParseException`](#fcpxparseexception) | sealed class | The FCPXML text is malformed, or refers to something it does not define (upstream: an uncaught Python error). |
+| [`FcpxReadOptions`](#fcpxreadoptions) | sealed class | Options for reading FCPXML. Immutable; `Default` is a shared read-only instance. Every limit is checked before the memory it protects is spent. |
+| [`FcpxSecurityException`](#fcpxsecurityexception) | sealed class | The input uses an XML feature that is refused outright because it is a vector for attacks: a DOCTYPE with an internal subset or external identifier (entities, external DTDs). |
+| [`FcpxUnsupportedElements`](#fcpxunsupportedelements) | enum | What to do with FCPXML elements that the upstream adapter does not read (transitions, filters, titles, retimes, collections and so on). |
+| [`FcpxUnsupportedException`](#fcpxunsupportedexception) | sealed class | The FCPXML or the timeline contains a construct this adapter does not model; upstream drops it silently or fails, this port names it and refuses. |
+| [`FcpxWriteOptions`](#fcpxwriteoptions) | sealed class | Options for writing FCPXML. Immutable; `Default` is a shared read-only instance. |
+
+## `Fcpx`
+
+```csharp
+public static class Fcpx
+```
+
+Reads and writes Final Cut Pro X (FCPXML) documents as OtioSharp objects. A port of the OpenTimelineIO fcpx_xml adapter.
+
+### Methods
+
+- `static OtioObject ReadFile(string path, FcpxReadOptions options = null)` - Reads an FCPXML file. The file is opened once and read with a bounded buffer. Media URLs inside the document are data and are never opened.
+- `static OtioObject ReadFile(string path, FcpxReadOptions options, out IReadOnlyList<FcpxDroppedElement> dropped)` - Reads an FCPXML file and reports the element names skipped in drop mode.
+- `static OtioObject ReadStream(Stream stream, FcpxReadOptions options = null)` - Reads FCPXML from a stream, at most `MaxBytes` bytes, which must be UTF-8 or UTF-16 with a byte order mark.
+- `static OtioObject ReadStream(Stream stream, FcpxReadOptions options, out IReadOnlyList<FcpxDroppedElement> dropped)` - Reads FCPXML from a stream and reports the element names skipped in drop mode.
+- `static OtioObject ReadString(string text, FcpxReadOptions options = null)` - Reads FCPXML text. A document with a library or event yields a `SerializableCollection` of timelines, one with a project yields a `Timeline`, and a document with only clips yields a `SerializableCollection` of clips and compound clips, as upstream does. Every failure is an `FcpxException`.
+- `static OtioObject ReadString(string text, FcpxReadOptions options, out IReadOnlyList<FcpxDroppedElement> dropped)` - Reads FCPXML text and reports the element names skipped when `UnsupportedElements` is `Drop`.
+- `static Timeline AsTimeline(OtioObject root)` - The single `Timeline` in the result of a read: the root itself, or the only timeline inside a collection. Throws `FcpxParseException` when there is none or several.
+- `static string Write(OtioObject root, FcpxWriteOptions options = null)` - Writes a `Timeline`, or every timeline inside a `SerializableCollection`, as FCPXML version 1.8, laid out as upstream does. Constructs the format cannot express are refused with an `FcpxUnsupportedException`, never dropped silently. The timeline is not modified and no media is opened.
+- `static void WriteFile(OtioObject root, string path, FcpxWriteOptions options = null)` - Writes FCPXML to a file as UTF-8 without a byte order mark. Nothing is written when the timeline is refused.
+
+
+## `FcpxDroppedElement`
+
+```csharp
+public sealed class FcpxDroppedElement : IEquatable<FcpxDroppedElement>
+```
+
+An element name the reader skipped because upstream does not read it, with the path of its first occurrence and how often it occurred.
+
+### Constructors
+
+- `FcpxDroppedElement(string Name, string FirstPath, int Count)` - An element name the reader skipped because upstream does not read it, with the path of its first occurrence and how often it occurred.
+
+### Properties
+
+- `int Count { get; init; }`
+- `string FirstPath { get; init; }`
+- `string Name { get; init; }`
+
+
+## `FcpxException`
+
+```csharp
+public abstract class FcpxException : Exception
+```
+
+The base type of every error the FCPXML adapter raises for its own reasons. `Code` is a stable, machine-readable name for the reason.
+
+### Properties
+
+- `string Code { get; }` - A stable kebab-case name for the reason, such as "dtd-refused" or "unsupported-element".
+
+
+## `FcpxLimitException`
+
+```csharp
+public sealed class FcpxLimitException : FcpxException
+```
+
+A configured limit was exceeded: input size, nesting depth, element or attribute counts, string lengths, object counts or number ranges.
+
+### Constructors
+
+- `FcpxLimitException(string code, string message, Exception inner = null)`
+
+
+## `FcpxParseException`
+
+```csharp
+public sealed class FcpxParseException : FcpxException
+```
+
+The FCPXML text is malformed, or refers to something it does not define (upstream: an uncaught Python error).
+
+### Constructors
+
+- `FcpxParseException(string code, string message, Exception inner = null)`
+
+
+## `FcpxReadOptions`
+
+```csharp
+public sealed class FcpxReadOptions : IEquatable<FcpxReadOptions>
+```
+
+Options for reading FCPXML. Immutable; `Default` is a shared read-only instance. Every limit is checked before the memory it protects is spent.
+
+### Constructors
+
+- `FcpxReadOptions()`
+
+### Properties
+
+- `static FcpxReadOptions Default { get; }` - The default options.
+- `int MaxAttributeLength { get; init; }` - The longest attribute value accepted, in characters. Default 1,048,576.
+- `int MaxAttributes { get; init; }` - The most attributes accepted in the whole document. Default 4,000,000.
+- `int MaxAttributesPerElement { get; init; }` - The most attributes accepted on one element. Default 256.
+- `long MaxBytes { get; init; }` - The largest input accepted, in bytes of UTF-8. Larger input throws `FcpxLimitException` before it is loaded. Default 64 MiB.
+- `int MaxCompoundDepth { get; init; }` - The deepest nesting of compound clips (ref-clip inside media inside ref-clip). Default 64.
+- `int MaxDepth { get; init; }` - The deepest element nesting accepted. Default 256.
+- `int MaxElements { get; init; }` - The most elements accepted. Default 1,000,000.
+- `int MaxFrameRate { get; init; }` - The highest integer frame rate accepted from a frameDuration. Default 100,000.
+- `long MaxFrames { get; init; }` - The largest frame count accepted for any time value, in either direction. Default 1,000,000,000,000.
+- `int MaxNameLength { get; init; }` - The longest element or attribute name accepted, in characters. Default 256.
+- `int MaxObjects { get; init; }` - The most OtioSharp objects (clips, gaps, stacks, tracks, markers) built from one document. Stops compound clips that reference each other from multiplying. Default 1,000,000.
+- `int MaxTextLength { get; init; }` - The longest text content of one element accepted, in characters. Default 1,048,576.
+- `FcpxUnsupportedElements UnsupportedElements { get; init; }` - What to do with elements upstream does not read. Default `Refuse`.
+
+
+## `FcpxSecurityException`
+
+```csharp
+public sealed class FcpxSecurityException : FcpxException
+```
+
+The input uses an XML feature that is refused outright because it is a vector for attacks: a DOCTYPE with an internal subset or external identifier (entities, external DTDs).
+
+### Constructors
+
+- `FcpxSecurityException(string code, string message, Exception inner = null)`
+
+
+## `FcpxUnsupportedElements`
+
+```csharp
+public enum FcpxUnsupportedElements
+```
+
+What to do with FCPXML elements that the upstream adapter does not read (transitions, filters, titles, retimes, collections and so on).
+
+### Values
+
+- `Refuse = 0` - Throw `FcpxUnsupportedException` naming the first such element. The default.
+- `Drop = 1` - Skip them as the upstream adapter does, and list every skipped element name in the report returned by the read overloads that take an `out` parameter.
+
+
+## `FcpxUnsupportedException`
+
+```csharp
+public sealed class FcpxUnsupportedException : FcpxException
+```
+
+The FCPXML or the timeline contains a construct this adapter does not model; upstream drops it silently or fails, this port names it and refuses.
+
+### Constructors
+
+- `FcpxUnsupportedException(string code, string message, Exception inner = null)`
+
+
+## `FcpxWriteOptions`
+
+```csharp
+public sealed class FcpxWriteOptions : IEquatable<FcpxWriteOptions>
+```
+
+Options for writing FCPXML. Immutable; `Default` is a shared read-only instance.
+
+### Constructors
+
+- `FcpxWriteOptions()`
+
+### Properties
+
+- `static FcpxWriteOptions Default { get; }` - The default options.
+- `string DefaultEventName { get; init; }` - The event name used when several timelines are written and the container has no name. Upstream uses today's date as month-day-year; null keeps that.
+- `long MaxFrames { get; init; }` - The largest magnitude of a time value written, in frames. Default 1,000,000,000,000.
+- `int MaxItems { get; init; }` - The most items (clips, gaps, stacks, markers) written. Default 1,000,000.
+- `int MaxNesting { get; init; }` - The deepest nesting of stacks written as compound clips. Default 64.
+- `int MaxStringLength { get; init; }` - The longest name, URL, metadata key or metadata value written, in characters. Default 1,048,576.
+
