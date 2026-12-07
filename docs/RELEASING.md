@@ -25,10 +25,27 @@ Versions come from git tags through MinVer (`v` prefix). A commit without a tag 
 
 ## Guards
 
-- The push step runs only when the repository secret `NUGET_API_KEY` exists; without it the
-  workflow packs and uploads the packages and skips publishing.
+- Publishing uses nuget.org trusted publishing; no long-lived API key is stored. The `publish` job
+  runs in the GitHub environment `nuget` with `id-token: write` (only that job), exchanges the
+  workflow's OIDC token for a short-lived key through `NuGet/login`, and pushes with it.
+- The push runs only when the repository variable `NUGET_USER` is set; when it is empty the job
+  prints a notice and skips the push, after the packages were built and uploaded.
 - Tags containing `-preview` are accepted. A stable tag (`v0.1.0`) is refused until the repository
   variable `ALLOW_STABLE_RELEASE` is set to `true`. Any other prerelease suffix is refused.
+
+## Trusted publishing setup
+
+On nuget.org, add a trusted publishing policy for the package owner with these values:
+
+| Field | Value |
+|---|---|
+| Repository owner | `vecchiotom` |
+| Repository | `otiosharp` |
+| Workflow file | `release.yml` |
+| Environment | `nuget` |
+
+Then create the GitHub environment `nuget` and set the repository variable `NUGET_USER` to the
+nuget.org account name that owns the policy.
 
 ## Local pack
 
