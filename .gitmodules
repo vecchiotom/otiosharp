@@ -1,0 +1,3 @@
+[submodule "native/OpenTimelineIO"]
+	path = native/OpenTimelineIO
+	url = https://github.com/AcademySoftwareFoundation/OpenTimelineIO

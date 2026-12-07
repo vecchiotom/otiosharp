@@ -1,0 +1,88 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    name: native ${{ matrix.rid }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: win-x64
+            runner: windows-2022
+            library: otiosharp_native.dll
+          - rid: linux-x64
+            runner: ubuntu-24.04
+            library: libotiosharp_native.so
+          - rid: linux-musl-x64
+            runner: ubuntu-24.04
+            library: libotiosharp_native.so
+            alpine: true
+          - rid: linux-arm64
+            runner: ubuntu-24.04-arm
+            library: libotiosharp_native.so
+          - rid: osx-arm64
+            runner: macos-15
+            library: libotiosharp_native.dylib
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Build (Alpine container)
+        if: matrix.alpine
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w alpine:3.20 sh -ec '
+            apk add --no-cache build-base cmake ninja
+            cmake -S native/otio_c -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Release
+            cmake --build build/native
+          '
+          sudo chown -R "$(id -u):$(id -g)" build
+          mkdir -p runtimes/${{ matrix.rid }}/native
+          cp build/native/${{ matrix.library }} runtimes/${{ matrix.rid }}/native/
+      - name: Build
+        if: ${{ !matrix.alpine }}
+        shell: bash
+        run: |
+          cmake -S native/otio_c -B build/native -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/native --config Release --parallel
+          mkdir -p runtimes/${{ matrix.rid }}/native
+          found="$(find build/native -name '${{ matrix.library }}' | head -n 1)"
+          cp "$found" runtimes/${{ matrix.rid }}/native/
+      - name: Check exported symbols
+        if: runner.os == 'Linux'
+        run: |
+          unexpected="$(nm -D --defined-only runtimes/${{ matrix.rid }}/native/${{ matrix.library }} | awk '{print $3}' | grep -v '^otio_' || true)"
+          if [ -n "$unexpected" ]; then echo "$unexpected"; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ matrix.rid }}
+          path: runtimes/${{ matrix.rid }}/native/${{ matrix.library }}
+          if-no-files-found: error
+      - uses: actions/setup-dotnet@v4
+        if: ${{ !matrix.alpine }}
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Test
+        if: ${{ !matrix.alpine }}
+        run: dotnet test OtioSharp.sln --configuration Release
+      - name: Test (Alpine container)
+        if: matrix.alpine
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w mcr.microsoft.com/dotnet/sdk:10.0-alpine sh -ec '
+            apk add --no-cache git
+            dotnet test OtioSharp.sln --configuration Release
+          '

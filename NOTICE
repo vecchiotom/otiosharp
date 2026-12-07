@@ -1,0 +1,15 @@
+OtioSharp
+Unofficial .NET bindings for OpenTimelineIO.
+
+This product includes software developed by the OpenTimelineIO project
+(https://github.com/AcademySoftwareFoundation/OpenTimelineIO), Copyright
+Contributors to the OpenTimelineIO project, hosted by the Academy Software
+Foundation and licensed under the Apache License, Version 2.0. OpenTimelineIO
+is included as a git submodule under native/OpenTimelineIO and is statically
+linked into the otiosharp_native library.
+
+OpenTimelineIO in turn bundles Imath (BSD-3-Clause) and RapidJSON (MIT); see
+their license files in the submodule for details.
+
+OtioSharp is not affiliated with or endorsed by the Academy Software Foundation
+or the OpenTimelineIO project.
