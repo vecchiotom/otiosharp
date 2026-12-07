@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE fcpxml>
+<fcpxml version="1.8">
+<resources>
+<format id="r1" name="FFVideoFormat1080p25" frameDuration="1/25s" width="1920" height="1080"/>
+<asset id="r2" name="A" src="file:///media/A.mov" start="0s" duration="500/25s" hasVideo="1" hasAudio="1" format="r1"/>
+<asset id="r3" name="B" src="file:///media/B.mov" start="25s" duration="250/25s" hasVideo="1" hasAudio="1" format="r1"/>
+<asset id="r4" name="Music" src="file:///media/music.wav" start="0s" duration="1000/25s" hasVideo="0" hasAudio="1" format="r1"><metadata><md key="x" value="y"/></metadata></asset>
+<asset id="r5" name="Bare" src="file:///media/bare.wav" start="0s" duration="10s" hasVideo="0" hasAudio="1" format="r1"/>
+<asset id="r6" name="Nosrc" start="0s" duration="10s" format="r1"/>
+<media id="r7" name="Compound"><sequence format="r1" duration="5s"><spine><asset-clip name="A" ref="r2" offset="0s" duration="2s" start="1s" format="r1"/><asset-clip name="B" ref="r3" offset="2s" duration="3s" start="26s" format="r1"/></spine></sequence></media>
+</resources>
+<project name="P"><sequence format="r1" duration="20s"><spine><asset-clip name="A" ref="r2" offset="0s" duration="4s" format="r1" start="1s"/><gap name="Gap" offset="4s" duration="2s" start="3600s"/><asset-clip name="B" ref="r3" offset="6s" duration="3s" format="r1" start="26s"/></spine></sequence></project>
+</fcpxml>

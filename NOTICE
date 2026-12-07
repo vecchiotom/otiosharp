@@ -18,3 +18,17 @@ The OtioSharp.Adapters.Cmx3600 package is a C# port of the cmx_3600 adapter
 (https://github.com/OpenTimelineIO/otio-cmx3600-adapter), Copyright Contributors
 to the OpenTimelineIO project, licensed under the Apache License, Version 2.0.
 Its test fixtures under tests/Parity are derived from that project's tests.
+
+The OtioSharp.Adapters.Fcpx package is a C# port of the fcpx_xml adapter
+(https://github.com/OpenTimelineIO/otio-fcpx-xml-adapter), Copyright Contributors
+to the OpenTimelineIO project, licensed under the Apache License, Version 2.0. The
+port follows release 1.0.0 (git tag v1.0.0, commit 09e76ab1505805563e1210c6f265325b9a2ce242,
+published on PyPI as otio-fcpx-xml-adapter 1.0.0), which is the release that matches
+OpenTimelineIO 0.18.x; its source is identical to the later main branch commit c61839e.
+Its test fixtures under tests/OtioSharp.Adapters.Fcpx.Tests/Parity are derived from that
+project's tests.
+
+The OtioSharp.Bundles package is a C# port of the otioz and otiod adapters and their file_bundle_utils
+helper module from OpenTimelineIO (https://github.com/AcademySoftwareFoundation/OpenTimelineIO),
+Copyright Contributors to the OpenTimelineIO project, licensed under the Apache License, Version 2.0.
+Its test fixtures under tests/ParityBundles are derived from that project's sample data and tests.

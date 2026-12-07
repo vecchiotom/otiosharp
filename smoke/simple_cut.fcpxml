@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE fcpxml>
+<fcpxml version="1.8">
+    <resources>
+        <format id="r1" name="FFVideoFormat1080p24" frameDuration="25/600s" width="1920" height="1080"/>
+        <asset id="r2" name="first" src="file:///media/first.mov" start="0s" duration="10s" hasVideo="1" hasAudio="1" format="r1"/>
+        <asset id="r3" name="second" src="file:///media/second.mov" start="0s" duration="10s" hasVideo="1" hasAudio="1" format="r1"/>
+    </resources>
+    <project name="Simple Cut">
+        <sequence format="r1" duration="7/2s">
+            <spine>
+                <asset-clip name="first" ref="r2" offset="0s" duration="2s" format="r1"/>
+                <asset-clip name="second" ref="r3" offset="2s" duration="3/2s" format="r1"/>
+            </spine>
+        </sequence>
+    </project>
+</fcpxml>

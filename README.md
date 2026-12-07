@@ -123,6 +123,36 @@ string edl = Cmx3600.Write(timeline, new Cmx3600WriteOptions { Style = Cmx3600St
 
 Its behavior is checked against the Python adapter as a test oracle, see `tests/Parity/README.md`.
 
+## File bundles
+
+`OtioSharp.Bundles` is a C# port of the OpenTimelineIO `otioz` and `otiod` adapters. It packs a timeline
+and the local media it references into a zip archive (`.otioz`) or a directory (`.otiod`) and reads it
+back, with no Python. The archive reader treats every file as hostile: it refuses path traversal,
+links, zip bombs and oversized entries, and it never fetches a URL.
+
+    dotnet add package OtioSharp.Bundles
+
+```csharp readme:bundles
+var work = Directory.CreateTempSubdirectory("otio-bundle-");
+File.WriteAllBytes(Path.Combine(work.FullName, "shot1.mov"), [0, 1, 2, 3]);
+
+using var timeline = new Timeline { Name = "hand-off" };
+var track = new Track { Name = "V1", Kind = "Video" };
+timeline.Tracks.Children.Add(track);
+track.Children.Add(new Clip { Name = "shot 1", MediaReference = new ExternalReference { TargetUrl = "shot1.mov" } });
+
+var bundle = Path.Combine(work.FullName, "hand-off.otioz");
+OtioBundle.WriteOtioz(timeline, bundle, new BundleWriteOptions { MediaBaseDirectory = work.FullName, MediaRoots = [work.FullName] });
+
+using var packed = (Timeline)OtioBundle.ReadOtioz(bundle);
+var reference = (ExternalReference)packed.FindClips()[0].MediaReference!;
+Console.WriteLine(reference.TargetUrl);
+work.Delete(true);
+```
+
+See `src/OtioSharp.Bundles/README.md` for the options, the limits and the differences from upstream, and
+`tests/ParityBundles/README.md` for how the behavior is checked against the Python adapters.
+
 ## Platforms
 
 | RID | Built on | Minimum OS |
@@ -207,3 +237,36 @@ Packing needs the native library for every RID under `runtimes/<rid>/native` (CI
 ## License
 
 Apache-2.0. See `LICENSE` and `NOTICE`.
+
+## FCPXML adapter
+
+`OtioSharp.Adapters.Fcpx` is a C# port of the OpenTimelineIO `fcpx_xml` adapter: it reads and writes
+Final Cut Pro X FCPXML (resources, spine, gaps, compound clips, connected clips as stacked tracks, markers)
+as OtioSharp objects, with no Python.
+
+    dotnet add package OtioSharp.Adapters.Fcpx
+
+```csharp readme:fcpx
+using var timeline = new Timeline { Name = "my cut" };
+var track = new Track { Name = "V1", Kind = "Video" };
+timeline.Tracks.Children.Add(track);
+track.Children.Add(new Clip
+{
+    Name = "shot 1",
+    SourceRange = new TimeRange(new RationalTime(0, 24), new RationalTime(48, 24)),
+    MediaReference = new ExternalReference
+    {
+        TargetUrl = "file:///media/shot1.mov",
+        AvailableRange = new TimeRange(new RationalTime(0, 24), new RationalTime(240, 24)),
+    },
+});
+
+string xml = Fcpx.Write(timeline);
+using var fromXml = Fcpx.AsTimeline(Fcpx.ReadString(xml));
+Console.WriteLine($"{fromXml.FindClips().Count} clip, {fromXml.Duration.ToSeconds()} s");
+```
+
+Untrusted input is expected: DTDs and entities are refused, and sizes, depth and counts are bounded. Its
+behavior is checked against the Python adapter as a test oracle, see
+`tests/OtioSharp.Adapters.Fcpx.Tests/Parity/README.md`.
+

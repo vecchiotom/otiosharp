@@ -69,6 +69,22 @@ public class SnippetTests
     }
 
     [Fact]
+    public void Bundle_snippet_packs_the_media_and_rewrites_the_reference()
+    {
+        var output = Run(BundleSnippets.WriteAndReadBundle);
+
+        Assert.Contains("media/shot1.mov", output);
+    }
+
+    [Fact]
+    public void Fcpx_round_trip_keeps_the_clips()
+    {
+        var output = Run(FcpxSnippets.ReadAndWriteFcpx);
+
+        Assert.Contains("1 clip, 2 s", output);
+    }
+
+    [Fact]
     public void Readme_fences_match_the_sample_source()
     {
         var root = FindRepositoryRoot();
