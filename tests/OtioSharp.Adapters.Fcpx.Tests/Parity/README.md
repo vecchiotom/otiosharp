@@ -41,6 +41,8 @@ find a binary, and it refuses to run if one is visible.
   Every written document is also read back and compared with the read of the Python output.
 - Errors: every Python error must surface as a named `FcpxException`.
 
+## Exact rates have no oracle
+`FcpxReadOptions.ExactRates` and `FcpxWriteOptions.ExactRates` have no Python comparison: the upstream adapter truncates every NTSC rate to an integer, so it cannot produce the expected output. The default mode stays under the parity suite above, unchanged. Exact mode is covered by `ExactRateTests.cs` on the documents in `fixtures/ntsc/` (29.97 drop frame and non-drop frame, 23.976 and 59.94, written in the shape of Final Cut exports): read to write to read equivalence with `is_equivalent_to`, fixed frame counts, and the named refusals.
 ## Known deviations
 
 `ParityTests.ReadDeviations` and `ParityTests.WriteDeviations` list every case where the port

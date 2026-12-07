@@ -22,6 +22,9 @@ public sealed record FcpxReadOptions
     /// <summary>What to do with elements upstream does not read. Default <see cref="FcpxUnsupportedElements.Refuse"/>.</summary>
     public FcpxUnsupportedElements UnsupportedElements { get; init; } = FcpxUnsupportedElements.Refuse;
 
+    /// <summary>Read frame rates and times exactly. A frameDuration of 1001/30000s gives the rate 30000/1001 (stored as the double 30000.0/1001), times are kept as exact frame counts instead of being truncated at an integer rate, and offsets in different formats are compared in seconds, so no spurious gaps appear. Default false, which reads as upstream does (29.97 reads as 29).</summary>
+    public bool ExactRates { get; init; }
+
     /// <summary>The largest input accepted, in bytes of UTF-8. Larger input throws <see cref="FcpxLimitException"/> before it is loaded. Default 64 MiB.</summary>
     public long MaxBytes { get; init; } = 64L * 1024 * 1024;
 
@@ -31,8 +34,8 @@ public sealed record FcpxReadOptions
     /// <summary>The most elements accepted. Default 1,000,000.</summary>
     public int MaxElements { get; init; } = 1_000_000;
 
-    /// <summary>The most attributes accepted in the whole document. Default 1,000,000.</summary>
-    public int MaxAttributes { get; init; } = 1_000_000;
+    /// <summary>The most attributes accepted in the whole document. Default 3,000,000: real Final Cut exports hold about 2.1 to 2.3 million attributes per 64 MiB, so a 64 MiB export fits, and a larger count is refused before it is stored. Raise it together with <see cref="MaxBytes"/> only for denser documents.</summary>
+    public int MaxAttributes { get; init; } = 3_000_000;
 
     /// <summary>The most attributes accepted on one element. Default 256.</summary>
     public int MaxAttributesPerElement { get; init; } = 256;
@@ -110,6 +113,9 @@ public sealed record FcpxWriteOptions
 
     /// <summary>The default options.</summary>
     public static FcpxWriteOptions Default => SharedDefault;
+
+    /// <summary>Write the exact NTSC rates 24000/1001, 30000/1001, 60000/1001 and 120000/1001 (a rate within a relative 1e-9 of them), as the frameDuration 1001/24000s, 1001/30000s, 1001/60000s and 1001/120000s, with frame counts written as exact rationals of seconds. Default false: such rates are refused with <c>unsupported-frame-rate</c>, as before. The legacy values 23.98, 29.97 and 59.94 are accepted in both modes.</summary>
+    public bool ExactRates { get; init; }
 
     /// <summary>The event name used when several timelines are written and the container has no name. Upstream uses today's date as month-day-year; null keeps that.</summary>
     public string? DefaultEventName { get; init; }

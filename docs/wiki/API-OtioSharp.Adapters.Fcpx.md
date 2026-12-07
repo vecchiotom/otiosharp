@@ -107,13 +107,15 @@ Options for reading FCPXML. Immutable; `Default` is a shared read-only instance.
 ### Properties
 
 - `static FcpxReadOptions Default { get; }` - The default options.
+- `bool ExactRates { get; init; }` - Read frame rates and times exactly. A frameDuration of 1001/30000s gives the rate 30000/1001 (stored as the double 30000.0/1001), times are kept as exact frame counts instead of being truncated at an integer rate, and offsets in different formats are compared in seconds, so no spurious gaps appear. Default false, which reads as upstream does (29.97 reads as 29).
 - `int MaxAttributeLength { get; init; }` - The longest attribute value accepted, in characters. Default 65,536.
-- `int MaxAttributes { get; init; }` - The most attributes accepted in the whole document. Default 4,000,000.
+- `int MaxAttributes { get; init; }` - The most attributes accepted in the whole document. Default 3,000,000: real Final Cut exports hold about 2.1 to 2.3 million attributes per 64 MiB, so a 64 MiB export fits, and a larger count is refused before it is stored. Raise it together with `MaxBytes` only for denser documents.
 - `int MaxAttributesPerElement { get; init; }` - The most attributes accepted on one element. Default 256.
 - `long MaxBytes { get; init; }` - The largest input accepted, in bytes of UTF-8. Larger input throws `FcpxLimitException` before it is loaded. Default 64 MiB.
 - `int MaxCompoundDepth { get; init; }` - The deepest nesting of compound clips (ref-clip inside media inside ref-clip). Default 64.
 - `long MaxCopiedChars { get; init; }` - The total characters copied into OtioSharp objects (URLs, names, metadata, marker values), counted again for every reference that copies them. Default 134,217,728.
 - `int MaxDepth { get; init; }` - The deepest element nesting accepted. Default 256.
+- `int MaxDistinctNames { get; init; }` - The most distinct element and attribute names (namespace and local name pairs) accepted. Each distinct name is stored once and shared by every use. Default 10,000.
 - `int MaxElements { get; init; }` - The most elements accepted. Default 1,000,000.
 - `int MaxFrameRate { get; init; }` - The highest integer frame rate accepted from a frameDuration. Default 100,000.
 - `long MaxFrames { get; init; }` - The largest frame count accepted for any time value, in either direction. Default 1,000,000,000,000.
@@ -148,7 +150,7 @@ What to do with FCPXML elements that the upstream adapter does not read (transit
 ### Values
 
 - `Refuse = 0` - Throw `FcpxUnsupportedException` naming the first such element. The default.
-- `Drop = 1` - Skip them as the upstream adapter does, and list every skipped element name in the report returned by the read overloads that take an `out` parameter.
+- `Drop = 1` - Skip them as the upstream adapter does, and list the skipped element names (at most 1000, then one summary entry) in the report returned by the read overloads that take an `out` parameter.
 
 
 ## `FcpxUnsupportedException`
@@ -180,6 +182,7 @@ Options for writing FCPXML. Immutable; `Default` is a shared read-only instance.
 
 - `static FcpxWriteOptions Default { get; }` - The default options.
 - `string DefaultEventName { get; init; }` - The event name used when several timelines are written and the container has no name. Upstream uses today's date as month-day-year; null keeps that.
+- `bool ExactRates { get; init; }` - Write the exact NTSC rates 24000/1001, 30000/1001, 60000/1001 and 120000/1001 (a rate within a relative 1e-9 of them), as the frameDuration 1001/24000s, 1001/30000s, 1001/60000s and 1001/120000s, with frame counts written as exact rationals of seconds. Default false: such rates are refused with `unsupported-frame-rate`, as before. The legacy values 23.98, 29.97 and 59.94 are accepted in both modes.
 - `long MaxFrames { get; init; }` - The largest magnitude of a time value written, in frames. Default 1,000,000,000,000.
 - `int MaxItems { get; init; }` - The most items (clips, gaps, stacks, markers) written. Default 1,000,000.
 - `int MaxNesting { get; init; }` - The deepest nesting of stacks written as compound clips. Default 64.
