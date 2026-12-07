@@ -55,18 +55,43 @@ public abstract class OtioObject : SafeHandle
         }
     }
 
-    /// <summary>Reads an .otio file and returns the root object as its typed wrapper.</summary>
-    public static unsafe OtioObject ReadFile(string path)
+    /// <summary>Reads an .otio file and returns the root object as its typed wrapper. The file content is read once, checked against <paramref name="options"/> (default <see cref="OtioReadOptions.Default"/>), and that same content is parsed.</summary>
+    public static OtioObject ReadFile(string path, OtioReadOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(path);
-        NativeError error = default;
-        return Wrap(NativeMethods.ReadFile(path, &error), error);
+        FileStream stream;
+        try
+        {
+            stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            throw new OtioException(OtioReadOptions.FileOpenFailedCode, OtioReadOptions.TruncatedMessage("FILE_OPEN_FAILED: " + path));
+        }
+
+        using (stream)
+        {
+            return ReadCheckedString((options ?? OtioReadOptions.Default).ReadChecked(stream));
+        }
     }
 
-    /// <summary>Parses an OTIO JSON document and returns the root object as its typed wrapper.</summary>
-    public static unsafe OtioObject ReadString(string json)
+    /// <summary>Reads an OTIO JSON document from a stream, at most <see cref="OtioReadOptions.MaxBytes"/> bytes, checks it, and parses it.</summary>
+    public static OtioObject ReadStream(Stream stream, OtioReadOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        return ReadCheckedString((options ?? OtioReadOptions.Default).ReadChecked(stream));
+    }
+
+    /// <summary>Parses an OTIO JSON document and returns the root object as its typed wrapper. The text is checked against <paramref name="options"/> (default <see cref="OtioReadOptions.Default"/>) first.</summary>
+    public static unsafe OtioObject ReadString(string json, OtioReadOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(json);
+        (options ?? OtioReadOptions.Default).CheckText(json);
+        return ReadCheckedString(json);
+    }
+
+    private static unsafe OtioObject ReadCheckedString(string json)
+    {
         NativeError error = default;
         return Wrap(NativeMethods.ReadString(json, &error), error);
     }

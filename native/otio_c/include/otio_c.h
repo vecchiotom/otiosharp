@@ -20,9 +20,11 @@
 extern "C" {
 #endif
 
-#define OTIO_C_ABI_VERSION 2
+#define OTIO_C_ABI_VERSION 3
 #define OTIO_ERROR_MESSAGE_CAPACITY 512
 #define OTIO_MAX_INDENT 32
+#define OTIO_MAX_JSON_DEPTH 1024
+#define OTIO_MAX_FILE_BYTES 67108864
 
 typedef enum otio_error_code {
     OTIO_OK = 0,
@@ -30,6 +32,10 @@ typedef enum otio_error_code {
     OTIO_ERR_OUT_OF_MEMORY = 2,
     OTIO_ERR_UNKNOWN = 3,
     OTIO_ERR_UNSUPPORTED_KEY = 4,
+    OTIO_ERR_CYCLE = 5,
+    OTIO_ERR_OUT_OF_RANGE = 6,
+    OTIO_ERR_TOO_DEEP = 7,
+    OTIO_ERR_TOO_LARGE = 8,
     OTIO_ERR_CORE_BASE = 1000
 } otio_error_code;
 
@@ -95,6 +101,12 @@ OTIO_C_API int32_t otio_list_insert(otio_object* object, const char* key, int32_
 OTIO_C_API int32_t otio_list_remove(otio_object* object, const char* key, int32_t index, otio_error* error);
 OTIO_C_API int32_t otio_list_clear(otio_object* object, const char* key, otio_error* error);
 
+OTIO_C_API int32_t otio_media_reference_count(const otio_object* clip, int32_t* count, otio_error* error);
+OTIO_C_API char* otio_media_reference_key(const otio_object* clip, int32_t index, otio_error* error);
+OTIO_C_API otio_object* otio_media_reference_get(const otio_object* clip, const char* key, otio_error* error);
+OTIO_C_API int32_t otio_media_reference_set(otio_object* clip, const char* key, otio_object* reference, otio_error* error);
+OTIO_C_API int32_t otio_media_reference_remove(otio_object* clip, const char* key, otio_error* error);
+
 OTIO_C_API int32_t otio_range_of_child_at_index(const otio_object* object, int32_t index, otio_time_range* value, otio_error* error);
 OTIO_C_API int32_t otio_find_clips(const otio_object* object, const otio_time_range* search_range, int32_t shallow, otio_object*** handles, int32_t* count, otio_error* error);
 OTIO_C_API void otio_handles_free(otio_object** handles);
@@ -106,6 +118,10 @@ OTIO_C_API char* otio_rt_to_timecode(otio_rational_time time, double rate, int32
 OTIO_C_API int32_t otio_rt_from_timecode(const char* timecode, double rate, otio_rational_time* result, otio_error* error);
 OTIO_C_API int32_t otio_tr_extended_by(otio_time_range range, otio_time_range other, otio_time_range* result);
 OTIO_C_API int32_t otio_tr_intersects(otio_time_range range, otio_time_range other);
+OTIO_C_API int32_t otio_rt_equal(otio_rational_time left, otio_rational_time right);
+OTIO_C_API int32_t otio_tr_equal(otio_time_range left, otio_time_range right);
+OTIO_C_API int32_t otio_tr_contains_range(otio_time_range range, otio_time_range other);
+OTIO_C_API int32_t otio_tr_overlaps(otio_time_range range, otio_time_range other);
 OTIO_C_API int32_t otio_tr_contains_time(otio_time_range range, otio_rational_time time);
 OTIO_C_API int32_t otio_tt_applied_to_time(otio_rational_time offset, double scale, double rate, otio_rational_time time, otio_rational_time* result);
 

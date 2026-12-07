@@ -7,6 +7,31 @@ using namespace otio_internal;
 #define OTIO_VERSION_TEXT \
     OTIO_STRINGIFY(OPENTIMELINEIO_VERSION_MAJOR) "." OTIO_STRINGIFY(OPENTIMELINEIO_VERSION_MINOR) "." OTIO_STRINGIFY(OPENTIMELINEIO_VERSION_PATCH)
 
+namespace {
+
+bool read_bounded_file(const char* utf8_path, std::string& content, otio_error* error)
+{
+    std::ifstream input(std::filesystem::u8path(utf8_path), std::ios::binary);
+    if (!input)
+    {
+        set_core_error(error, otio::ErrorStatus(otio::ErrorStatus::FILE_OPEN_FAILED, utf8_path));
+        return false;
+    }
+    char buffer[65536];
+    while (input.read(buffer, sizeof(buffer)) || input.gcount() > 0)
+    {
+        content.append(buffer, static_cast<size_t>(input.gcount()));
+        if (content.size() > static_cast<size_t>(OTIO_MAX_FILE_BYTES))
+        {
+            set_error(error, OTIO_ERR_TOO_LARGE, "file exceeds the maximum document size");
+            return false;
+        }
+    }
+    return true;
+}
+
+}
+
 extern "C" {
 
 const char* otio_version(void)
@@ -21,6 +46,7 @@ int32_t otio_abi_version(void)
 
 otio_object* otio_read_file(const char* utf8_path, otio_error* error)
 {
+    std::lock_guard<std::recursive_mutex> lock(shim_mutex());
     clear_error(error);
     if (!utf8_path)
     {
@@ -29,8 +55,16 @@ otio_object* otio_read_file(const char* utf8_path, otio_error* error)
     }
     try
     {
+        std::string content;
+        if (!read_bounded_file(utf8_path, content, error))
+            return nullptr;
+        if (json_too_deep(content.data(), content.size()))
+        {
+            set_error(error, OTIO_ERR_TOO_DEEP, "json nesting is too deep");
+            return nullptr;
+        }
         otio::ErrorStatus status;
-        auto* core = otio::SerializableObject::from_json_file(utf8_path, &status);
+        auto* core = otio::SerializableObject::from_json_string(content, &status);
         return finish_read(core, status, error);
     }
     catch (...)
@@ -42,10 +76,16 @@ otio_object* otio_read_file(const char* utf8_path, otio_error* error)
 
 otio_object* otio_read_string(const char* utf8_json, otio_error* error)
 {
+    std::lock_guard<std::recursive_mutex> lock(shim_mutex());
     clear_error(error);
     if (!utf8_json)
     {
         set_error(error, OTIO_ERR_INVALID_ARGUMENT, "json is null");
+        return nullptr;
+    }
+    if (json_too_deep(utf8_json, std::strlen(utf8_json)))
+    {
+        set_error(error, OTIO_ERR_TOO_DEEP, "json nesting is too deep");
         return nullptr;
     }
     try
@@ -63,6 +103,7 @@ otio_object* otio_read_string(const char* utf8_json, otio_error* error)
 
 char* otio_write_string(const otio_object* object, int32_t indent, otio_error* error)
 {
+    std::lock_guard<std::recursive_mutex> lock(shim_mutex());
     clear_error(error);
     if (!object)
     {
@@ -109,6 +150,7 @@ void otio_release(otio_object* object)
 {
     if (!object)
         return;
+    std::lock_guard<std::recursive_mutex> lock(shim_mutex());
     if (object->references.fetch_sub(1, std::memory_order_acq_rel) == 1)
         delete object;
 }

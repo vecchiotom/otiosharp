@@ -29,7 +29,7 @@ internal unsafe struct NativeError
 
 internal static class NativeAbi
 {
-    internal const int Expected = 2;
+    internal const int Expected = 3;
 
     internal static void Verify(int actual)
     {
@@ -195,6 +195,33 @@ internal static unsafe partial class NativeMethods
 
     [LibraryImport(Library, EntryPoint = "otio_tr_intersects")]
     internal static partial int TrIntersects(TimeRange range, TimeRange other);
+
+    [LibraryImport(Library, EntryPoint = "otio_rt_equal")]
+    internal static partial int RtEqual(RationalTime left, RationalTime right);
+
+    [LibraryImport(Library, EntryPoint = "otio_tr_equal")]
+    internal static partial int TrEqual(TimeRange left, TimeRange right);
+
+    [LibraryImport(Library, EntryPoint = "otio_tr_contains_range")]
+    internal static partial int TrContainsRange(TimeRange range, TimeRange other);
+
+    [LibraryImport(Library, EntryPoint = "otio_tr_overlaps")]
+    internal static partial int TrOverlaps(TimeRange range, TimeRange other);
+
+    [LibraryImport(Library, EntryPoint = "otio_media_reference_count")]
+    internal static partial int MediaReferenceCount(IntPtr clip, int* count, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_media_reference_key")]
+    internal static partial IntPtr MediaReferenceKey(IntPtr clip, int index, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_media_reference_get", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial IntPtr MediaReferenceGet(IntPtr clip, string key, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_media_reference_set", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int MediaReferenceSet(IntPtr clip, string key, IntPtr reference, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_media_reference_remove", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int MediaReferenceRemove(IntPtr clip, string key, NativeError* error);
 
     [LibraryImport(Library, EntryPoint = "otio_tr_contains_time")]
     internal static partial int TrContainsTime(TimeRange range, RationalTime time);

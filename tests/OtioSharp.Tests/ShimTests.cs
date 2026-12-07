@@ -17,19 +17,15 @@ public unsafe class ShimTests
     }
 
     [Theory]
-    [InlineData("")]
-    [InlineData("[]")]
-    [InlineData("{\"no_schema\": 1}")]
-    public void Non_otio_documents_are_not_returned_as_objects(string json)
+    [InlineData("", 1005)]
+    [InlineData("[]", 1014)]
+    [InlineData("42", 1014)]
+    [InlineData("{\"no_schema\": 1}", 1014)]
+    public void Non_otio_documents_are_rejected_with_a_core_error(string json, int code)
     {
-        try
-        {
-            using var parsed = OtioObject.ReadString(json);
-            Assert.IsNotType<Timeline>(parsed);
-        }
-        catch (OtioException)
-        {
-        }
+        var error = Assert.Throws<OtioException>(() => OtioObject.ReadString(json));
+
+        Assert.Equal(code, error.Code);
     }
 
     [Fact]
