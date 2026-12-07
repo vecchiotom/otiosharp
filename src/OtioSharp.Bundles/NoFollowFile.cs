@@ -64,7 +64,7 @@ internal static class NoFollowFile
             if (roots is not null)
             {
                 var final = UnixFinalPath(descriptor);
-                if (!roots.Any(root => IsBelow(root, final)))
+                if (!roots.Any(root => IsBelow(RealPath(root), final)))
                 {
                     throw new BundleMediaOutsideRootException($"The media file '{EntryNames.Printable(path)}' is outside the allowed media roots.");
                 }
@@ -122,6 +122,19 @@ internal static class NoFollowFile
 
         throw new BundleLinkException("This platform cannot check media files by handle, so media cannot be copied safely.");
     });
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate IntPtr RealPathFunction([MarshalAs(UnmanagedType.LPUTF8Str)] string path, [Out] byte[] resolved);
+
+    private static readonly Lazy<RealPathFunction> RealPathImport = new(() => Import<RealPathFunction>("realpath"));
+
+    private static string RealPath(string path)
+    {
+        var buffer = new byte[4097];
+        return RealPathImport.Value(path, buffer) == IntPtr.Zero
+            ? throw new BundleMediaOutsideRootException($"The media root '{EntryNames.Printable(path)}' cannot be resolved.")
+            : System.Text.Encoding.UTF8.GetString(buffer, 0, Array.IndexOf(buffer, (byte)0));
+    }
 
     private static bool IsBelow(string root, string path) =>
         path.StartsWith(Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar, StringComparison.Ordinal);
@@ -205,7 +218,7 @@ internal static class NoFollowFile
         {
             var error = Marshal.GetLastWin32Error();
             handle.Dispose();
-            if (error is 2 or 3)
+            if (error is 2 or 3 || (error == 5 && Directory.Exists(path)))
             {
                 return null;
             }
