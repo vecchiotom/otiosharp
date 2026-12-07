@@ -17,10 +17,19 @@ Versions come from git tags through MinVer (`v` prefix). A commit without a tag 
 
        git tag -s v0.1.0-preview.1 -m "0.1.0-preview.1"
        git tag -v v0.1.0-preview.1
+
+3. Before pushing the tag, verify that the tagged commit is on `main`:
+
+       git fetch origin main
+       git merge-base --is-ancestor v0.1.0-preview.1^{commit} origin/main && echo "on main"
+
+   Push the tag only when this prints `on main`:
+
        git push origin v0.1.0-preview.1
 
-3. The `release` workflow builds every RID, packs, runs the consumer smoke test on every RID and
-   pushes to nuget.org. Tags are the only thing that triggers it. Never retag: a published version
+4. The `release` workflow builds every RID, packs and runs the consumer smoke test on every RID. It
+   pushes to nuget.org only when the repository variable `NUGET_USER` is set; otherwise it skips
+   the push with a notice. Tags are the only thing that triggers it. Never retag: a published version
    is immutable, so cut the next `-preview.N` instead.
 
 ## Guards

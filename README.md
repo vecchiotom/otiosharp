@@ -44,10 +44,12 @@ Managed targets: `net8.0` and `net10.0`. The C++ runtime is linked statically on
 
 ## Security notes
 
-- Parsing untrusted `.otio` input: OpenTimelineIO 0.18.1 parses JSON recursively and has no depth
-  limit, so deeply nested input can overflow the native stack and terminate the process, which .NET
-  cannot catch. Validate the size and nesting depth of untrusted input before calling `ReadString`
-  or `ReadFile`, or parse it in an isolated worker process.
+- Parsing untrusted `.otio` input: `OtioObject.ReadFile`, `ReadString` and `ReadStream` read the
+  content once, bounded by `OtioReadOptions` (default 256 nesting levels and 64 MiB; change it per
+  call or through `OtioReadOptions.Default`), check size and depth, and parse that same content.
+  The native parser has its own guard and refuses text nested deeper than 1024 levels. The
+  remaining caveat is a very deep tree built in code, which can still exhaust the native stack
+  when cloned or serialized. See "Behavior notes" above.
 - `OTIOSHARP_NATIVE_DIR` makes OtioSharp load the native library from the directory it names. Treat
   it like any other library search path and do not let untrusted users set it.
 - Native binaries are built with stack protector, `_FORTIFY_SOURCE`, full RELRO and non-executable
