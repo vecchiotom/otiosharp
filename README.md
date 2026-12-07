@@ -266,6 +266,8 @@ using var fromXml = Fcpx.AsTimeline(Fcpx.ReadString(xml));
 Console.WriteLine($"{fromXml.FindClips().Count} clip, {fromXml.Duration.ToSeconds()} s");
 ```
 
+Exact NTSC rates (29.97, 23.976, 59.94) are available with `ExactRates` on the read and write options;
+the default reads them at integer rates as upstream does.
 Untrusted input is expected: DTDs and entities are refused, and sizes, depth and counts are bounded. Its
 behavior is checked against the Python adapter as a test oracle, see
 `tests/OtioSharp.Adapters.Fcpx.Tests/Parity/README.md`.

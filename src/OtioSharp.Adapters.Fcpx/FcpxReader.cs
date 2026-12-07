@@ -276,7 +276,7 @@ internal sealed class FcpxReader
             var duration = new RationalTime(0, 1);
             foreach (var item in sorted)
             {
-                var frameDiff = (long)item.Offset.Value - duration.Value;
+                var frameDiff = GapFrames(item.Offset, duration, sequenceFormat);
                 if (frameDiff > 0)
                 {
                     var gap = CreateGap(0, frameDiff, sequenceFormat);
@@ -382,8 +382,20 @@ internal sealed class FcpxReader
     private Gap CreateGap(long startFrame, double frames, string? defaultFormat)
     {
         Count();
-        var rate = FormatFrameRate(defaultFormat);
+        var rate = FormatRate(defaultFormat);
         return new Gap { SourceRange = new TimeRange(new RationalTime(startFrame, rate), new RationalTime(frames, rate)) };
+    }
+
+    private double GapFrames(RationalTime offset, RationalTime filled, string? sequenceFormat)
+    {
+        if (!options.ExactRates)
+        {
+            return (long)offset.Value - filled.Value;
+        }
+
+        var rate = FormatRate(sequenceFormat);
+        var difference = ExactTime.SnapToFrame(offset.ValueRescaledTo(rate) - filled.ValueRescaledTo(rate));
+        return difference / rate > TimeRange.DefaultEpsilonSeconds ? difference : 0;
     }
 
     private XElem TimingClip(XElem element)
@@ -418,11 +430,27 @@ internal sealed class FcpxReader
             spine = false;
         }
 
+        if (options.ExactRates)
+        {
+            return (ExactOffset(clip, parent, spine, clipFormatId), lane);
+        }
+
         var clipOffsetFrames = NumberOfFrames(clip.Get("offset"), clipFormatId);
         var parentStartFrames = spine ? 0 : NumberOfFrames(parent.Get("start"), parentFormatId);
         var parentOffsetFrames = NumberOfFrames(parent.Get("offset"), parentFormatId);
         var frames = checked(clipOffsetFrames - parentStartFrames + parentOffsetFrames);
         return (new RationalTime(frames, FormatFrameRate(clipFormatId)), lane);
+    }
+
+    private RationalTime ExactOffset(XElem clip, XElem parent, bool spine, string? clipFormatId)
+    {
+        var frameDuration = ExactFrameDuration(clipFormatId);
+        var (clipNumerator, clipDenominator) = ExactTime.Seconds(clip.Get("offset"));
+        var (startNumerator, startDenominator) = spine ? (System.Numerics.BigInteger.Zero, System.Numerics.BigInteger.One) : ExactTime.Seconds(parent.Get("start"));
+        var (offsetNumerator, offsetDenominator) = ExactTime.Seconds(parent.Get("offset"));
+        var numerator = (clipNumerator * startDenominator * offsetDenominator) - (startNumerator * clipDenominator * offsetDenominator) + (offsetNumerator * clipDenominator * startDenominator);
+        var denominator = clipDenominator * startDenominator * offsetDenominator;
+        return ExactTime.FromSeconds(numerator, denominator, frameDuration, options.MaxFrames);
     }
 
     private string? FormatIdForClip(XElem clip, string? defaultFormat)
@@ -451,8 +479,7 @@ internal sealed class FcpxReader
         }
 
         var formatId = asset.Get("format") ?? defaultFormat;
-        var rate = FormatFrameRate(formatId);
-        var availableRange = new TimeRange(ToRationalTime(asset.Get("start"), rate), ToRationalTime(asset.Get("duration"), rate));
+        var availableRange = new TimeRange(TimeOf(asset.Get("start"), formatId), TimeOf(asset.Get("duration"), formatId));
         var metadata = new Dictionary<string, object?>();
         if (assetId is not null && assetClipsByRef.TryGetValue(assetId, out var assetClip))
         {
@@ -533,11 +560,26 @@ internal sealed class FcpxReader
 
     private int FormatFrameRate(string? formatId) => FcpxTime.FrameRate(FrameDurationOf(formatId), options.MaxFrameRate);
 
+    private FrameDuration ExactFrameDuration(string? formatId) => ExactTime.ParseFrameDuration(FrameDurationOf(formatId), options.MaxFrameRate);
+
+    private double FormatRate(string? formatId) => options.ExactRates ? ExactFrameDuration(formatId).Rate : FormatFrameRate(formatId);
+
+    private RationalTime TimeOf(string? text, string? formatId) =>
+        options.ExactRates
+            ? ExactTime.ToRationalTime(text, ExactFrameDuration(formatId), options.MaxFrames)
+            : ToRationalTime(text, FormatFrameRate(formatId));
+
     private long NumberOfFrames(string? timeValue, string? formatId) =>
         timeValue is null or "0s" ? 0 : FcpxTime.NumberOfFrames(timeValue, FrameDurationOf(formatId), options.MaxFrames);
 
     private TimeRange TimeRangeOf(XElem element, string? formatId)
     {
+        if (options.ExactRates)
+        {
+            var frameDuration = ExactFrameDuration(formatId);
+            return new TimeRange(ExactTime.ToRationalTime(element.Get("start") ?? "0s", frameDuration, options.MaxFrames), ExactTime.ToRationalTime(element.Get("duration"), frameDuration, options.MaxFrames));
+        }
+
         var rate = FormatFrameRate(formatId);
         return new TimeRange(ToRationalTime(element.Get("start") ?? "0s", rate), ToRationalTime(element.Get("duration"), rate));
     }

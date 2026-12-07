@@ -41,10 +41,22 @@ Resources (formats, assets and compound clips), the spine with clips, asset clip
 ## Limits and differences from upstream
 
 - Reading refuses what upstream ignores: transitions, filters, titles, retimes and other elements this adapter does not read raise `FcpxUnsupportedException` (`unsupported-element`). Set `FcpxReadOptions.UnsupportedElements` to `Drop` to read as upstream does and get the skipped names back. Roles are not modeled.
-- The XML parser has DTD processing off and no resolver: a DOCTYPE with anything beyond its name raises `FcpxSecurityException`, and entities and XInclude are never processed. Input size (64 MiB), depth (256), element and attribute counts, string lengths, the number of objects built, the total work (`MaxWork`) and the characters copied per reference (`MaxCopiedChars`) are bounded by `FcpxReadOptions`.
+- The XML parser has DTD processing off and no resolver: a DOCTYPE with anything beyond its name raises `FcpxSecurityException`, and entities and XInclude are never processed. Input size (64 MiB), depth (256), element and attribute counts (`MaxAttributes` is 3,000,000, enough for a 64 MiB Final Cut export), distinct names (`MaxDistinctNames`, 10,000), string lengths, the number of objects built, the total work (`MaxWork`) and the characters copied per reference (`MaxCopiedChars`) are bounded by `FcpxReadOptions`.
 - Media URLs are data and are never opened; the format name is always empty because the upstream `ffprobe` call is not ported.
 - Writing refuses what upstream drops or breaks: frame rates without an FCPXML frame duration, effects, transitions, disabled items, other track kinds, other media references and connected clips with no clip underneath. Every value is written through `XmlWriter`; characters XML cannot hold are refused.
-- Upstream reads 29.97 and 23.98 content at the integer rates 29 and 23. The port keeps that, so a timeline read from such a document cannot be written back.
+- Upstream reads 29.97 and 23.98 content at the integer rates 29 and 23, truncating durations and mixing rates in offsets. The default read keeps that, so a timeline read from such a document cannot be written back.
+## Exact NTSC rates
+Set `FcpxReadOptions.ExactRates` to read frame rates and times exactly, and `FcpxWriteOptions.ExactRates` to write them back:
+```csharp
+var read = new FcpxReadOptions { ExactRates = true };
+using var timeline = Fcpx.AsTimeline(Fcpx.ReadFile("ntsc.fcpxml", read));
+string xml = Fcpx.Write(timeline, new FcpxWriteOptions { ExactRates = true });
+```
+- A frameDuration of `1001/30000s` gives the rate `30000.0 / 1001` (a `double`, the nearest to the rational); every fraction that reduces to the same rational, such as `2002/60000s`, gives the identical `double`. Times are kept as exact frame counts at that rate, so a 3 frame clip stays 3 frames and neighbouring clips leave no spurious gap. A time that falls between frames is kept as a fractional frame count instead of being truncated. Frame durations and times must be integer rationals (`n/ds` or `ns`); decimals, zero or negative denominators, more than 18 digits and rates outside 1 to `MaxFrameRate` are refused with named codes.
+- `RationalTime` equality compares the value rescaled to the other rate with `==`; with identical rate doubles the frame counts compare exactly. Do not compare an exact timeline with one built at `29.97`, which is a different rate.
+- Writing with `ExactRates` accepts the rates 24000/1001, 30000/1001, 60000/1001 and 120000/1001 (within a relative 1e-9) and writes `1001/24000s`, `1001/30000s`, `1001/60000s` and `1001/120000s`; the legacy values 23.98, 29.97 and 59.94 are accepted with or without the option, and any other rate is refused with `unsupported-frame-rate`. Without the option, the exact rates are refused as before.
+- The `tcFormat` attribute (DF or NDF) is not read or written, as upstream; FCPXML times are rational seconds, so drop-frame and non-drop-frame documents read to the same frames. Mixed frame rates in one sequence are read with each clip at its own format's rate and compared in seconds; the writer gives each rate its own format.
+- Upstream truncates, so no Python comparison exists for this mode; its tests are round trips and fixed frame counts.
 
 ## Errors
 

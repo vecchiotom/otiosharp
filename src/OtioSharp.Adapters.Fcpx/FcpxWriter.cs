@@ -27,6 +27,7 @@ internal sealed class FcpxWriter
     private readonly List<Timeline> timelines;
     private readonly Dictionary<string, XElem> formatsByFrameDuration = [];
     private readonly Dictionary<string, XElem> formatsById = [];
+    private readonly HashSet<XElem> exactFormats = [];
     private readonly Dictionary<string, XElem> assetsBySrc = [];
     private readonly Dictionary<string, XElem> assetsById = [];
     private readonly Dictionary<string, XElem> mediaByName = [];
@@ -132,14 +133,19 @@ internal sealed class FcpxWriter
         }
     }
 
-    private static string? FrameDurationFor(double framerate)
+    private (string FrameDuration, bool Exact)? FrameDurationFor(double framerate)
     {
+        if (options.ExactRates && ExactTime.NtscNumeratorOf(framerate) is { } ntsc)
+        {
+            return ("1001/" + ntsc.ToString(CultureInfo.InvariantCulture) + "s", true);
+        }
+
         var truncated = Math.Truncate(framerate);
         foreach (var (rate, frameDuration) in FrameDurations)
         {
             if (rate == truncated)
             {
-                return frameDuration;
+                return (frameDuration, false);
             }
         }
 
@@ -147,7 +153,7 @@ internal sealed class FcpxWriter
         {
             if (rate == framerate)
             {
-                return frameDuration;
+                return (frameDuration, false);
             }
         }
 
@@ -201,9 +207,9 @@ internal sealed class FcpxWriter
         }
     }
 
-    private string Rational(RationalTime time) => FcpxTime.CalculateRationalNumber(time.Value, time.Rate, options.MaxFrames);
+    private string Rational(RationalTime time) => FcpxTime.CalculateRationalNumber(time.Value, time.Rate, options.MaxFrames, options.ExactRates);
 
-    private string FromRational(RationalTime time) => FcpxTime.FromRationalTime(time, options.MaxFrames);
+    private string FromRational(RationalTime time) => FcpxTime.FromRationalTime(time, options.MaxFrames, options.ExactRates);
 
     private XElem StackToSequence(Stack stack, bool compoundClip, int depth)
     {
@@ -309,7 +315,7 @@ internal sealed class FcpxWriter
                 throw Unsupported("unsupported-nesting", "A connected clip inside a compound clip is nested more than one level below its track.");
             }
 
-            var start = ((Item)child).TrimmedRangeInParent?.StartTime ?? throw Unsupported("unsupported-nesting", "An item has no range in its parent.");
+            var start = CanonicalTime(((Item)child).TrimmedRangeInParent?.StartTime ?? throw Unsupported("unsupported-nesting", "An item has no range in its parent."));
             var formatId = FindOrCreateFormatFrom(track.Duration).Get("id")!;
             var parentElement = SpineOf(spine).Find(this, start, formatId)
                 ?? throw Unsupported("connected-clip-without-parent", "A clip on an upper track starts where the first video track has no clip; FCPXML needs a clip to connect it to.");
@@ -318,6 +324,11 @@ internal sealed class FcpxWriter
             parentElement.Append(childElement);
         }
     }
+
+    private RationalTime CanonicalTime(RationalTime time) =>
+        options.ExactRates && ExactTime.NtscNumeratorOf(time.Rate) is { } ntsc
+            ? new RationalTime(ExactTime.SnapToFrame(time.Value), ExactTime.CanonicalNtscRate(ntsc))
+            : time;
 
     private bool ItemInCompoundClip(Composable item)
     {
@@ -485,16 +496,22 @@ internal sealed class FcpxWriter
 
     private XElem FindOrCreateFormatFrom(RationalTime duration)
     {
-        var frameDuration = FrameDurationFor(duration.Rate)
-            ?? throw Unsupported("unsupported-frame-rate", $"The frame rate {duration.Rate.ToString(CultureInfo.InvariantCulture)} has no FCPXML frame duration; supported rates are 23.98, 24, 25, 29.97, 30, 50, 59.94 and 60.");
-        if (formatsByFrameDuration.TryGetValue(frameDuration, out var existing))
+        var (frameDuration, exact) = FrameDurationFor(duration.Rate)
+            ?? throw Unsupported("unsupported-frame-rate", $"The frame rate {duration.Rate.ToString(CultureInfo.InvariantCulture)} has no FCPXML frame duration; supported rates are 23.98, 24, 25, 29.97, 30, 50, 59.94 and 60; with ExactRates set on the write options the exact rates 24000/1001, 30000/1001, 60000/1001 and 120000/1001 are also supported.");
+        var key = exact ? "exact:" + frameDuration : frameDuration;
+        if (formatsByFrameDuration.TryGetValue(key, out var existing))
         {
             return existing;
         }
 
         var format = resources.Add("format", ("id", NextResourceId()), ("frameDuration", frameDuration), ("name", string.Empty));
-        formatsByFrameDuration[frameDuration] = format;
+        formatsByFrameDuration[key] = format;
         formatsById[format.Get("id")!] = format;
+        if (exact)
+        {
+            exactFormats.Add(format);
+        }
+
         return format;
     }
 
@@ -659,14 +676,14 @@ internal sealed class FcpxWriter
 
     private RationalTime OffsetBasedOnParent(XElem child, XElem parent, string defaultFormatId)
     {
-        var parentRate = FrameRateFromElement(parent, defaultFormatId);
-        var parentOffset = FcpxTime.ToRationalTime(parent.Get("offset"), parentRate, options.MaxFrames);
-        var childOffset = FcpxTime.ToRationalTime(child.Get("offset"), FrameRateFromElement(child, defaultFormatId), options.MaxFrames);
-        var parentStart = FcpxTime.ToRationalTime(parent.Get("start"), parentRate, options.MaxFrames);
+        var parentClock = ClockOfElement(parent, defaultFormatId);
+        var parentOffset = parentClock.Parse(parent.Get("offset"), options.MaxFrames);
+        var childOffset = ClockOfElement(child, defaultFormatId).Parse(child.Get("offset"), options.MaxFrames);
+        var parentStart = parentClock.Parse(parent.Get("start"), options.MaxFrames);
         return childOffset - parentOffset + parentStart;
     }
 
-    private int FrameRateFromElement(XElem element, string defaultFormatId)
+    private FormatClock ClockOfElement(XElem element, string defaultFormatId)
     {
         string? formatId = null;
         switch (element.Name)
@@ -694,7 +711,9 @@ internal sealed class FcpxWriter
             throw Unsupported("internal-structure", "A written element refers to a format that was not written.");
         }
 
-        return FcpxTime.FrameRate(format.Get("frameDuration")!, int.MaxValue - 1);
+        return exactFormats.Contains(format)
+            ? new FormatClock(0, ExactTime.ParseFrameDuration(format.Get("frameDuration")!, int.MaxValue - 1))
+            : new FormatClock(FcpxTime.FrameRate(format.Get("frameDuration")!, int.MaxValue - 1), null);
     }
 
     private string Serialize()
@@ -822,9 +841,9 @@ internal sealed class FcpxWriter
                 return;
             }
 
-            var rate = owner.FrameRateFromElement(element, formatId);
-            var offset = FcpxTime.ToRationalTime(element.Get("offset"), rate, owner.options.MaxFrames);
-            var duration = FcpxTime.ToRationalTime(element.Get("duration"), rate, owner.options.MaxFrames);
+            var clock = owner.ClockOfElement(element, formatId);
+            var offset = clock.Parse(element.Get("offset"), owner.options.MaxFrames);
+            var duration = clock.Parse(element.Get("duration"), owner.options.MaxFrames);
             var total = offset + duration;
             if (candidates.Count > 0)
             {

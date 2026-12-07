@@ -79,11 +79,11 @@ internal static class FcpxTime
         return new RationalTime(frames, fps);
     }
 
-    internal static string FromRationalTime(RationalTime time, long maxFrames) => Format(time.Value, time.Rate, maxFrames, wholeAsInteger: true);
+    internal static string FromRationalTime(RationalTime time, long maxFrames, bool exactRates = false) => Format(time.Value, time.Rate, maxFrames, wholeAsInteger: true, exactRates);
 
-    internal static string CalculateRationalNumber(double duration, double rate, long maxFrames) => Format(duration, rate, maxFrames, wholeAsInteger: false);
+    internal static string CalculateRationalNumber(double duration, double rate, long maxFrames, bool exactRates = false) => Format(duration, rate, maxFrames, wholeAsInteger: false, exactRates);
 
-    private static string Format(double value, double rate, long maxFrames, bool wholeAsInteger)
+    private static string Format(double value, double rate, long maxFrames, bool wholeAsInteger, bool exactRates)
     {
         if (!double.IsFinite(value) || !double.IsFinite(rate) || rate == 0 || Math.Abs(value) > maxFrames)
         {
@@ -93,6 +93,12 @@ internal static class FcpxTime
         if (Math.Truncate(value) == 0)
         {
             return "0s";
+        }
+
+        var snapped = ExactTime.SnapToFrame(value);
+        if (exactRates && ExactTime.NtscNumeratorOf(rate) is { } ntsc && snapped == Math.Floor(snapped))
+        {
+            return ExactTime.FormatFrames(snapped, ntsc, wholeAsInteger);
         }
 
         var (numerator, denominator) = PyNumbers.LimitDenominator(value / rate);
