@@ -37,7 +37,7 @@ public sealed record BundleLimits
     /// <summary>The limits used when a call does not pass its own: 100,000 entries, 64 GiB per entry, 256 GiB in total, a compression ratio of 100.</summary>
     public static BundleLimits Default => SharedDefault;
 
-    /// <summary>The largest number of archive entries, or media files plus the two fixed files when writing.</summary>
+    /// <summary>The largest number of archive entries, or, when writing, media files plus 2 for the two fixed files (counted the same for an .otiod directory, which has one fixed file). Default 100,000; valid values 1 to 10,000,000, otherwise the setter throws <see cref="ArgumentOutOfRangeException"/>. Exceeding it throws <see cref="BundleLimitException"/> whose <see cref="BundleLimitException.Limit"/> is "MaxEntries".</summary>
     public int MaxEntries
     {
         get => maxEntries;
@@ -46,7 +46,7 @@ public sealed record BundleLimits
             : throw new ArgumentOutOfRangeException(nameof(MaxEntries), value, "MaxEntries must be between 1 and 10,000,000.");
     }
 
-    /// <summary>The largest uncompressed size of one entry or one media file, in bytes.</summary>
+    /// <summary>The largest uncompressed size of one entry or one media file, in bytes. Default 64 GiB; must be positive, otherwise the setter throws <see cref="ArgumentOutOfRangeException"/>. Exceeding it throws <see cref="BundleLimitException"/> whose <see cref="BundleLimitException.Limit"/> is "MaxEntryBytes".</summary>
     public long MaxEntryBytes
     {
         get => maxEntryBytes;
@@ -55,7 +55,7 @@ public sealed record BundleLimits
             : throw new ArgumentOutOfRangeException(nameof(MaxEntryBytes), value, "MaxEntryBytes must be positive.");
     }
 
-    /// <summary>The largest sum of uncompressed entry sizes, in bytes.</summary>
+    /// <summary>The largest sum of uncompressed entry sizes, in bytes. Default 256 GiB; must be positive, otherwise the setter throws <see cref="ArgumentOutOfRangeException"/>. Exceeding it throws <see cref="BundleLimitException"/> whose <see cref="BundleLimitException.Limit"/> is "MaxTotalBytes".</summary>
     public long MaxTotalBytes
     {
         get => maxTotalBytes;
@@ -64,7 +64,7 @@ public sealed record BundleLimits
             : throw new ArgumentOutOfRangeException(nameof(MaxTotalBytes), value, "MaxTotalBytes must be positive.");
     }
 
-    /// <summary>The largest ratio of uncompressed to compressed size accepted: for one entry of at least 256 bytes, and for the whole archive once it holds at least 1 MiB.</summary>
+    /// <summary>The largest ratio of uncompressed to compressed size accepted: for one entry of at least 256 bytes, and for the whole archive once it holds at least 1 MiB. Default 100; valid values 1 to 100,000, otherwise the setter throws <see cref="ArgumentOutOfRangeException"/>. Exceeding it throws <see cref="BundleLimitException"/> whose <see cref="BundleLimitException.Limit"/> is "MaxCompressionRatio". It is checked when reading and extracting an .otioz archive, never when writing.</summary>
     public int MaxCompressionRatio
     {
         get => maxCompressionRatio;
@@ -82,7 +82,7 @@ public sealed record BundleReadOptions
     /// <summary>The options used when a call does not pass its own.</summary>
     public static BundleReadOptions Default => SharedDefault;
 
-    /// <summary>The archive limits. Default <see cref="BundleLimits.Default"/>.</summary>
+    /// <summary>The archive limits. They apply to .otioz reading and extraction only; reading an .otiod directory does not use them. Default <see cref="BundleLimits.Default"/>.</summary>
     public BundleLimits Limits { get; init; } = BundleLimits.Default;
 
     /// <summary>The size and depth limits applied to content.otio. Default <see cref="OtioReadOptions.Default"/>.</summary>
@@ -119,7 +119,7 @@ public sealed record BundleWriteOptions
     /// <summary>The directory that relative media paths are resolved against. Default: the current directory, as upstream.</summary>
     public string? MediaBaseDirectory { get; init; }
 
-    /// <summary>When set, only media files below one of these directories are copied; any other file throws <see cref="BundleMediaOutsideRootException"/>. Links below a root are never followed. Roots are resolved once when the write is planned. Must be set for untrusted timelines. Default null, which requires <see cref="AllowAnyLocalFile"/>.</summary>
+    /// <summary>When set, only media files below one of these directories are copied; any other file throws <see cref="BundleMediaOutsideRootException"/>. Links below a root are refused, never followed. Roots are resolved once when the write is planned. Must be set for untrusted timelines. Default null, which requires <see cref="AllowAnyLocalFile"/>.</summary>
     public IReadOnlyList<string>? MediaRoots
     {
         get => mediaRoots;
@@ -129,7 +129,7 @@ public sealed record BundleWriteOptions
     /// <summary>When <see cref="MediaRoots"/> is null, a write throws <see cref="BundleMediaOutsideRootException"/> unless this is true, because a timeline can name any readable file. Set <see cref="MediaRoots"/> for every timeline you did not write yourself. Hard links inside a root are accepted on purpose. Default false.</summary>
     public bool AllowAnyLocalFile { get; init; }
 
-    /// <summary>The archive limits applied to the media set. Default <see cref="BundleLimits.Default"/>.</summary>
+    /// <summary>The limits applied to the media set when planning a write: the entry count (<see cref="BundleLimits.MaxEntries"/>) and the entry and total sizes. <see cref="BundleLimits.MaxCompressionRatio"/> is not checked on write. Default <see cref="BundleLimits.Default"/>.</summary>
     public BundleLimits Limits { get; init; } = BundleLimits.Default;
 
     internal Action<string>? BeforeOpen { get; init; }

@@ -20,7 +20,7 @@
 | [`MissingFramePolicy`](#missingframepolicy) | enum | What to do when a frame of an image sequence is missing. |
 | [`MissingReference`](#missingreference) | sealed class | Media that is not available. |
 | [`OtioDictionary`](#otiodictionary) | sealed class | A live IDictionary view over a native any-dictionary (metadata or generator parameters). |
-| [`OtioException`](#otioexception) | sealed class | Raised when the native OpenTimelineIO core reports an error. |
+| [`OtioException`](#otioexception) | sealed class | Raised when the native OpenTimelineIO core reports an error, and when a managed check of this library refuses its input before or after the native call. |
 | [`OtioList<T>`](#otiolistt) | sealed class | A live list over a native child, effect or marker collection. |
 | [`OtioMediaReferences`](#otiomediareferences) | sealed class | A live dictionary view over the named media references of a clip. |
 | [`OtioObject`](#otioobject) | abstract class | A retained handle to an OpenTimelineIO serializable object. Every wrapper owns one native reference. |
@@ -354,7 +354,7 @@ A live IDictionary view over a native any-dictionary (metadata or generator para
 public sealed class OtioException : Exception
 ```
 
-Raised when the native OpenTimelineIO core reports an error.
+Raised when the native OpenTimelineIO core reports an error, and when a managed check of this library refuses its input before or after the native call.
 
 ### Constructors
 
@@ -362,7 +362,7 @@ Raised when the native OpenTimelineIO core reports an error.
 
 ### Properties
 
-- `int Code { get; }` - The native error code. Core errors are 1000 plus the core outcome.
+- `int Code { get; }` - The error code. Core errors are 1000 plus the core outcome. Managed checks use 7 (nesting too deep, also malformed metadata JSON and cyclic or too deep metadata writes), 8 (document too large), 1005 (invalid UTF-8 or NUL character), 1007 (file cannot be opened) and -1 (the native library's ABI version does not match).
 
 
 ## `OtioList<T>`
@@ -382,7 +382,7 @@ A live list over a native child, effect or marker collection.
 ### Methods
 
 - `IEnumerator<T> GetEnumerator()` - Enumerates the entries.
-- `bool Contains(T item)` - Whether the time or range lies inside this range.
+- `bool Contains(T item)` - Whether the list holds the same native object as `item` (`IsSameObject`); an equal but separate object does not match.
 - `bool Remove(T item)` - Removes an entry.
 - `int IndexOf(T item)` - The index of an entry, or -1.
 - `void Add(T item)` - Adds an entry.
@@ -411,14 +411,14 @@ A live dictionary view over the named media references of a clip.
 ### Methods
 
 - `IEnumerator<KeyValuePair<string, MediaReference>> GetEnumerator()` - Enumerates the entries.
-- `bool Contains(KeyValuePair<string, MediaReference> item)` - Whether the time or range lies inside this range.
+- `bool Contains(KeyValuePair<string, MediaReference> item)` - Whether the key exists and its value is the same native object as the item's value (`IsSameObject`); equal but separate references do not match.
 - `bool ContainsKey(string key)` - Whether the key exists.
 - `bool Remove(KeyValuePair<string, MediaReference> item)` - Removes an entry.
 - `bool Remove(string key)` - Removes an entry.
 - `bool TryGetValue(string key, out MediaReference value)` - Gets the value for a key if it exists.
 - `void Add(KeyValuePair<string, MediaReference> item)` - Adds an entry.
 - `void Add(string key, MediaReference value)` - Adds an entry.
-- `void Clear()` - Removes every entry.
+- `void Clear()` - Removes every entry except the one stored under the clip's `ActiveMediaReferenceKey`, which stays. The count after the call is therefore at least 1 when an active reference exists.
 - `void CopyTo(KeyValuePair<string, MediaReference>[] array, int arrayIndex)` - Copies the entries to an array.
 
 
@@ -434,7 +434,7 @@ Ownership: a wrapper holds one reference to a reference-counted native object. D
 
 ### Properties
 
-- `bool IsInvalid { get; }` - Whether the wrapper no longer holds a native object.
+- `bool IsInvalid { get; }` - Whether the wrapper holds no native pointer. It stays false after `Dispose`, because the pointer is not cleared; use `IsClosed` to detect a disposed wrapper. Using a disposed wrapper throws `ObjectDisposedException`.
 - `static string NativeVersion { get; }` - The OpenTimelineIO core version the native library was built against.
 - `string SchemaName { get; }` - The schema name without the version, for example "Clip".
 - `int SchemaVersion { get; }` - The version of this object's schema in the native core, as reported by the native library.
@@ -471,8 +471,8 @@ Limits applied to untrusted text before it reaches the native parser.
 ### Properties
 
 - `static OtioReadOptions Default { get; }` - The options used when a read call does not pass its own: 256 levels and 64 MiB. It is an immutable shared instance; pass a different `OtioReadOptions` to a call, or derive one with `Default with { MaxDepth = 64 }`.
-- `long MaxBytes { get; init; }` - The largest document accepted, in bytes.
-- `int MaxDepth { get; init; }` - The deepest object and array nesting accepted.
+- `long MaxBytes { get; init; }` - The largest document accepted, in bytes; a document of exactly this size is accepted. Default 64 MiB; valid values are 1 to `MaxValue`, otherwise the setter throws `ArgumentOutOfRangeException`. A larger document raises `OtioException` with code `DocumentTooLargeCode`.
+- `int MaxDepth { get; init; }` - The deepest object and array nesting accepted. Default 256 (`DefaultMaxDepth`); valid values are 1 to `MaxSupportedDepth`, otherwise the setter throws `ArgumentOutOfRangeException`. A document nested deeper raises `OtioException` with code `NestingTooDeepCode`.
 
 ### Fields
 
@@ -491,7 +491,7 @@ public struct RationalTime : IComparable<RationalTime>, IEquatable<RationalTime>
 
 A point in time as a value counted at a rate, matching opentime's RationalTime.
 
-Equality follows opentime and ignores the representation: `new RationalTime(1, 24)` equals `new RationalTime(2, 48)`, because one time rescaled to the other's rate has the same value. The comparison is exact on doubles, so times computed by different routes can differ in the last bit; use `AlmostEqual` for those. The hash code is computed from the time in seconds rounded to microseconds.
+Equality follows opentime and ignores the representation: `new RationalTime(1, 24)` equals `new RationalTime(2, 48)`, because one time rescaled to the other's rate has the same value. The comparison is exact on doubles, so times computed by different routes can differ in the last bit; use `AlmostEqual` for those, remembering that its delta is in units of the other time's rate. The hash code is computed from the time in seconds rounded to microseconds.
 
 ### Constructors
 
@@ -507,7 +507,7 @@ Equality follows opentime and ignores the representation: `new RationalTime(1, 2
 
 - `RationalTime RescaledTo(RationalTime other)` - This time expressed at another rate.
 - `RationalTime RescaledTo(double newRate)` - This time expressed at another rate.
-- `bool AlmostEqual(RationalTime other, double delta = 0)` - Whether the two times differ by no more than `delta` seconds.
+- `bool AlmostEqual(RationalTime other, double delta = 0)` - Whether this time, rescaled to the rate of `other`, differs from `other`'s value by no more than `delta`. The delta is in units of the other time's rate (frames at 24 means 1/24 s), not in seconds, as in opentime.
 - `bool Equals(RationalTime other)` - Equality as in opentime: this time rescaled to the other's rate has the other's value, so 1/24 equals 2/48.
 - `double ToSeconds()` - The time in seconds.
 - `double ValueRescaledTo(double newRate)` - The value expressed at `newRate`.
@@ -599,10 +599,10 @@ Equality is tolerant, as in opentime: two ranges are equal when their starts and
 
 - `TimeRange ExtendedBy(TimeRange other)` - The smallest range that contains this range and `other`.
 - `bool Contains(RationalTime time)` - Whether the time or range lies inside this range.
-- `bool Contains(TimeRange other, double epsilonSeconds = 2.6041666666666666E-06)` - Whether the time or range lies inside this range.
+- `bool Contains(TimeRange other, double epsilonSeconds = 2.6041666666666666E-06)` - Whether `other` lies strictly inside this range: it must start at least `epsilonSeconds` after this range starts and end at least that much before this range ends, so a range does not contain itself or a range that shares an edge with it.
 - `bool Equals(TimeRange other)` - Equality as in opentime: start and duration each differ by less than `DefaultEpsilonSeconds`.
 - `bool Intersects(TimeRange other, double epsilonSeconds = 2.6041666666666666E-06)` - Whether the range intersects `other`.
-- `bool Overlaps(TimeRange other, double epsilonSeconds = 2.6041666666666666E-06)` - Whether the range overlaps `other`.
+- `bool Overlaps(TimeRange other, double epsilonSeconds = 2.6041666666666666E-06)` - Whether `other` starts inside this range and ends after it ends, each by at least `epsilonSeconds`. It is one-sided: it is false when `other` ends before or at this range's end, so use `Intersects` for a symmetric test.
 - `int GetHashCode()` - A constant: the tolerant equality cannot be paired with a finer hash.
 - `static TimeRange FromStartEndTime(RationalTime start, RationalTime endExclusive)` - Creates a range from a start and an exclusive end time.
 

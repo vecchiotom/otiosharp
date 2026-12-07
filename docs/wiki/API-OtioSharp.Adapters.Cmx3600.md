@@ -26,7 +26,7 @@ Reads and writes CMX 3600 edit decision lists as OtioSharp timelines. A port of 
 - `static Timeline ReadFile(string path, Cmx3600ReadOptions options = null)` - Reads an EDL file, decoded as UTF-8 (a byte order mark selects the matching encoding). The size is checked against `MaxBytes` while reading, never loading more than the limit.
 - `static Timeline ReadStream(Stream stream, Cmx3600ReadOptions options = null)` - Reads EDL text from a stream, decoded as UTF-8, reading at most `MaxBytes` bytes.
 - `static Timeline ReadString(string edl, Cmx3600ReadOptions options = null)` - Reads EDL text. An `EdlParseException`, `EdlTimecodeException` or `OtioException` is thrown when the text cannot be read; nothing is skipped silently. Text larger than `MaxBytes` is refused before it is split.
-- `static string Write(Timeline timeline, Cmx3600WriteOptions options = null)` - Writes the first track of the timeline as EDL text. The timeline passed in is not modified.
+- `static string Write(Timeline timeline, Cmx3600WriteOptions options = null)` - Writes the first track of the timeline as EDL text. The timeline passed in is not modified. Every child of `Tracks` must be a `Track`, and the timeline must hold exactly one enabled Video track and at most two enabled Audio tracks; otherwise `EdlNotSupportedException` is thrown. Only the first child of `Tracks` is written, so put the video track first. A null timeline throws `ArgumentNullException`.
 - `static void WriteFile(Timeline timeline, string path, Cmx3600WriteOptions options = null)` - Writes the timeline as EDL text to a file, encoded as UTF-8 without a byte order mark.
 
 
@@ -93,7 +93,7 @@ Options for writing an EDL. Names follow the upstream adapter arguments.
 
 ### Properties
 
-- `double? Rate { get; init; }` - The frame rate of the timecode written. When null, the rate of the timeline duration is used.
+- `double? Rate { get; init; }` - The frame rate of the timecode written. When null, zero or negative, the rate of the first track's duration is used.
 - `int? ReelNameLength { get; init; }` - The reel name width, truncating and padding names. Null or 0 keeps full names (upstream reelname_len). Default 8.
 - `Cmx3600Style Style { get; init; }` - The comment style. Default `Avid`.
 

@@ -4,11 +4,12 @@ Every error this library raises for its own reasons is one of the types below. E
 
 ## Core
 
-`OtioException` reports an error from the native OpenTimelineIO core. Its `Code` is 1000 plus the core outcome, or one of these values from `OtioReadOptions`:
+`OtioException` reports an error from the native OpenTimelineIO core, and a refusal by a managed check of this library. Its `Code` is 1000 plus the core outcome for core errors, or one of these values:
 
 | Code | Constant | Meaning |
 | --- | --- | --- |
-| 7 | `OtioReadOptions.NestingTooDeepCode` | The document nests deeper than `MaxDepth`. |
+| -1 | none | The native library loaded, but its ABI version does not match the managed library. |
+| 7 | `OtioReadOptions.NestingTooDeepCode` | The document nests deeper than `MaxDepth`. Also raised for malformed metadata JSON and for cyclic or too deeply nested metadata writes. |
 | 8 | `OtioReadOptions.DocumentTooLargeCode` | The document is larger than `MaxBytes`. |
 | 1005 | none | The document is not valid UTF-8 or contains a NUL character. |
 | 1007 | `OtioReadOptions.FileOpenFailedCode` | The file cannot be opened. |
@@ -27,14 +28,14 @@ All derive from `EdlException`.
 
 ## FCPXML
 
-All derive from `FcpxException`, whose `Code` is a stable kebab-case string. Test the code, not the message.
+All derive from `FcpxException`, whose `Code` is a stable kebab-case string. Test the code, not the message. The lists are complete for this version; the codes are checked against the source.
 
 | Type | Codes |
 | --- | --- |
-| `FcpxParseException` | `malformed-xml`, `not-fcpxml`, `no-timeline-content`, `not-one-timeline`, `invalid-time`, `invalid-frame-duration`, `invalid-number`, `invalid-marker-completed`, `division-by-zero`, `invalid-encoding`, `unsupported-encoding`, `io-error`, `otio-error` |
-| `FcpxLimitException` | `too-deep`, `nesting-too-deep`, `compound-too-deep`, `too-many-elements`, `too-many-attributes`, `too-many-names`, `too-many-objects`, `too-many-items`, `attribute-too-long`, `text-too-long`, `name-too-long`, `value-too-long`, `number-out-of-range`, `copy-limit-exceeded`, `work-limit-exceeded` |
+| `FcpxParseException` | `malformed-xml`, `not-fcpxml`, `no-timeline-content`, `not-one-timeline`, `missing-element`, `missing-attribute`, `missing-resource`, `orphan-element`, `invalid-time`, `invalid-frame-duration`, `invalid-number`, `invalid-marker-completed`, `division-by-zero`, `invalid-encoding`, `unsupported-encoding`, `io-error`, `otio-error` |
+| `FcpxLimitException` | `input-too-large`, `too-deep`, `nesting-too-deep`, `compound-too-deep`, `too-many-elements`, `too-many-attributes`, `too-many-names`, `too-many-objects`, `too-many-items`, `attribute-too-long`, `text-too-long`, `name-too-long`, `value-too-long`, `number-out-of-range`, `copy-limit-exceeded`, `work-limit-exceeded` |
 | `FcpxSecurityException` | `dtd-refused` |
-| `FcpxUnsupportedException` | `unsupported-element` (read), `unsupported-input`, `otio-error`, and on write the codes listed in [Known differences](Known-differences-from-the-Python-adapters#fcpxml) |
+| `FcpxUnsupportedException` | `unsupported-element` (read); `unsupported-input`, `otio-error`; on write `connected-clip-without-parent`, `internal-structure`, `invalid-metadata`, `invalid-xml-character`, `invalid-xml-name`, `missing-available-range`, `missing-source-range`, `unsupported-disabled`, `unsupported-effect`, `unsupported-frame-rate`, `unsupported-media-reference`, `unsupported-nesting`, `unsupported-track-kind`, `unsupported-transition`. What to do about each is in [Known differences](Known-differences-from-the-Python-adapters#fcpxml). |
 
 ## Bundles
 
@@ -53,4 +54,4 @@ All derive from `BundleException`.
 
 ## Native loading
 
-A native library that is missing or whose ABI version does not match surfaces as a `TypeInitializationException` wrapping an `OtioException`; see [Native packages and platforms](Native-packages-and-platforms#version-mismatch).
+A native library that cannot be found surfaces as a `TypeInitializationException` whose inner exception is a `DllNotFoundException`. A library whose ABI version does not match surfaces as a `TypeInitializationException` wrapping an `OtioException` with `Code` -1. See [Native packages and platforms](Native-packages-and-platforms#version-mismatch).

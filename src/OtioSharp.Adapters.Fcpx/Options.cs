@@ -11,7 +11,7 @@ public enum FcpxUnsupportedElements
     Drop = 1,
 }
 
-/// <summary>Options for reading FCPXML. Immutable; <see cref="Default"/> is a shared read-only instance. Every limit is checked before the memory it protects is spent.</summary>
+/// <summary>Options for reading FCPXML. Immutable; <see cref="Default"/> is a shared read-only instance. Each limit is checked while the document is read, and the size limit is checked before the text is loaded when the size is known up front. The work and copy limits (<see cref="MaxWork"/>, <see cref="MaxCopiedChars"/>) are counted as the conversion runs, and <see cref="MaxBytes"/> on a stream that cannot seek is enforced while reading, so some memory is spent before they trigger.</summary>
 public sealed record FcpxReadOptions
 {
     private static readonly FcpxReadOptions SharedDefault = new();
@@ -25,49 +25,49 @@ public sealed record FcpxReadOptions
     /// <summary>Read frame rates and times exactly. A frameDuration of 1001/30000s gives the rate 30000/1001 (stored as the double 30000.0/1001), times are kept as exact frame counts instead of being truncated at an integer rate, and offsets in different formats are compared in seconds, so no spurious gaps appear. Default false, which reads as upstream does (29.97 reads as 29).</summary>
     public bool ExactRates { get; init; }
 
-    /// <summary>The largest input accepted, in bytes of UTF-8. Larger input throws <see cref="FcpxLimitException"/> before it is loaded. Default 64 MiB.</summary>
+    /// <summary>The largest input accepted, in bytes of UTF-8. Default 64 MiB. Larger input throws <see cref="FcpxLimitException"/> with code <c>input-too-large</c>: before it is loaded for text and for seekable streams, and while it is read for other streams. Must be between 1 and 1 GiB, otherwise the read throws <see cref="ArgumentOutOfRangeException"/>.</summary>
     public long MaxBytes { get; init; } = 64L * 1024 * 1024;
 
-    /// <summary>The deepest element nesting accepted. Default 256.</summary>
+    /// <summary>The deepest element nesting accepted. Default 256. Exceeding it throws <see cref="FcpxLimitException"/> with code <c>too-deep</c>. Must be positive, otherwise the read throws <see cref="ArgumentOutOfRangeException"/>.</summary>
     public int MaxDepth { get; init; } = 256;
 
-    /// <summary>The most elements accepted. Default 1,000,000.</summary>
+    /// <summary>The most elements accepted. Default 1,000,000. Exceeding it throws <see cref="FcpxLimitException"/> with code <c>too-many-elements</c>. Must be positive, otherwise the read throws <see cref="ArgumentOutOfRangeException"/>.</summary>
     public int MaxElements { get; init; } = 1_000_000;
 
-    /// <summary>The most attributes accepted in the whole document. Default 3,000,000: real Final Cut exports hold about 2.1 to 2.3 million attributes per 64 MiB, so a 64 MiB export fits, and a larger count is refused before it is stored. Raise it together with <see cref="MaxBytes"/> only for denser documents.</summary>
+    /// <summary>The most attributes accepted in the whole document. Default 3,000,000: real Final Cut exports hold about 2.1 to 2.3 million attributes per 64 MiB, so a 64 MiB export fits, and a larger count is refused before it is stored. Raise it together with <see cref="MaxBytes"/> only for denser documents. Exceeding it throws <see cref="FcpxLimitException"/> with code <c>too-many-attributes</c>. Must be positive, otherwise the read throws <see cref="ArgumentOutOfRangeException"/>.</summary>
     public int MaxAttributes { get; init; } = 3_000_000;
 
-    /// <summary>The most attributes accepted on one element. Default 256.</summary>
+    /// <summary>The most attributes accepted on one element. Default 256. Exceeding it throws <see cref="FcpxLimitException"/> with code <c>too-many-attributes</c>. Must be positive, otherwise the read throws <see cref="ArgumentOutOfRangeException"/>.</summary>
     public int MaxAttributesPerElement { get; init; } = 256;
 
-    /// <summary>The longest attribute value accepted, in characters. Default 65,536.</summary>
+    /// <summary>The longest attribute value accepted, in characters. Default 65,536. Exceeding it throws <see cref="FcpxLimitException"/> with code <c>attribute-too-long</c>. Must be positive, otherwise the read throws <see cref="ArgumentOutOfRangeException"/>.</summary>
     public int MaxAttributeLength { get; init; } = 64 * 1024;
 
-    /// <summary>The longest text content of one element accepted, in characters. Default 65,536.</summary>
+    /// <summary>The longest text content of one element accepted, in characters. Default 65,536. Exceeding it throws <see cref="FcpxLimitException"/> with code <c>text-too-long</c>. Must be positive, otherwise the read throws <see cref="ArgumentOutOfRangeException"/>.</summary>
     public int MaxTextLength { get; init; } = 64 * 1024;
 
-    /// <summary>The most distinct element and attribute names (namespace and local name pairs) accepted. Each distinct name is stored once and shared by every use. Default 10,000.</summary>
+    /// <summary>The most distinct element and attribute names (namespace and local name pairs) accepted. Each distinct name is stored once and shared by every use. Default 10,000. Exceeding it throws <see cref="FcpxLimitException"/> with code <c>too-many-names</c>. Must be positive, otherwise the read throws <see cref="ArgumentOutOfRangeException"/>.</summary>
     public int MaxDistinctNames { get; init; } = 10_000;
 
-    /// <summary>The longest element or attribute name accepted, in characters. Default 256.</summary>
+    /// <summary>The longest element or attribute name accepted, in characters. Default 256. Exceeding it throws <see cref="FcpxLimitException"/> with code <c>name-too-long</c>. Must be positive, otherwise the read throws <see cref="ArgumentOutOfRangeException"/>.</summary>
     public int MaxNameLength { get; init; } = 256;
 
-    /// <summary>The most OtioSharp objects (clips, gaps, stacks, tracks, markers) built from one document. Stops compound clips that reference each other from multiplying. Default 1,000,000.</summary>
+    /// <summary>The most OtioSharp objects (clips, gaps, stacks, tracks, markers) built from one document. Stops compound clips that reference each other from multiplying. Default 1,000,000. Exceeding it throws <see cref="FcpxLimitException"/> with code <c>too-many-objects</c>. Must be positive, otherwise the read throws <see cref="ArgumentOutOfRangeException"/>.</summary>
     public int MaxObjects { get; init; } = 1_000_000;
 
-    /// <summary>The total work allowed for one read, counted in visited elements, metadata entries and built objects, with every repeat visit charged again. Stops a small document that references one large asset or compound clip many times. Default 20,000,000.</summary>
+    /// <summary>The total work allowed for one read, counted in visited elements, metadata entries and built objects, with every repeat visit charged again. Stops a small document that references one large asset or compound clip many times. Default 20,000,000. Exceeding it throws <see cref="FcpxLimitException"/> with code <c>work-limit-exceeded</c>. Must be positive, otherwise the read throws <see cref="ArgumentOutOfRangeException"/>.</summary>
     public long MaxWork { get; init; } = 20_000_000;
 
-    /// <summary>The total characters copied into OtioSharp objects (URLs, names, metadata, marker values), counted again for every reference that copies them. Default 134,217,728.</summary>
+    /// <summary>The total characters copied into OtioSharp objects (URLs, names, metadata, marker values), counted again for every reference that copies them. Default 134,217,728. Exceeding it throws <see cref="FcpxLimitException"/> with code <c>copy-limit-exceeded</c>. Must be positive, otherwise the read throws <see cref="ArgumentOutOfRangeException"/>.</summary>
     public long MaxCopiedChars { get; init; } = 128L * 1024 * 1024;
 
-    /// <summary>The deepest nesting of compound clips (ref-clip inside media inside ref-clip). Default 64.</summary>
+    /// <summary>The deepest nesting of compound clips (ref-clip inside media inside ref-clip). Default 64. Exceeding it throws <see cref="FcpxLimitException"/> with code <c>compound-too-deep</c>. Must be positive, otherwise the read throws <see cref="ArgumentOutOfRangeException"/>.</summary>
     public int MaxCompoundDepth { get; init; } = 64;
 
-    /// <summary>The largest frame count accepted for any time value, in either direction. Default 1,000,000,000,000.</summary>
+    /// <summary>The largest frame count accepted for any time value, in either direction. Default 1,000,000,000,000. Exceeding it throws <see cref="FcpxLimitException"/> with code <c>number-out-of-range</c>. Must be positive, otherwise the read throws <see cref="ArgumentOutOfRangeException"/>.</summary>
     public long MaxFrames { get; init; } = 1_000_000_000_000L;
 
-    /// <summary>The highest integer frame rate accepted from a frameDuration. Default 100,000.</summary>
+    /// <summary>The highest integer frame rate accepted from a frameDuration. Default 100,000. A frameDuration giving a rate outside 1 to this value throws <see cref="FcpxParseException"/> with code <c>invalid-frame-duration</c>, not a limit exception. Must be positive, otherwise the read throws <see cref="ArgumentOutOfRangeException"/>.</summary>
     public int MaxFrameRate { get; init; } = 100_000;
 
     internal void Validate()
@@ -120,16 +120,16 @@ public sealed record FcpxWriteOptions
     /// <summary>The event name used when several timelines are written and the container has no name. Upstream uses today's date as month-day-year; null keeps that.</summary>
     public string? DefaultEventName { get; init; }
 
-    /// <summary>The most items (clips, gaps, stacks, markers) written. Default 1,000,000.</summary>
+    /// <summary>The most items (clips, gaps, stacks, markers) written. Default 1,000,000. Exceeding it throws <see cref="FcpxLimitException"/> with code <c>too-many-items</c>. Must be positive, otherwise the write throws <see cref="ArgumentOutOfRangeException"/>.</summary>
     public int MaxItems { get; init; } = 1_000_000;
 
-    /// <summary>The deepest nesting of stacks written as compound clips. Default 64.</summary>
+    /// <summary>The deepest nesting of stacks written as compound clips. Default 64. Exceeding it throws <see cref="FcpxLimitException"/> with code <c>nesting-too-deep</c>. Must be positive, otherwise the write throws <see cref="ArgumentOutOfRangeException"/>.</summary>
     public int MaxNesting { get; init; } = 64;
 
-    /// <summary>The longest name, URL, metadata key or metadata value written, in characters. Default 1,048,576.</summary>
+    /// <summary>The longest name, URL, metadata key or metadata value written, in characters. Default 1,048,576. Exceeding it throws <see cref="FcpxLimitException"/> with code <c>value-too-long</c>. Must be positive, otherwise the write throws <see cref="ArgumentOutOfRangeException"/>.</summary>
     public int MaxStringLength { get; init; } = 1 << 20;
 
-    /// <summary>The largest magnitude of a time value written, in frames. Default 1,000,000,000,000.</summary>
+    /// <summary>The largest magnitude of a time value written, in frames. Default 1,000,000,000,000. Exceeding it throws <see cref="FcpxLimitException"/> with code <c>number-out-of-range</c>. Must be positive, otherwise the write throws <see cref="ArgumentOutOfRangeException"/>.</summary>
     public long MaxFrames { get; init; } = 1_000_000_000_000L;
 
     internal void Validate()

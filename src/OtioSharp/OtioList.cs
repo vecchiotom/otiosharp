@@ -31,7 +31,7 @@ public sealed class OtioList<T> : IList<T>
     /// <summary>Always false.</summary>
     public bool IsReadOnly => false;
 
-    /// <summary>Gets or replaces the child at an index. Replacing removes the child at that index and inserts the new one, so the change is not atomic. A bad index or a child that cannot be held raises <see cref="OtioException"/>.</summary>
+    /// <summary>Gets or replaces the child at an index. Setting removes the child at that index first and then inserts the new one, so if the insert fails the old child is already gone, and setting null removes the child and then throws <see cref="ArgumentNullException"/>. A bad index or a child the native core refuses raises <see cref="OtioException"/>.</summary>
     public unsafe T this[int index]
     {
         get
@@ -94,7 +94,7 @@ public sealed class OtioList<T> : IList<T>
         return -1;
     }
 
-    /// <summary>Whether the time or range lies inside this range.</summary>
+    /// <summary>Whether the list holds the same native object as <paramref name="item"/> (<see cref="OtioObject.IsSameObject(OtioObject?)"/>); an equal but separate object does not match.</summary>
     public bool Contains(T item) => IndexOf(item) >= 0;
 
     /// <summary>Removes an entry.</summary>

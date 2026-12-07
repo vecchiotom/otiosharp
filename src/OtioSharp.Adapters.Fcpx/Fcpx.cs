@@ -8,7 +8,7 @@ public static class Fcpx
 {
     private static readonly UTF8Encoding Utf8 = new(false);
 
-    /// <summary>Reads FCPXML text. A document with a library or event yields a <see cref="SerializableCollection"/> of timelines, one with a project yields a <see cref="Timeline"/>, and a document with only clips yields a <see cref="SerializableCollection"/> of clips and compound clips, as upstream does. Every failure is an <see cref="FcpxException"/>.</summary>
+    /// <summary>Reads FCPXML text. A document with a library or event yields a <see cref="SerializableCollection"/> of timelines, one with a project yields a <see cref="Timeline"/>, and a document with only clips yields a <see cref="SerializableCollection"/> of clips and compound clips, as upstream does. Every failure of the document or of its limits is an <see cref="FcpxException"/>; a null argument throws <see cref="ArgumentNullException"/> and an option outside its valid range throws <see cref="ArgumentOutOfRangeException"/>.</summary>
     public static OtioObject ReadString(string text, FcpxReadOptions? options = null) => ReadString(text, options, out _);
 
     /// <summary>Reads FCPXML text and reports the element names skipped when <see cref="FcpxReadOptions.UnsupportedElements"/> is <see cref="FcpxUnsupportedElements.Drop"/>.</summary>

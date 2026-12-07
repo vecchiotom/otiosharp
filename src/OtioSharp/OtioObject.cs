@@ -21,7 +21,7 @@ public abstract class OtioObject : SafeHandle
         SetHandle(existingHandle);
     }
 
-    /// <summary>Whether the wrapper no longer holds a native object.</summary>
+    /// <summary>Whether the wrapper holds no native pointer. It stays false after <see cref="SafeHandle.Dispose()"/>, because the pointer is not cleared; use <see cref="SafeHandle.IsClosed"/> to detect a disposed wrapper. Using a disposed wrapper throws <see cref="ObjectDisposedException"/>.</summary>
     public override bool IsInvalid => handle == IntPtr.Zero;
 
     /// <summary>The OpenTimelineIO core version the native library was built against.</summary>

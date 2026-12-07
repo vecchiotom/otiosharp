@@ -22,7 +22,7 @@ public static class OtioBundle
     private static readonly DateTimeOffset EntryTime = new(1980, 1, 1, 0, 0, 0, TimeSpan.Zero);
     private const int RegularFileAttributes = unchecked((int)0x81A40000);
 
-    /// <summary>Writes the timeline and its local media to an .otioz zip archive. The media references of the written copy point into <c>media/</c>; the input is not changed. The archive is built beside the destination and moved into place, so a failed write leaves nothing behind.</summary>
+    /// <summary>Writes the timeline and its local media to an .otioz zip archive. The media references of the written copy point into <c>media/</c>; the input is not changed. The archive is built beside the destination and moved into place, so a failed write normally leaves nothing behind; the removal of the temporary file is best effort.</summary>
     public static BundleWriteResult WriteOtioz(OtioObject timeline, string path, BundleWriteOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(timeline);
@@ -53,7 +53,7 @@ public static class OtioBundle
         return result;
     }
 
-    /// <summary>Writes the timeline and its local media to an .otiod directory. The directory must not exist; it is built beside the destination and moved into place.</summary>
+    /// <summary>Writes the timeline and its local media to an .otiod directory. The directory must not exist; it is built beside the destination and moved into place; on failure the removal of the temporary directory is best effort.</summary>
     public static BundleWriteResult WriteOtiod(OtioObject timeline, string path, BundleWriteOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(timeline);

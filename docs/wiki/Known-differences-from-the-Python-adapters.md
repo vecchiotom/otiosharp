@@ -25,9 +25,12 @@ Writing refuses what upstream drops or breaks.
 | A clip without a source range, or an external reference without an available range | `missing-source-range`, `missing-available-range` | Set the range. |
 | A connected clip on an upper track with no clip underneath | `connected-clip-without-parent` | Add a clip or gap on the first video track under it. |
 | A frame rate with no FCPXML frame duration | `unsupported-frame-rate` | Use a supported rate; see the exact rates in [FCPXML adapter](FCPXML-adapter#exact-ntsc-rates). |
+| A metadata value of the wrong shape under the `fcpx` key (not a string, dictionary or list as the writer expects) | `invalid-metadata` | Fix the metadata to the shape the reader produces. |
+| A track nested in a track, a stack child that is not a track, a clip with no range in its parent, or a connected clip nested more than one level below its track | `unsupported-nesting` | Flatten the structure to stacks of tracks. |
+| A written element referring to a format that was not written | `internal-structure` | Report it as a bug; it indicates a timeline the writer could not lay out. |
 | A character XML cannot hold, or an invalid XML name | `invalid-xml-character`, `invalid-xml-name` | Remove the character or rename the key. |
 
-Other differences: the XML parser refuses a DOCTYPE with anything beyond its name (`dtd-refused`, `FcpxSecurityException`); media URLs are never opened and the format name is always empty because the upstream `ffprobe` call is not ported; input, element, attribute and work limits raise `FcpxLimitException`.
+Other differences: input larger than `MaxBytes` raises `input-too-large`; the XML parser refuses a DOCTYPE with anything beyond its name (`dtd-refused`, `FcpxSecurityException`); media URLs are never opened and the format name is always empty because the upstream `ffprobe` call is not ported; input, element, attribute and work limits raise `FcpxLimitException`.
 
 ## EDL (CMX 3600)
 

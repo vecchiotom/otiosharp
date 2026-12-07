@@ -51,7 +51,7 @@ public sealed class BundleLimitException : BundleException
     public string Limit { get; }
 }
 
-/// <summary>An archive entry or a media file is a symbolic link or another special file, which bundles never follow or create.</summary>
+/// <summary>An archive entry or a media file is a symbolic link or another special file, which bundles never create. An archive entry that is a link, and a media file whose last path component is a link, are always refused. A linked parent directory of a media file is refused only when <see cref="BundleWriteOptions.MediaRoots"/> is set; with <see cref="BundleWriteOptions.AllowAnyLocalFile"/> and no roots it is followed.</summary>
 public sealed class BundleLinkException : BundleException
 {
     /// <summary>Creates the exception.</summary>
@@ -99,7 +99,7 @@ public sealed class BundleNameCollisionException : BundleException
     }
 }
 
-/// <summary>A media file lies outside every directory of <see cref="BundleWriteOptions.MediaRoots"/>.</summary>
+/// <summary>A media file lies outside every directory of <see cref="BundleWriteOptions.MediaRoots"/>, a media root cannot be resolved, or no roots are set and <see cref="BundleWriteOptions.AllowAnyLocalFile"/> is false.</summary>
 public sealed class BundleMediaOutsideRootException : BundleException
 {
     /// <summary>Creates the exception.</summary>

@@ -107,7 +107,7 @@ public static class Cmx3600
         }
     }
 
-    /// <summary>Writes the first track of the timeline as EDL text. The timeline passed in is not modified.</summary>
+    /// <summary>Writes the first track of the timeline as EDL text. The timeline passed in is not modified. Every child of <c>Tracks</c> must be a <see cref="Track"/>, and the timeline must hold exactly one enabled Video track and at most two enabled Audio tracks; otherwise <see cref="EdlNotSupportedException"/> is thrown. Only the first child of <c>Tracks</c> is written, so put the video track first. A null timeline throws <see cref="ArgumentNullException"/>.</summary>
     public static string Write(Timeline timeline, Cmx3600WriteOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(timeline);

@@ -15,7 +15,7 @@ public enum DropFrameMode
 
 /// <summary>A point in time as a value counted at a rate, matching opentime's RationalTime.</summary>
 /// <remarks>
-/// Equality follows opentime and ignores the representation: <c>new RationalTime(1, 24)</c> equals <c>new RationalTime(2, 48)</c>, because one time rescaled to the other's rate has the same value. The comparison is exact on doubles, so times computed by different routes can differ in the last bit; use <see cref="AlmostEqual(RationalTime, double)"/> for those. The hash code is computed from the time in seconds rounded to microseconds.
+/// Equality follows opentime and ignores the representation: <c>new RationalTime(1, 24)</c> equals <c>new RationalTime(2, 48)</c>, because one time rescaled to the other's rate has the same value. The comparison is exact on doubles, so times computed by different routes can differ in the last bit; use <see cref="AlmostEqual(RationalTime, double)"/> for those, remembering that its delta is in units of the other time's rate. The hash code is computed from the time in seconds rounded to microseconds.
 /// </remarks>
 [StructLayout(LayoutKind.Sequential)]
 public readonly record struct RationalTime(double Value, double Rate) : IComparable<RationalTime>
@@ -50,7 +50,7 @@ public readonly record struct RationalTime(double Value, double Rate) : ICompara
     /// <summary>The value truncated to a whole frame number.</summary>
     public int ToFrames() => (int)Value;
 
-    /// <summary>Whether the two times differ by no more than <paramref name="delta"/> seconds.</summary>
+    /// <summary>Whether this time, rescaled to the rate of <paramref name="other"/>, differs from <paramref name="other"/>'s value by no more than <paramref name="delta"/>. The delta is in units of the other time's rate (frames at 24 means 1/24 s), not in seconds, as in opentime.</summary>
     public bool AlmostEqual(RationalTime other, double delta = 0) =>
         Math.Abs(ValueRescaledTo(other.Rate) - other.Value) <= delta;
 
@@ -171,14 +171,14 @@ public readonly record struct TimeRange(RationalTime StartTime, RationalTime Dur
     /// <summary>Whether the time or range lies inside this range.</summary>
     public bool Contains(RationalTime time) => StartTime <= time && time < EndTimeExclusive;
 
-    /// <summary>Whether the time or range lies inside this range.</summary>
+    /// <summary>Whether <paramref name="other"/> lies strictly inside this range: it must start at least <paramref name="epsilonSeconds"/> after this range starts and end at least that much before this range ends, so a range does not contain itself or a range that shares an edge with it.</summary>
     public bool Contains(TimeRange other, double epsilonSeconds = DefaultEpsilonSeconds)
     {
         var (thisStart, thisEnd, otherStart, otherEnd) = Seconds(other);
         return otherStart - thisStart >= epsilonSeconds && thisEnd - otherEnd >= epsilonSeconds;
     }
 
-    /// <summary>Whether the range overlaps <paramref name="other"/>.</summary>
+    /// <summary>Whether <paramref name="other"/> starts inside this range and ends after it ends, each by at least <paramref name="epsilonSeconds"/>. It is one-sided: it is false when <paramref name="other"/> ends before or at this range's end, so use <see cref="Intersects(TimeRange, double)"/> for a symmetric test.</summary>
     public bool Overlaps(TimeRange other, double epsilonSeconds = DefaultEpsilonSeconds)
     {
         var (thisStart, thisEnd, otherStart, otherEnd) = Seconds(other);

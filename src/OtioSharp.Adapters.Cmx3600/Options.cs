@@ -59,7 +59,7 @@ public sealed record Cmx3600ReadOptions
 /// <summary>Options for writing an EDL. Names follow the upstream adapter arguments.</summary>
 public sealed record Cmx3600WriteOptions
 {
-    /// <summary>The frame rate of the timecode written. When null, the rate of the timeline duration is used.</summary>
+    /// <summary>The frame rate of the timecode written. When null, zero or negative, the rate of the first track's duration is used.</summary>
     public double? Rate { get; init; }
 
     /// <summary>The comment style. Default <see cref="Cmx3600Style.Avid"/>.</summary>
