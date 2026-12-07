@@ -100,6 +100,8 @@ public class BundleTests
         Assert.Equal(File.ReadAllBytes(Path.Combine(Fixtures.Directory_, Fixtures.Dark)), File.ReadAllBytes(Path.Combine(directory, "media", Fixtures.Dark)));
         Assert.Equal(File.ReadAllBytes(Path.Combine(Fixtures.Directory_, Fixtures.Light)), File.ReadAllBytes(Path.Combine(directory, "media", Fixtures.Light)));
         Assert.DoesNotContain(Directory.EnumerateFileSystemEntries(directory), entry => Path.GetFileName(entry).StartsWith('.'));
+        Assert.True(OtioBundle.ReadOtioz(target).IsEquivalentTo(result), "the extracted timeline differs from the one read from the archive");
+        Assert.True(OtioObject.ReadString(File.ReadAllText(Path.Combine(directory, "content.otio"))).IsEquivalentTo(result), "content.otio on disk differs from the extracted timeline");
 
         Assert.Throws<BundleDestinationException>(() => OtioBundle.ExtractOtioz(target, directory));
         Assert.Throws<BundleDestinationException>(() => OtioBundle.ExtractOtioz(target, sandbox.Combine("missing")));
@@ -120,6 +122,30 @@ public class BundleTests
             Assert.Equal("AllMissing specified as the MediaReferencePolicy", missing.Metadata["missing_reference_because"]);
             Assert.Contains("original_target_url", missing.Metadata.Keys);
         }
+    }
+
+    [SkippableFact]
+    public void AllMissingRoundTripsThroughAnOtiodAndMatchesTheOtioz()
+    {
+        using var sandbox = new Sandbox();
+        var timeline = Fixtures.MixedTimeline();
+        var options = Fixtures.Options(MediaReferencePolicy.AllMissing);
+        var directory = sandbox.Combine("out.otiod");
+        var written = OtioBundle.WriteOtiod(timeline, directory, options);
+        Assert.Empty(written.MediaEntries);
+        Assert.True(written.ReplacedWithMissing > 0);
+        Assert.Equal(["content.otio"], Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories).Select(file => Path.GetRelativePath(directory, file)).ToArray());
+        var result = OtioBundle.ReadOtiod(directory);
+        var clips = MediaPlanner.ClipsOf(result).ToList();
+        Assert.Equal(MediaPlanner.ClipsOf(timeline).Count(), clips.Count);
+        Assert.All(clips, clip =>
+        {
+            var missing = Assert.IsType<MissingReference>(clip.MediaReference);
+            Assert.Equal("AllMissing specified as the MediaReferencePolicy", missing.Metadata["missing_reference_because"]);
+            Assert.Contains("original_target_url", missing.Metadata.Keys);
+        });
+        OtioBundle.WriteOtioz(timeline, sandbox.Combine("out.otioz"), options);
+        Assert.True(OtioBundle.ReadOtioz(sandbox.Combine("out.otioz")).IsEquivalentTo(result));
     }
 
     [SkippableFact]

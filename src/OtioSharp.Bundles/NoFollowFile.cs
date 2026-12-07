@@ -31,7 +31,7 @@ internal static class NoFollowFile
         var pathStat = new byte[512];
         if (Lstat(path, pathStat) != 0)
         {
-            var missing = Marshal.GetLastSystemError();
+            var missing = Marshal.GetLastPInvokeError();
             if (missing == ErrnoNoEntry)
             {
                 return null;
@@ -54,7 +54,7 @@ internal static class NoFollowFile
         var descriptor = UnixOpen(path, UnixNoFollowFlag.Value | layout.BaseFlags);
         if (descriptor < 0)
         {
-            var error = Marshal.GetLastSystemError();
+            var error = Marshal.GetLastPInvokeError();
             if (error == ErrnoNoEntry)
             {
                 return null;
@@ -155,12 +155,22 @@ internal static class NoFollowFile
     {
         if (OperatingSystem.IsWindows())
         {
-            var full = Path.GetFullPath(root);
-            var target = new DirectoryInfo(full).ResolveLinkTarget(true);
-            return target?.FullName ?? full;
+            return WindowsRootFinalPath(Path.GetFullPath(root));
         }
 
         return RealPath(root);
+    }
+
+    private static string WindowsRootFinalPath(string full)
+    {
+        var raw = CreateFileW(full, 0x80, 7, IntPtr.Zero, 3, 0x02000000, IntPtr.Zero);
+        using var handle = new SafeFileHandle(raw, true);
+        if (handle.IsInvalid || !GetFileInformationByHandle(handle, out var info) || (info.FileAttributes & 0x10) == 0)
+        {
+            throw new BundleMediaOutsideRootException($"The media root '{EntryNames.Printable(full)}' cannot be resolved.");
+        }
+
+        return Path.TrimEndingDirectorySeparator(FinalPath(handle));
     }
 
     private static string RealPath(string path)
@@ -211,13 +221,13 @@ internal static class NoFollowFile
         throw new BundleLinkException("This platform cannot open files without following links, so media cannot be copied safely.");
     }
 
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl, SetLastError = true)]
     private delegate int OpenFunction([MarshalAs(UnmanagedType.LPUTF8Str)] string path, int flags);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int CloseFunction(int descriptor);
 
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl, SetLastError = true)]
     private delegate int FstatFunction(int descriptor, [Out] byte[] buffer);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -237,7 +247,7 @@ internal static class NoFollowFile
 
     private static readonly Lazy<OpenFunction> OpenImport = new(() => Import<OpenFunction>("open"));
     private static readonly Lazy<CloseFunction> CloseImport = new(() => Import<CloseFunction>("close"));
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl, SetLastError = true)]
     private delegate int VersionedFstatFunction(int version, int descriptor, [Out] byte[] buffer);
 
     private static readonly Lazy<Func<int, byte[], int>> FstatImport = new(() =>
@@ -255,10 +265,10 @@ internal static class NoFollowFile
 
     private static int Fstat(int descriptor, byte[] buffer) => FstatImport.Value(descriptor, buffer);
 
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl, SetLastError = true)]
     private delegate int LstatFunction([MarshalAs(UnmanagedType.LPUTF8Str)] string path, [Out] byte[] buffer);
 
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl, SetLastError = true)]
     private delegate int VersionedLstatFunction(int version, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, [Out] byte[] buffer);
 
     private static readonly Lazy<Func<string, byte[], int>> LstatImport = new(() =>
@@ -350,6 +360,12 @@ internal static class NoFollowFile
     {
         var buffer = new char[1024];
         var length = GetFinalPathNameByHandleW(handle, buffer, (uint)buffer.Length, 0);
+        if (length >= buffer.Length && length < 32768)
+        {
+            buffer = new char[length + 1];
+            length = GetFinalPathNameByHandleW(handle, buffer, (uint)buffer.Length, 0);
+        }
+
         if (length == 0 || length >= buffer.Length)
         {
             throw new IOException("The final path of a media file could not be determined.");

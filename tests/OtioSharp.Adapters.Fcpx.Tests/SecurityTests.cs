@@ -480,6 +480,49 @@ public class SecurityTests
         Assert.Equal("io-error", Refused(() => Fcpx.ReadStream(stream)).Code);
     }
 
+    [Fact]
+    public void A_disposed_or_unreadable_caller_stream_is_a_named_error()
+    {
+        var disposed = new MemoryStream(Encoding.UTF8.GetBytes(Minimal()));
+        disposed.Dispose();
+        Assert.Equal("io-error", Refused(() => Fcpx.ReadStream(disposed)).Code);
+        using var writeOnly = new WriteOnlyStream();
+        Assert.Equal("io-error", Refused(() => Fcpx.ReadStream(writeOnly)).Code);
+        using var unreadableSeekable = new WriteOnlyStream(true);
+        Assert.Equal("io-error", Refused(() => Fcpx.ReadStream(unreadableSeekable)).Code);
+    }
+
+    private sealed class WriteOnlyStream(bool seekable = false) : Stream
+    {
+        public override bool CanRead => false;
+
+        public override bool CanSeek => seekable;
+
+        public override bool CanWrite => true;
+
+        public override long Length => seekable ? throw new NotSupportedException() : 0;
+
+        public override long Position
+        {
+            get => 0;
+            set => throw new NotSupportedException();
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+        }
+    }
+
     private sealed class ThrowingStream : Stream
     {
         public override bool CanRead => true;
