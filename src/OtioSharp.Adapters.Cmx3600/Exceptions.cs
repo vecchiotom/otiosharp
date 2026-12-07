@@ -13,6 +13,9 @@ public abstract class EdlException : Exception
 /// <summary>The EDL text is malformed or inconsistent (upstream EDLParseError).</summary>
 public sealed class EdlParseException : EdlException
 {
+    /// <summary>Creates the exception for the case where the EDL text is malformed.</summary>
+    /// <param name="message">The message.</param>
+    /// <param name="inner">The underlying error, or null.</param>
     public EdlParseException(string message, Exception? inner = null)
         : base(message, inner)
     {
@@ -22,6 +25,9 @@ public sealed class EdlParseException : EdlException
 /// <summary>A timecode or frame number in the EDL is invalid for the rate in use (upstream raises ValueError from opentime).</summary>
 public sealed class EdlTimecodeException : EdlException
 {
+    /// <summary>Creates the exception for the case where a timecode or frame number is invalid for the rate.</summary>
+    /// <param name="message">The message.</param>
+    /// <param name="inner">The underlying error, or null.</param>
     public EdlTimecodeException(string message, Exception? inner = null)
         : base(message, inner)
     {
@@ -31,6 +37,9 @@ public sealed class EdlTimecodeException : EdlException
 /// <summary>The timeline or the options cannot be expressed as a CMX 3600 EDL (upstream NotSupportedError).</summary>
 public sealed class EdlNotSupportedException : EdlException
 {
+    /// <summary>Creates the exception for the case where the timeline or options cannot be expressed as an EDL.</summary>
+    /// <param name="message">The message.</param>
+    /// <param name="inner">The underlying error, or null.</param>
     public EdlNotSupportedException(string message, Exception? inner = null)
         : base(message, inner)
     {

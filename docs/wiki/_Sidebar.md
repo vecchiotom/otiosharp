@@ -6,6 +6,8 @@
 - [EDL adapter](EDL-adapter)
 - [File bundles](File-bundles)
 - [FCPXML adapter](FCPXML-adapter)
+- [Known differences from the Python adapters](Known-differences-from-the-Python-adapters)
+- [Errors and exception types](Errors-and-exception-types)
 - [Native packages and platforms](Native-packages-and-platforms)
 - [Security notes and limits](Security-notes-and-limits)
 - [Performance](Performance)

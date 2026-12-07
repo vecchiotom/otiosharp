@@ -97,6 +97,7 @@ public abstract class Item : Composable
 /// <summary>Empty time in a track.</summary>
 public sealed class Gap : Item
 {
+    /// <summary>Creates an empty gap.</summary>
     public Gap()
         : base("Gap")
     {
@@ -111,6 +112,7 @@ public sealed class Gap : Item
 /// <summary>A segment of media in a track.</summary>
 public sealed class Clip : Item
 {
+    /// <summary>Creates a clip with no media reference.</summary>
     public Clip()
         : base("Clip")
     {
@@ -181,6 +183,7 @@ public abstract class Composition : Item
 /// <summary>A composition whose children play at the same time.</summary>
 public sealed class Stack : Composition
 {
+    /// <summary>Creates an empty stack.</summary>
     public Stack()
         : base("Stack")
     {
@@ -195,6 +198,7 @@ public sealed class Stack : Composition
 /// <summary>A composition whose children play one after another.</summary>
 public sealed class Track : Composition
 {
+    /// <summary>Creates an empty track.</summary>
     public Track()
         : base("Track")
     {
@@ -216,6 +220,7 @@ public sealed class Track : Composition
 /// <summary>The root of an edit: a stack of tracks with an optional global start time.</summary>
 public sealed class Timeline : MetadataObject
 {
+    /// <summary>Creates an empty timeline.</summary>
     public Timeline()
         : base("Timeline")
     {
@@ -254,6 +259,7 @@ public sealed class Timeline : MetadataObject
 /// <summary>A transition between two neighbouring items.</summary>
 public sealed class Transition : Composable
 {
+    /// <summary>Creates a transition with zero in and out offsets.</summary>
     public Transition()
         : base("Transition")
     {
@@ -289,6 +295,7 @@ public sealed class Transition : Composable
 /// <summary>A named range with a color and comment.</summary>
 public sealed class Marker : MetadataObject
 {
+    /// <summary>Creates a marker.</summary>
     public Marker()
         : base("Marker")
     {
@@ -324,6 +331,7 @@ public sealed class Marker : MetadataObject
 /// <summary>An effect applied to an item.</summary>
 public class Effect : MetadataObject
 {
+    /// <summary>Creates an effect.</summary>
     public Effect()
         : base("Effect")
     {
@@ -371,6 +379,7 @@ public class TimeEffect : Effect
 /// <summary>A constant speed change.</summary>
 public class LinearTimeWarp : TimeEffect
 {
+    /// <summary>Creates a time warp.</summary>
     public LinearTimeWarp()
         : base("LinearTimeWarp")
     {
@@ -397,6 +406,7 @@ public class LinearTimeWarp : TimeEffect
 /// <summary>Holds a single frame.</summary>
 public sealed class FreezeFrame : LinearTimeWarp
 {
+    /// <summary>Creates a freeze frame.</summary>
     public FreezeFrame()
         : base("FreezeFrame")
     {
@@ -432,6 +442,7 @@ public abstract class MediaReference : MetadataObject
 /// <summary>Media that lives at a URL.</summary>
 public sealed class ExternalReference : MediaReference
 {
+    /// <summary>Creates a reference with no target URL and no available range.</summary>
     public ExternalReference()
         : base("ExternalReference")
     {
@@ -453,6 +464,7 @@ public sealed class ExternalReference : MediaReference
 /// <summary>Media that is not available.</summary>
 public sealed class MissingReference : MediaReference
 {
+    /// <summary>Creates a missing reference.</summary>
     public MissingReference()
         : base("MissingReference")
     {
@@ -467,6 +479,7 @@ public sealed class MissingReference : MediaReference
 /// <summary>Media made by a generator, such as color bars.</summary>
 public sealed class GeneratorReference : MediaReference
 {
+    /// <summary>Creates a generator reference.</summary>
     public GeneratorReference()
         : base("GeneratorReference")
     {
@@ -502,6 +515,7 @@ public enum MissingFramePolicy
 /// <summary>A numbered sequence of image files.</summary>
 public sealed class ImageSequenceReference : MediaReference
 {
+    /// <summary>Creates an image sequence reference.</summary>
     public ImageSequenceReference()
         : base("ImageSequenceReference")
     {
@@ -572,6 +586,7 @@ public sealed class ImageSequenceReference : MediaReference
 /// <summary>A plain collection of objects.</summary>
 public sealed class SerializableCollection : MetadataObject
 {
+    /// <summary>Creates an empty collection.</summary>
     public SerializableCollection()
         : base("SerializableCollection")
     {

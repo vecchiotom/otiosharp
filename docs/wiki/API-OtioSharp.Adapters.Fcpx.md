@@ -76,7 +76,7 @@ A configured limit was exceeded: input size, nesting depth, element or attribute
 
 ### Constructors
 
-- `FcpxLimitException(string code, string message, Exception inner = null)`
+- `FcpxLimitException(string code, string message, Exception inner = null)` - Creates the exception.
 
 
 ## `FcpxParseException`
@@ -89,7 +89,7 @@ The FCPXML text is malformed, or refers to something it does not define (upstrea
 
 ### Constructors
 
-- `FcpxParseException(string code, string message, Exception inner = null)`
+- `FcpxParseException(string code, string message, Exception inner = null)` - Creates the exception.
 
 
 ## `FcpxReadOptions`
@@ -136,7 +136,7 @@ The input uses an XML feature that is refused outright because it is a vector fo
 
 ### Constructors
 
-- `FcpxSecurityException(string code, string message, Exception inner = null)`
+- `FcpxSecurityException(string code, string message, Exception inner = null)` - Creates the exception.
 
 
 ## `FcpxUnsupportedElements`
@@ -163,7 +163,7 @@ The FCPXML or the timeline contains a construct this adapter does not model; ups
 
 ### Constructors
 
-- `FcpxUnsupportedException(string code, string message, Exception inner = null)`
+- `FcpxUnsupportedException(string code, string message, Exception inner = null)` - Creates the exception.
 
 
 ## `FcpxWriteOptions`

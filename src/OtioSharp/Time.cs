@@ -14,6 +14,9 @@ public enum DropFrameMode
 }
 
 /// <summary>A point in time as a value counted at a rate, matching opentime's RationalTime.</summary>
+/// <remarks>
+/// Equality follows opentime and ignores the representation: <c>new RationalTime(1, 24)</c> equals <c>new RationalTime(2, 48)</c>, because one time rescaled to the other's rate has the same value. The comparison is exact on doubles, so times computed by different routes can differ in the last bit; use <see cref="AlmostEqual(RationalTime, double)"/> for those. The hash code is computed from the time in seconds rounded to microseconds.
+/// </remarks>
 [StructLayout(LayoutKind.Sequential)]
 public readonly record struct RationalTime(double Value, double Rate) : IComparable<RationalTime>
 {
@@ -51,24 +54,31 @@ public readonly record struct RationalTime(double Value, double Rate) : ICompara
     public bool AlmostEqual(RationalTime other, double delta = 0) =>
         Math.Abs(ValueRescaledTo(other.Rate) - other.Value) <= delta;
 
+    /// <summary>The sum of two times, expressed at the higher of the two rates.</summary>
     public static RationalTime operator +(RationalTime left, RationalTime right) =>
         left.Rate < right.Rate
             ? new RationalTime(left.ValueRescaledTo(right.Rate) + right.Value, right.Rate)
             : new RationalTime(right.ValueRescaledTo(left.Rate) + left.Value, left.Rate);
 
+    /// <summary>The difference of two times, expressed at the higher of the two rates.</summary>
     public static RationalTime operator -(RationalTime left, RationalTime right) =>
         left.Rate < right.Rate
             ? new RationalTime(left.ValueRescaledTo(right.Rate) - right.Value, right.Rate)
             : new RationalTime(left.Value - right.ValueRescaledTo(left.Rate), left.Rate);
 
+    /// <summary>Whether <paramref name="left"/> is later than <paramref name="right"/>, compared in seconds regardless of rate.</summary>
     public static bool operator >(RationalTime left, RationalTime right) => left.Value / left.Rate > right.Value / right.Rate;
 
+    /// <summary>Whether <paramref name="left"/> is later than or the same as <paramref name="right"/>, compared in seconds regardless of rate.</summary>
     public static bool operator >=(RationalTime left, RationalTime right) => left.Value / left.Rate >= right.Value / right.Rate;
 
+    /// <summary>Whether <paramref name="left"/> is earlier than <paramref name="right"/>, compared in seconds regardless of rate.</summary>
     public static bool operator <(RationalTime left, RationalTime right) => !(left >= right);
 
+    /// <summary>Whether <paramref name="left"/> is earlier than or the same as <paramref name="right"/>, compared in seconds regardless of rate.</summary>
     public static bool operator <=(RationalTime left, RationalTime right) => !(left > right);
 
+    /// <summary>Orders two times by their value in seconds, regardless of rate; consistent with the comparison operators, not with <see cref="Equals(RationalTime)"/>, which also compares exact rescaled values.</summary>
     public int CompareTo(RationalTime other) => (Value / Rate).CompareTo(other.Value / other.Rate);
 
     /// <summary>The duration between a start and an exclusive end time.</summary>
@@ -109,6 +119,9 @@ public readonly record struct RationalTime(double Value, double Rate) : ICompara
 }
 
 /// <summary>A span of time: a start and a duration, matching opentime's TimeRange.</summary>
+/// <remarks>
+/// Equality is tolerant, as in opentime: two ranges are equal when their starts and their durations each differ by less than <see cref="DefaultEpsilonSeconds"/>. A tolerant equality cannot have a matching hash, so <see cref="GetHashCode"/> is constant and a <see cref="TimeRange"/> is a poor dictionary key or set member.
+/// </remarks>
 [StructLayout(LayoutKind.Sequential)]
 public readonly record struct TimeRange(RationalTime StartTime, RationalTime Duration)
 {

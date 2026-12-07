@@ -29,7 +29,7 @@ The destination exists and would be overwritten, or its parent directory is miss
 
 ### Constructors
 
-- `BundleDestinationException(string message, Exception inner = null)`
+- `BundleDestinationException(string message, Exception inner = null)` - Creates the exception.
 
 
 ## `BundleException`
@@ -51,7 +51,7 @@ The archive or directory is not a well formed bundle: not a zip file, no content
 
 ### Constructors
 
-- `BundleFormatException(string message, Exception inner = null)`
+- `BundleFormatException(string message, Exception inner = null)` - Creates the exception.
 
 
 ## `BundleLimitException`
@@ -64,7 +64,7 @@ A limit of `BundleLimits` was exceeded.
 
 ### Constructors
 
-- `BundleLimitException(string limit, string message, Exception inner = null)`
+- `BundleLimitException(string limit, string message, Exception inner = null)` - Creates the exception.
 
 ### Properties
 
@@ -86,7 +86,7 @@ Limits that protect against hostile archives and runaway media sets. The shared 
 ### Properties
 
 - `static BundleLimits Default { get; }` - The limits used when a call does not pass its own: 100,000 entries, 64 GiB per entry, 256 GiB in total, a compression ratio of 100.
-- `int MaxCompressionRatio { get; init; }` - The largest ratio of uncompressed to compressed size accepted for an entry of at least 1 MiB.
+- `int MaxCompressionRatio { get; init; }` - The largest ratio of uncompressed to compressed size accepted: for one entry of at least 256 bytes, and for the whole archive once it holds at least 1 MiB.
 - `int MaxEntries { get; init; }` - The largest number of archive entries, or media files plus the two fixed files when writing.
 - `long MaxEntryBytes { get; init; }` - The largest uncompressed size of one entry or one media file, in bytes.
 - `long MaxTotalBytes { get; init; }` - The largest sum of uncompressed entry sizes, in bytes.
@@ -102,7 +102,7 @@ An archive entry or a media file is a symbolic link or another special file, whi
 
 ### Constructors
 
-- `BundleLinkException(string message, Exception inner = null)`
+- `BundleLinkException(string message, Exception inner = null)` - Creates the exception.
 
 
 ## `BundleMediaOutsideRootException`
@@ -115,7 +115,7 @@ A media file lies outside every directory of `MediaRoots`.
 
 ### Constructors
 
-- `BundleMediaOutsideRootException(string message, Exception inner = null)`
+- `BundleMediaOutsideRootException(string message, Exception inner = null)` - Creates the exception.
 
 
 ## `BundleNameCollisionException`
@@ -128,7 +128,7 @@ Two different media files would get the same name inside the bundle.
 
 ### Constructors
 
-- `BundleNameCollisionException(string message, Exception inner = null)`
+- `BundleNameCollisionException(string message, Exception inner = null)` - Creates the exception.
 
 
 ## `BundleReadOptions`
@@ -162,7 +162,7 @@ An entry name or media path would leave the bundle or cannot be used safely on e
 
 ### Constructors
 
-- `BundleUnsafePathException(string message, Exception inner = null)`
+- `BundleUnsafePathException(string message, Exception inner = null)` - Creates the exception.
 
 
 ## `BundleWriteOptions`
@@ -250,7 +250,7 @@ A media reference does not point at a readable local file (upstream NotAFileOnDi
 
 ### Constructors
 
-- `NotAFileOnDiskException(string message, Exception inner = null)`
+- `NotAFileOnDiskException(string message, Exception inner = null)` - Creates the exception.
 
 
 ## `OtioBundle`

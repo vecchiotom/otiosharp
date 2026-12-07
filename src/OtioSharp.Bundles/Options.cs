@@ -64,7 +64,7 @@ public sealed record BundleLimits
             : throw new ArgumentOutOfRangeException(nameof(MaxTotalBytes), value, "MaxTotalBytes must be positive.");
     }
 
-    /// <summary>The largest ratio of uncompressed to compressed size accepted for an entry of at least 1 MiB.</summary>
+    /// <summary>The largest ratio of uncompressed to compressed size accepted: for one entry of at least 256 bytes, and for the whole archive once it holds at least 1 MiB.</summary>
     public int MaxCompressionRatio
     {
         get => maxCompressionRatio;

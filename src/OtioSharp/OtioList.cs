@@ -31,6 +31,7 @@ public sealed class OtioList<T> : IList<T>
     /// <summary>Always false.</summary>
     public bool IsReadOnly => false;
 
+    /// <summary>Gets or replaces the child at an index. Replacing removes the child at that index and inserts the new one, so the change is not atomic. A bad index or a child that cannot be held raises <see cref="OtioException"/>.</summary>
     public unsafe T this[int index]
     {
         get

@@ -55,4 +55,6 @@ Console.WriteLine($"{fromEdl.FindClips().Count} clip, {fromEdl.Duration.ToSecond
 
 All derive from `EdlException`. Nothing is skipped or repaired silently, except when `IgnoreTimecodeMismatch` is set.
 
+Differences from upstream are collected in [Known differences from the Python adapters](Known-differences-from-the-Python-adapters#edl-cmx-3600). Every exception is listed in [Errors and exception types](Errors-and-exception-types#edl).
+
 See the [API reference](API-OtioSharp.Adapters.Cmx3600) for every type.

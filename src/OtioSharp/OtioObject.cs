@@ -3,6 +3,10 @@ using System.Runtime.InteropServices;
 namespace OtioSharp;
 
 /// <summary>A retained handle to an OpenTimelineIO serializable object. Every wrapper owns one native reference.</summary>
+/// <remarks>
+/// <para>Ownership: a wrapper holds one reference to a reference-counted native object. Dispose it, or let the finalizer run, to release that reference; a child that a parent still holds stays alive. Two wrappers can refer to the same native object, so compare with <see cref="IsSameObject(OtioObject?)"/> (same native object) or <see cref="IsEquivalentTo(OtioObject)"/> (deep structural equality), not with reference equality.</para>
+/// <para>Thread safety: the object graph is not thread-safe. The native library serializes every entry point, including release on the finalizer thread, with one process-wide lock, so independent objects can be used from several threads. A graph shared between threads needs your own synchronization.</para>
+/// </remarks>
 public abstract class OtioObject : SafeHandle
 {
     private protected OtioObject(string schemaName)
@@ -17,6 +21,7 @@ public abstract class OtioObject : SafeHandle
         SetHandle(existingHandle);
     }
 
+    /// <summary>Whether the wrapper no longer holds a native object.</summary>
     public override bool IsInvalid => handle == IntPtr.Zero;
 
     /// <summary>The OpenTimelineIO core version the native library was built against.</summary>
@@ -46,6 +51,7 @@ public abstract class OtioObject : SafeHandle
         }
     }
 
+    /// <summary>The version of this object's schema in the native core, as reported by the native library.</summary>
     public int SchemaVersion
     {
         get
@@ -147,6 +153,7 @@ public abstract class OtioObject : SafeHandle
         return NativeMethods.IsSameObject(left.Handle, right.Handle) != 0;
     }
 
+    /// <summary>Releases the native object; called once by the safe handle machinery when the wrapper is disposed or finalized. The native object is reference counted, so a child still held by a parent stays alive.</summary>
     protected override bool ReleaseHandle()
     {
         NativeMethods.Release(handle);

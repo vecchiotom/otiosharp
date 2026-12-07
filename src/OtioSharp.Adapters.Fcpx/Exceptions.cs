@@ -17,6 +17,10 @@ public abstract class FcpxException : Exception
 /// <summary>The FCPXML text is malformed, or refers to something it does not define (upstream: an uncaught Python error).</summary>
 public sealed class FcpxParseException : FcpxException
 {
+    /// <summary>Creates the exception.</summary>
+    /// <param name="code">The stable kebab-case reason, exposed as <see cref="FcpxException.Code"/>.</param>
+    /// <param name="message">The message.</param>
+    /// <param name="inner">The underlying error, or null.</param>
     public FcpxParseException(string code, string message, Exception? inner = null)
         : base(code, message, inner)
     {
@@ -26,6 +30,10 @@ public sealed class FcpxParseException : FcpxException
 /// <summary>A configured limit was exceeded: input size, nesting depth, element or attribute counts, string lengths, object counts or number ranges.</summary>
 public sealed class FcpxLimitException : FcpxException
 {
+    /// <summary>Creates the exception.</summary>
+    /// <param name="code">The stable kebab-case reason, exposed as <see cref="FcpxException.Code"/>.</param>
+    /// <param name="message">The message.</param>
+    /// <param name="inner">The underlying error, or null.</param>
     public FcpxLimitException(string code, string message, Exception? inner = null)
         : base(code, message, inner)
     {
@@ -35,6 +43,10 @@ public sealed class FcpxLimitException : FcpxException
 /// <summary>The input uses an XML feature that is refused outright because it is a vector for attacks: a DOCTYPE with an internal subset or external identifier (entities, external DTDs).</summary>
 public sealed class FcpxSecurityException : FcpxException
 {
+    /// <summary>Creates the exception.</summary>
+    /// <param name="code">The stable kebab-case reason, exposed as <see cref="FcpxException.Code"/>.</param>
+    /// <param name="message">The message.</param>
+    /// <param name="inner">The underlying error, or null.</param>
     public FcpxSecurityException(string code, string message, Exception? inner = null)
         : base(code, message, inner)
     {
@@ -44,6 +56,10 @@ public sealed class FcpxSecurityException : FcpxException
 /// <summary>The FCPXML or the timeline contains a construct this adapter does not model; upstream drops it silently or fails, this port names it and refuses.</summary>
 public sealed class FcpxUnsupportedException : FcpxException
 {
+    /// <summary>Creates the exception.</summary>
+    /// <param name="code">The stable kebab-case reason, exposed as <see cref="FcpxException.Code"/>.</param>
+    /// <param name="message">The message.</param>
+    /// <param name="inner">The underlying error, or null.</param>
     public FcpxUnsupportedException(string code, string message, Exception? inner = null)
         : base(code, message, inner)
     {

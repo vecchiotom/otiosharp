@@ -46,7 +46,7 @@ A segment of media in a track.
 
 ### Constructors
 
-- `Clip()`
+- `Clip()` - Creates a clip with no media reference.
 
 ### Properties
 
@@ -115,7 +115,7 @@ An effect applied to an item.
 
 ### Constructors
 
-- `Effect()`
+- `Effect()` - Creates an effect.
 
 ### Properties
 
@@ -133,7 +133,7 @@ Media that lives at a URL.
 
 ### Constructors
 
-- `ExternalReference()`
+- `ExternalReference()` - Creates a reference with no target URL and no available range.
 
 ### Properties
 
@@ -150,7 +150,7 @@ Holds a single frame.
 
 ### Constructors
 
-- `FreezeFrame()`
+- `FreezeFrame()` - Creates a freeze frame.
 
 
 ## `Gap`
@@ -163,7 +163,7 @@ Empty time in a track.
 
 ### Constructors
 
-- `Gap()`
+- `Gap()` - Creates an empty gap.
 
 
 ## `GeneratorReference`
@@ -176,7 +176,7 @@ Media made by a generator, such as color bars.
 
 ### Constructors
 
-- `GeneratorReference()`
+- `GeneratorReference()` - Creates a generator reference.
 
 ### Properties
 
@@ -194,7 +194,7 @@ A numbered sequence of image files.
 
 ### Constructors
 
-- `ImageSequenceReference()`
+- `ImageSequenceReference()` - Creates an image sequence reference.
 
 ### Properties
 
@@ -237,7 +237,7 @@ A constant speed change.
 
 ### Constructors
 
-- `LinearTimeWarp()`
+- `LinearTimeWarp()` - Creates a time warp.
 
 ### Properties
 
@@ -254,7 +254,7 @@ A named range with a color and comment.
 
 ### Constructors
 
-- `Marker()`
+- `Marker()` - Creates a marker.
 
 ### Properties
 
@@ -315,7 +315,7 @@ Media that is not available.
 
 ### Constructors
 
-- `MissingReference()`
+- `MissingReference()` - Creates a missing reference.
 
 
 ## `OtioDictionary`
@@ -337,7 +337,7 @@ A live IDictionary view over a native any-dictionary (metadata or generator para
 ### Methods
 
 - `IEnumerator<KeyValuePair<string, object>> GetEnumerator()` - Enumerates the entries.
-- `bool Contains(KeyValuePair<string, object> item)`
+- `bool Contains(KeyValuePair<string, object> item)` - Whether the dictionary holds the key with a value equal to the item's value, compared with `Equals`.
 - `bool ContainsKey(string name)` - Whether the key exists.
 - `bool Remove(KeyValuePair<string, object> item)` - Removes an entry.
 - `bool Remove(string name)` - Removes an entry.
@@ -358,7 +358,7 @@ Raised when the native OpenTimelineIO core reports an error.
 
 ### Constructors
 
-- `OtioException(int code, string message)`
+- `OtioException(int code, string message)` - Creates the exception.
 
 ### Properties
 
@@ -430,12 +430,14 @@ public abstract class OtioObject : SafeHandle
 
 A retained handle to an OpenTimelineIO serializable object. Every wrapper owns one native reference.
 
+Ownership: a wrapper holds one reference to a reference-counted native object. Dispose it, or let the finalizer run, to release that reference; a child that a parent still holds stays alive. Two wrappers can refer to the same native object, so compare with `IsSameObject` (same native object) or `IsEquivalentTo` (deep structural equality), not with reference equality.Thread safety: the object graph is not thread-safe. The native library serializes every entry point, including release on the finalizer thread, with one process-wide lock, so independent objects can be used from several threads. A graph shared between threads needs your own synchronization.
+
 ### Properties
 
-- `bool IsInvalid { get; }`
+- `bool IsInvalid { get; }` - Whether the wrapper no longer holds a native object.
 - `static string NativeVersion { get; }` - The OpenTimelineIO core version the native library was built against.
 - `string SchemaName { get; }` - The schema name without the version, for example "Clip".
-- `int SchemaVersion { get; }`
+- `int SchemaVersion { get; }` - The version of this object's schema in the native core, as reported by the native library.
 - `static IReadOnlyDictionary<string, int> SchemaVersions { get; }` - The current schema version of every registered schema, keyed by schema name.
 
 ### Methods
@@ -489,6 +491,8 @@ public struct RationalTime : IComparable<RationalTime>, IEquatable<RationalTime>
 
 A point in time as a value counted at a rate, matching opentime's RationalTime.
 
+Equality follows opentime and ignores the representation: `new RationalTime(1, 24)` equals `new RationalTime(2, 48)`, because one time rescaled to the other's rate has the same value. The comparison is exact on doubles, so times computed by different routes can differ in the last bit; use `AlmostEqual` for those. The hash code is computed from the time in seconds rounded to microseconds.
+
 ### Constructors
 
 - `RationalTime(double Value, double Rate)` - A point in time as a value counted at a rate, matching opentime's RationalTime.
@@ -507,7 +511,7 @@ A point in time as a value counted at a rate, matching opentime's RationalTime.
 - `bool Equals(RationalTime other)` - Equality as in opentime: this time rescaled to the other's rate has the other's value, so 1/24 equals 2/48.
 - `double ToSeconds()` - The time in seconds.
 - `double ValueRescaledTo(double newRate)` - The value expressed at `newRate`.
-- `int CompareTo(RationalTime other)`
+- `int CompareTo(RationalTime other)` - Orders two times by their value in seconds, regardless of rate; consistent with the comparison operators, not with `Equals`, which also compares exact rescaled values.
 - `int GetHashCode()` - Hash of the time in seconds rounded to microseconds; values that compare equal hash alike except at rounding boundaries.
 - `int ToFrames()` - The value truncated to a whole frame number.
 - `static RationalTime DurationFromStartEndTime(RationalTime start, RationalTime endExclusive)` - The duration between a start and an exclusive end time.
@@ -518,12 +522,12 @@ A point in time as a value counted at a rate, matching opentime's RationalTime.
 
 ### Operators
 
-- `static RationalTime op_Addition(RationalTime left, RationalTime right)`
-- `static RationalTime op_Subtraction(RationalTime left, RationalTime right)`
-- `static bool op_GreaterThan(RationalTime left, RationalTime right)`
-- `static bool op_GreaterThanOrEqual(RationalTime left, RationalTime right)`
-- `static bool op_LessThan(RationalTime left, RationalTime right)`
-- `static bool op_LessThanOrEqual(RationalTime left, RationalTime right)`
+- `static RationalTime op_Addition(RationalTime left, RationalTime right)` - The sum of two times, expressed at the higher of the two rates.
+- `static RationalTime op_Subtraction(RationalTime left, RationalTime right)` - The difference of two times, expressed at the higher of the two rates.
+- `static bool op_GreaterThan(RationalTime left, RationalTime right)` - Whether `left` is later than `right`, compared in seconds regardless of rate.
+- `static bool op_GreaterThanOrEqual(RationalTime left, RationalTime right)` - Whether `left` is later than or the same as `right`, compared in seconds regardless of rate.
+- `static bool op_LessThan(RationalTime left, RationalTime right)` - Whether `left` is earlier than `right`, compared in seconds regardless of rate.
+- `static bool op_LessThanOrEqual(RationalTime left, RationalTime right)` - Whether `left` is earlier than or the same as `right`, compared in seconds regardless of rate.
 
 
 ## `SerializableCollection`
@@ -536,7 +540,7 @@ A plain collection of objects.
 
 ### Constructors
 
-- `SerializableCollection()`
+- `SerializableCollection()` - Creates an empty collection.
 
 ### Properties
 
@@ -558,7 +562,7 @@ A composition whose children play at the same time.
 
 ### Constructors
 
-- `Stack()`
+- `Stack()` - Creates an empty stack.
 
 
 ## `TimeEffect`
@@ -577,6 +581,8 @@ public struct TimeRange : IEquatable<TimeRange>
 ```
 
 A span of time: a start and a duration, matching opentime's TimeRange.
+
+Equality is tolerant, as in opentime: two ranges are equal when their starts and their durations each differ by less than `DefaultEpsilonSeconds`. A tolerant equality cannot have a matching hash, so `GetHashCode` is constant and a `TimeRange` is a poor dictionary key or set member.
 
 ### Constructors
 
@@ -638,7 +644,7 @@ The root of an edit: a stack of tracks with an optional global start time.
 
 ### Constructors
 
-- `Timeline()`
+- `Timeline()` - Creates an empty timeline.
 
 ### Properties
 
@@ -662,7 +668,7 @@ A composition whose children play one after another.
 
 ### Constructors
 
-- `Track()`
+- `Track()` - Creates an empty track.
 
 ### Properties
 
@@ -679,7 +685,7 @@ A transition between two neighbouring items.
 
 ### Constructors
 
-- `Transition()`
+- `Transition()` - Creates a transition with zero in and out offsets.
 
 ### Properties
 

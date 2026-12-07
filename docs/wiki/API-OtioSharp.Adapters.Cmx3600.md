@@ -117,7 +117,7 @@ The timeline or the options cannot be expressed as a CMX 3600 EDL (upstream NotS
 
 ### Constructors
 
-- `EdlNotSupportedException(string message, Exception inner = null)`
+- `EdlNotSupportedException(string message, Exception inner = null)` - Creates the exception for the case where the timeline or options cannot be expressed as an EDL.
 
 
 ## `EdlParseException`
@@ -130,7 +130,7 @@ The EDL text is malformed or inconsistent (upstream EDLParseError).
 
 ### Constructors
 
-- `EdlParseException(string message, Exception inner = null)`
+- `EdlParseException(string message, Exception inner = null)` - Creates the exception for the case where the EDL text is malformed.
 
 
 ## `EdlTimecodeException`
@@ -143,5 +143,5 @@ A timecode or frame number in the EDL is invalid for the rate in use (upstream r
 
 ### Constructors
 
-- `EdlTimecodeException(string message, Exception inner = null)`
+- `EdlTimecodeException(string message, Exception inner = null)` - Creates the exception for the case where a timecode or frame number is invalid for the rate.
 
