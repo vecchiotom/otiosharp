@@ -28,6 +28,7 @@ Needs the native library in `runtimes/<rid>/native/` (build it as in `.github/wo
     dotnet bench/OtioSharp.Benchmarks/bin/Release/net10.0/OtioSharp.Benchmarks.dll parity --out bench/results/parity_csharp.json
     bench/.venv/bin/python bench/python/bench.py parity --inputs "$BENCH_INPUTS" --out bench/results/parity_python.json
     python3 bench/compare.py \
+      --inputs "$BENCH_INPUTS" \
       --csharp-parity bench/results/parity_csharp.json \
       --python-parity bench/results/parity_python.json \
       --csharp bench/results/bdn/results/OtioSharp.Benchmarks.TimelineBenchmarks-report-full.json \
@@ -40,6 +41,14 @@ Set `BENCH_SIZES` (for example `10`) to restrict the sizes; the 50,000 clip run 
 ## Inputs
 
 `bench/generate_inputs.py` is deterministic (seeded, standard library only) and writes `timeline_N.otio` and `timeline_N.edl` for each size N, where N is the total clip count split between one video and one audio track. The inputs are generated, not committed. The functions `build_otio` and `build_edl` can be imported by other tools.
+
+## Read limit
+
+The default 64 MiB read limit refuses the 50,000-clip `.otio` file, so the benchmark raises it: every read of a generated input passes explicit options derived from `OtioReadOptions.Default` and `Cmx3600ReadOptions` with `MaxBytes` set to 512 MiB. This keeps the benchmark measuring parsing and not the guard; real inputs of this size need `MaxBytes` raised. The table reports the size of each input file.
+
+## Python run time
+
+The 50,000-clip size dominates the Python timing, so the workflow runs it with 6 pyperf worker processes (`--large-from 50000 --large-processes 6`) instead of the default 20. Warm-up, values per process and loop calibration are unchanged, so the method is the same with fewer samples; the `samples` field of `python_results.json` gives the count per row.
 
 ## Memory
 

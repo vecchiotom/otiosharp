@@ -11,7 +11,9 @@ Peak memory (one fresh process per operation and size):
 Parity (clip count and checksum of each input as read):
     python bench/python/bench.py parity --inputs bench/inputs --sizes 10,1000,50000 --out parity_python.json
 
-Timing options such as --fast, --processes and --values are pyperf options.
+Timing options such as --fast, --processes and --values are pyperf options. --large-from N --large-processes P
+runs sizes of N clips or more with P worker processes instead of the pyperf default (20); the number of values per
+process, the warm-up and the loop calibration are unchanged.
 """
 
 import json
@@ -187,15 +189,20 @@ def time_all():
 
     def forward_arguments(command, args):
         command.extend(["--inputs", args.inputs, "--sizes", args.sizes])
+        if args.large_from:
+            command.extend(["--large-from", str(args.large_from), "--large-processes", str(args.large_processes)])
 
     runner = pyperf.Runner(add_cmdline_args=forward_arguments)
     runner.argparser.add_argument("--inputs", default=os.path.join("bench", "inputs"))
     runner.argparser.add_argument("--sizes", default=os.environ.get("BENCH_SIZES", "10,1000,50000"))
     runner.argparser.add_argument("--summary", default="python_results.json")
+    runner.argparser.add_argument("--large-from", type=int, default=0, help="clip count from which --large-processes applies (0 disables)")
+    runner.argparser.add_argument("--large-processes", type=int, default=0, help="pyperf worker processes for the large sizes")
     args = runner.parse_args()
     sizes = [int(part) for part in args.sizes.split(",") if part]
     scratch = os.path.join(tempfile.gettempdir(), "otiosharp_bench_py_%d" % os.getpid())
 
+    default_processes = runner.args.processes
     summary = []
     task_index = 0
     for size in sizes:
@@ -204,6 +211,8 @@ def time_all():
             prepared = prepare(operation, args.inputs, size) if is_this_worker else None
             task_index += 1
             name = "%s/%d" % (operation, size)
+            large = args.large_from and size >= args.large_from and args.large_processes
+            runner.args.processes = args.large_processes if large else default_processes
             result = runner.bench_func(name, run_operation, operation, args.inputs, size, prepared, scratch)
             if result is not None and not runner.args.worker:
                 values = list(result.get_values())
