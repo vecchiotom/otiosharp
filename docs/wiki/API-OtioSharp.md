@@ -362,7 +362,7 @@ Raised when the native OpenTimelineIO core reports an error, and when a managed 
 
 ### Properties
 
-- `int Code { get; }` - The error code. Core errors are 1000 plus the core outcome. Managed checks use 7 (nesting too deep, also malformed metadata JSON and cyclic or too deep metadata writes), 8 (document too large), 1005 (invalid UTF-8 or NUL character), 1007 (file cannot be opened) and -1 (the native library's ABI version does not match).
+- `int Code { get; }` - The error code. 1 is a bad argument (a null or invalid input), 2 out of memory, 3 an unknown native failure, 4 a key the object does not support, 5 an insert that would create a cycle, 6 a value out of range (for example a number that does not fit 32 bits). 1000 plus the core outcome is an error reported by the OpenTimelineIO core. 7 (nesting too deep) and 8 (document too large) come from the native reader and the managed read checks; the managed checks also use (nesting too deep, also malformed metadata JSON and cyclic or too deep metadata writes), 8 (document too large), 1005 (invalid UTF-8 or NUL character), 1007 (file cannot be opened) and -1 (the native library's ABI version does not match).
 
 
 ## `OtioList<T>`
@@ -599,7 +599,7 @@ Equality is tolerant, as in opentime: two ranges are equal when their starts and
 
 - `TimeRange ExtendedBy(TimeRange other)` - The smallest range that contains this range and `other`.
 - `bool Contains(RationalTime time)` - Whether the time or range lies inside this range.
-- `bool Contains(TimeRange other, double epsilonSeconds = 2.6041666666666666E-06)` - Whether `other` lies strictly inside this range: it must start at least `epsilonSeconds` after this range starts and end at least that much before this range ends, so a range does not contain itself or a range that shares an edge with it.
+- `bool Contains(TimeRange other, double epsilonSeconds = 2.6041666666666666E-06)` - Whether `other` lies strictly inside this range: it must start at least `epsilonSeconds` after this range starts and end at least that much before this range ends, so with the default epsilon a range does not contain itself or a range that shares an edge with it. With an epsilon of 0 a range contains itself.
 - `bool Equals(TimeRange other)` - Equality as in opentime: start and duration each differ by less than `DefaultEpsilonSeconds`.
 - `bool Intersects(TimeRange other, double epsilonSeconds = 2.6041666666666666E-06)` - Whether the range intersects `other`.
 - `bool Overlaps(TimeRange other, double epsilonSeconds = 2.6041666666666666E-06)` - Whether `other` starts inside this range and ends after it ends, each by at least `epsilonSeconds`. It is one-sided: it is false when `other` ends before or at this range's end, so use `Intersects` for a symmetric test.

@@ -171,7 +171,7 @@ public readonly record struct TimeRange(RationalTime StartTime, RationalTime Dur
     /// <summary>Whether the time or range lies inside this range.</summary>
     public bool Contains(RationalTime time) => StartTime <= time && time < EndTimeExclusive;
 
-    /// <summary>Whether <paramref name="other"/> lies strictly inside this range: it must start at least <paramref name="epsilonSeconds"/> after this range starts and end at least that much before this range ends, so a range does not contain itself or a range that shares an edge with it.</summary>
+    /// <summary>Whether <paramref name="other"/> lies strictly inside this range: it must start at least <paramref name="epsilonSeconds"/> after this range starts and end at least that much before this range ends, so with the default epsilon a range does not contain itself or a range that shares an edge with it. With an epsilon of 0 a range contains itself.</summary>
     public bool Contains(TimeRange other, double epsilonSeconds = DefaultEpsilonSeconds)
     {
         var (thisStart, thisEnd, otherStart, otherEnd) = Seconds(other);

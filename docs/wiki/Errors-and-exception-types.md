@@ -4,10 +4,16 @@ Every error this library raises for its own reasons is one of the types below. E
 
 ## Core
 
-`OtioException` reports an error from the native OpenTimelineIO core, and a refusal by a managed check of this library. Its `Code` is 1000 plus the core outcome for core errors, or one of these values:
+`OtioException` reports an error from the native OpenTimelineIO core, and a refusal by a managed check of this library. Its `Code` is one of these values, or 1000 plus the core outcome for an error reported by the OpenTimelineIO core:
 
 | Code | Constant | Meaning |
 | --- | --- | --- |
+| 1 | none | Bad argument: a null or invalid input. |
+| 2 | none | Out of memory. |
+| 3 | none | Unknown native failure. |
+| 4 | none | The object does not support the key. |
+| 5 | none | The insert would create a cycle. |
+| 6 | none | A value is out of range, such as a number that does not fit 32 bits. |
 | -1 | none | The native library loaded, but its ABI version does not match the managed library. |
 | 7 | `OtioReadOptions.NestingTooDeepCode` | The document nests deeper than `MaxDepth`. Also raised for malformed metadata JSON and for cyclic or too deeply nested metadata writes. |
 | 8 | `OtioReadOptions.DocumentTooLargeCode` | The document is larger than `MaxBytes`. |
@@ -46,11 +52,11 @@ All derive from `BundleException`.
 | `BundleFormatException` | Not a zip file, no `content.otio`, a size that disagrees with its header, a duplicate or unexpected entry, or an unsupported version. |
 | `BundleUnsafePathException` | An entry name or media path is absolute, has `..`, a drive letter, a backslash, a control character or a reserved Windows name. |
 | `BundleLimitException` | A `BundleLimits` value was exceeded. `Limit` names the property. |
-| `BundleLinkException` | An entry or media file is a symbolic link or special file. |
+| `BundleLinkException` | An archive entry is a symbolic link or special file, or a media file is a symbolic link. A media file that is a device or FIFO raises `NotAFileOnDiskException` or becomes a missing reference. |
 | `BundleDestinationException` | The destination exists, or its parent directory is missing. |
 | `NotAFileOnDiskException` | A media reference is not a readable local file, or the file changed while it was copied. |
 | `BundleNameCollisionException` | Two different media files get the same name. |
-| `BundleMediaOutsideRootException` | A media file lies outside every `MediaRoots` directory. |
+| `BundleMediaOutsideRootException` | A media file lies outside every `MediaRoots` directory, a root cannot be resolved, or no roots are set and `AllowAnyLocalFile` is false. |
 
 ## Native loading
 
