@@ -31,6 +31,7 @@ public class OptionsTests
         [new FcpxReadOptions { MaxElements = 0 }],
         [new FcpxReadOptions { MaxAttributes = 0 }],
         [new FcpxReadOptions { MaxAttributesPerElement = 0 }],
+        [new FcpxReadOptions { MaxDistinctNames = 0 }],
         [new FcpxReadOptions { MaxAttributeLength = 0 }],
         [new FcpxReadOptions { MaxTextLength = 0 }],
         [new FcpxReadOptions { MaxNameLength = 0 }],

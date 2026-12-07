@@ -26,9 +26,14 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OtioSharp.Bundles", "src\OtioSharp.Bundles\OtioSharp.Bundles.csproj", "{7DC05DA7-4606-4BD0-B468-B294E1B1EA64}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OtioSharp.Bundles.Tests", "tests\OtioSharp.Bundles.Tests\OtioSharp.Bundles.Tests.csproj", "{167C5894-590E-4C6D-B19B-9E3337E3DBBD}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OtioSharp.Adapters.Fcpx", "src\OtioSharp.Adapters.Fcpx\OtioSharp.Adapters.Fcpx.csproj", "{6D5F1F39-540B-4C91-9AED-03146D9367F6}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OtioSharp.Adapters.Fcpx.Tests", "tests\OtioSharp.Adapters.Fcpx.Tests\OtioSharp.Adapters.Fcpx.Tests.csproj", "{B11009E3-9E76-4BEC-BDEC-5111981AE584}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "bench", "bench", "{760AB15A-8938-8D9B-BEDE-5CE1484B84C3}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OtioSharp.Benchmarks", "bench\OtioSharp.Benchmarks\OtioSharp.Benchmarks.csproj", "{34F52433-39EA-4906-8E5B-A83788573236}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -160,6 +165,18 @@ Global
 		{B11009E3-9E76-4BEC-BDEC-5111981AE584}.Release|x64.Build.0 = Release|Any CPU
 		{B11009E3-9E76-4BEC-BDEC-5111981AE584}.Release|x86.ActiveCfg = Release|Any CPU
 		{B11009E3-9E76-4BEC-BDEC-5111981AE584}.Release|x86.Build.0 = Release|Any CPU
+		{34F52433-39EA-4906-8E5B-A83788573236}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{34F52433-39EA-4906-8E5B-A83788573236}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{34F52433-39EA-4906-8E5B-A83788573236}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{34F52433-39EA-4906-8E5B-A83788573236}.Debug|x64.Build.0 = Debug|Any CPU
+		{34F52433-39EA-4906-8E5B-A83788573236}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{34F52433-39EA-4906-8E5B-A83788573236}.Debug|x86.Build.0 = Debug|Any CPU
+		{34F52433-39EA-4906-8E5B-A83788573236}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{34F52433-39EA-4906-8E5B-A83788573236}.Release|Any CPU.Build.0 = Release|Any CPU
+		{34F52433-39EA-4906-8E5B-A83788573236}.Release|x64.ActiveCfg = Release|Any CPU
+		{34F52433-39EA-4906-8E5B-A83788573236}.Release|x64.Build.0 = Release|Any CPU
+		{34F52433-39EA-4906-8E5B-A83788573236}.Release|x86.ActiveCfg = Release|Any CPU
+		{34F52433-39EA-4906-8E5B-A83788573236}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -175,5 +192,6 @@ Global
 		{167C5894-590E-4C6D-B19B-9E3337E3DBBD} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{6D5F1F39-540B-4C91-9AED-03146D9367F6} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{B11009E3-9E76-4BEC-BDEC-5111981AE584} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{34F52433-39EA-4906-8E5B-A83788573236} = {760AB15A-8938-8D9B-BEDE-5CE1484B84C3}
 	EndGlobalSection
 EndGlobal

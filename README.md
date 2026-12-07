@@ -188,6 +188,26 @@ Managed targets: `net8.0` and `net10.0`. The C++ runtime is linked statically on
 - Native binaries are built with stack protector, `_FORTIFY_SOURCE`, full RELRO and non-executable
   stack on Linux, and with control-flow guard, CET compatibility and ASLR on Windows.
 
+## Performance
+
+Method: the same operations (read and write `.otio`, walk all clips, read and write CMX 3600 EDL) run on the
+same generated timelines of 10, 1,000 and 50,000 clips with OtioSharp (BenchmarkDotNet) and with the Python
+`opentimelineio` package (pyperf), on the same GitHub Actions runner.
+
+| Field | Value |
+|---|---|
+| Runner | _to be filled from the run_ |
+| OS | _to be filled from the run_ |
+| CPU model | _to be filled from the run_ |
+| Cores | _to be filled from the run_ |
+| RAM | _to be filled from the run_ |
+| .NET SDK | _to be filled from the run_ |
+| Python | _to be filled from the run_ |
+| opentimelineio | _to be filled from the run_ |
+| BenchmarkDotNet | _to be filled from the run_ |
+
+Results are in the wiki Performance page; reproduce with `bench/README.md`.
+
 ## API documentation
 
 The API reference is generated with docfx (`docs/index.md`, `docfx.json`). Build it locally with:
@@ -254,6 +274,8 @@ using var fromXml = Fcpx.AsTimeline(Fcpx.ReadString(xml));
 Console.WriteLine($"{fromXml.FindClips().Count} clip, {fromXml.Duration.ToSeconds()} s");
 ```
 
+Exact NTSC rates (29.97, 23.976, 59.94) are available with `ExactRates` on the read and write options;
+the default reads them at integer rates as upstream does.
 Untrusted input is expected: DTDs and entities are refused, and sizes, depth and counts are bounded. Its
 behavior is checked against the Python adapter as a test oracle, see
 `tests/OtioSharp.Adapters.Fcpx.Tests/Parity/README.md`.

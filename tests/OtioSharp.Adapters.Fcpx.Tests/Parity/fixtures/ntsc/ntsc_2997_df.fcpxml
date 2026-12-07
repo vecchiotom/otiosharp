@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE fcpxml>
+<fcpxml version="1.8">
+    <resources>
+        <format id="r1" name="FFVideoFormat1080p2997" frameDuration="1001/30000s" width="1920" height="1080" colorSpace="1-1-1 (Rec. 709)"/>
+        <asset id="r2" name="Interview_A" uid="3B1F6F2A0C6E4D3E8E3F7E5B2B7A1C01" src="file:///Volumes/Media/Interview_A.mov" start="107999892/30000s" duration="900900/30000s" hasVideo="1" format="r1" hasAudio="1" audioSources="1" audioChannels="2" audioRate="48000"/>
+        <asset id="r3" name="Broll_B" uid="5C2A9B7D1E4F4A60B9C3D2E1F0A9B802" src="file:///Volumes/Media/Broll_B.mov" start="1001000/30000s" duration="600600/30000s" hasVideo="1" format="r1" hasAudio="1" audioSources="1" audioChannels="2" audioRate="48000"/>
+        <asset id="r4" name="Lower_Third" uid="7D3B0C8E2F5A4B71CAD4E3F2A1B0C903" src="file:///Volumes/Media/Lower_Third.mov" start="0s" duration="120120/30000s" hasVideo="1" format="r1"/>
+    </resources>
+    <event name="Day 1">
+        <project name="NTSC 2997 DF" uid="A1B2C3D4E5F60718293A4B5C6D7E8F90" modDate="2020-05-01 10:00:00 -0700">
+            <sequence duration="50050/30000s" format="r1" tcStart="0s" tcFormat="DF" audioLayout="stereo" audioRate="48k">
+                <spine>
+                    <asset-clip name="Interview_A" ref="r2" offset="0s" duration="3003/30000s" start="107999892/30000s" format="r1" tcFormat="DF" audioRole="dialogue"/>
+                    <gap name="Gap" offset="3003/30000s" duration="5005/30000s" start="0s"/>
+                    <asset-clip name="Broll_B" ref="r3" offset="8008/30000s" duration="30030/30000s" start="1001000/30000s" format="r1" tcFormat="DF" audioRole="dialogue">
+                        <asset-clip name="Lower_Third" ref="r4" lane="1" offset="1011010/30000s" duration="12012/30000s" start="0s" format="r1" tcFormat="DF"/>
+                        <marker start="1011010/30000s" duration="1001/30000s" value="Check colour"/>
+                    </asset-clip>
+                    <asset-clip name="Interview_A" ref="r2" offset="38038/30000s" duration="12012/30000s" start="108002895/30000s" format="r1" tcFormat="DF" audioRole="dialogue"/>
+                </spine>
+            </sequence>
+        </project>
+    </event>
+</fcpxml>

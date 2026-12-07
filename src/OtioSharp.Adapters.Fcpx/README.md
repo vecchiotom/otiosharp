@@ -39,13 +39,21 @@ reference's `fcpx` metadata, as upstream does.
 | Upstream | C# |
 | --- | --- |
 | (none; the adapter takes no arguments) | `FcpxReadOptions.UnsupportedElements` (`Refuse` by default, or `Drop`) |
-| (none) | `FcpxReadOptions` limits: `MaxBytes` (64 MiB), `MaxDepth` (256), `MaxElements`, `MaxAttributes`, `MaxDistinctNames`, `MaxAttributesPerElement`, `MaxAttributeLength`, `MaxTextLength`, `MaxNameLength`, `MaxObjects`, `MaxWork`, `MaxCopiedChars`, `MaxCompoundDepth`, `MaxFrames`, `MaxFrameRate` |
+| (none) | `FcpxReadOptions.ExactRates` (`false` by default) |
+| (none) | `FcpxReadOptions` limits: `MaxBytes` (64 MiB), `MaxDepth` (256), `MaxElements`, `MaxAttributes` (3,000,000; real exports hold 2.1 to 2.3 million attributes per 64 MiB, raise it with `MaxBytes` only for denser documents), `MaxDistinctNames`, `MaxAttributesPerElement`, `MaxAttributeLength`, `MaxTextLength`, `MaxNameLength`, `MaxObjects`, `MaxWork`, `MaxCopiedChars`, `MaxCompoundDepth`, `MaxFrames`, `MaxFrameRate` |
 | event name from today's date | `FcpxWriteOptions.DefaultEventName` |
+| (none) | `FcpxWriteOptions.ExactRates` (`false` by default) |
 | (none) | `FcpxWriteOptions` limits: `MaxItems`, `MaxNesting`, `MaxStringLength`, `MaxFrames` |
 
 Options are immutable records; `Default` is a shared read-only instance.
 
-Known limitation: like upstream, 29.97 and 23.98 content is read at the integer rates 29 and 23, so exact NTSC rates are not preserved and such a timeline cannot be written back; a follow-up will address it.
+`FcpxReadOptions.ExactRates` and `FcpxWriteOptions.ExactRates` (both off by default) switch on exact NTSC handling. By default, like upstream, 29.97 and 23.98 content is read at the integer rates 29 and 23, so durations are truncated and such a timeline cannot be written back.
+### Exact rates
+- Read: a frameDuration of `1001/30000s` gives the rate `30000.0 / 1001`, a `double` (the nearest to the rational, identical for every fraction that reduces to the same rational, such as `2002/60000s`). Times are exact frame counts at that rate, so 3 frames stay 3 frames and there are no spurious gaps; offsets are computed in exact seconds. A time between frames is kept as a fractional frame count. Frame durations and times must be integer rationals; zero denominators, decimals, more than 18 digits and rates outside 1 to `MaxFrameRate` are refused with named codes.
+- Write: the rates 24000/1001, 30000/1001, 60000/1001 and 120000/1001 (relative tolerance 1e-9) are written as `1001/24000s`, `1001/30000s`, `1001/60000s` and `1001/120000s`. The legacy values 23.98, 29.97 and 59.94 are still accepted, and any other rate is refused with `unsupported-frame-rate`. Without the option the exact rates are refused as before.
+- `RationalTime` equality rescales one value to the other's rate and compares with `==`, so timelines read with identical rate doubles compare equal frame for frame. A timeline at 29.97 is a different rate from one at 30000/1001.
+- `tcFormat` (DF or NDF) is neither read nor written, as upstream; times are rational seconds, so drop-frame and non-drop-frame documents read to the same frames.
+- A mixed-rate sequence is read with every clip at its own format's rate; gaps are computed in seconds.
 
 ## Errors
 
@@ -69,7 +77,7 @@ through `XmlWriter`, and characters XML cannot hold and unsafe attribute names a
 
 The reference is `otio-fcpx-xml-adapter` 1.0.0 (commit `09e76ab1505805563e1210c6f265325b9a2ce242`)
 with OpenTimelineIO 0.18.1. Upstream behaviors that are kept on purpose, so that both adapters agree:
-frame rates are the integer part of the frame duration (29.97 reads as 29), connected-clip lanes are
+frame rates are the integer part of the frame duration (29.97 reads as 29, unless `ExactRates` is set), connected-clip lanes are
 sorted as text, a clip without usable media is written with the URL `file:///tmp/<name>`, markers are copied to every `video`/`audio` child of a clip, and marker colors other
 than RED and GREEN are written as plain markers. Differences:
 
