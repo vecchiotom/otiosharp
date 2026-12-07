@@ -84,5 +84,5 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/w" -w /w mcr.microsoft.com/dotnet/sdk:10.0-alpine sh -ec '
             apk add --no-cache git
-            dotnet test OtioSharp.sln --configuration Release
+            dotnet test OtioSharp.sln --configuration Release --framework net10.0
           '

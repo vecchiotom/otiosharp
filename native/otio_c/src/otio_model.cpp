@@ -150,7 +150,7 @@ char* otio_write_string_downgraded(const otio_object* object, int32_t indent, co
             targets[entry.substr(0, split)] = std::stoi(entry.substr(split + 1));
         }
         otio::ErrorStatus status;
-        std::string json = object->core.value->to_json_string(&status, &targets, indent);
+        std::string json = object->core.value->to_json_string(&status, &targets, clamp_indent(indent));
         if (core_status(error, status) != OTIO_OK)
             return nullptr;
         return duplicate_string(json);

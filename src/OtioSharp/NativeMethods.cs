@@ -27,6 +27,21 @@ internal unsafe struct NativeError
     }
 }
 
+internal static class NativeAbi
+{
+    internal const int Expected = 2;
+
+    internal static void Verify(int actual)
+    {
+        if (actual != Expected)
+        {
+            throw new OtioException(
+                -1,
+                $"The native library reports ABI version {actual} but this build of OtioSharp requires {Expected}.");
+        }
+    }
+}
+
 internal static unsafe partial class NativeMethods
 {
     private const string Library = NativeLibraryResolver.LibraryName;
@@ -34,6 +49,7 @@ internal static unsafe partial class NativeMethods
     static NativeMethods()
     {
         NativeLibraryResolver.EnsureRegistered();
+        NativeAbi.Verify(AbiVersion());
     }
 
     [LibraryImport(Library, EntryPoint = "otio_version")]
