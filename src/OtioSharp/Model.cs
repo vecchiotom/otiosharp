@@ -112,6 +112,9 @@ public sealed class Clip : Item
         set => SetObject("media_reference", value);
     }
 
+    /// <summary>The named media references of this clip (Clip.2). Setting <see cref="ActiveMediaReferenceKey"/> to a key outside the map throws.</summary>
+    public OtioMediaReferences MediaReferences => new(this);
+
     public string ActiveMediaReferenceKey
     {
         get => GetString("active_media_reference_key");
@@ -301,6 +304,12 @@ public class Effect : MetadataObject
     {
         get => GetString("effect_name");
         set => SetString("effect_name", value);
+    }
+
+    public bool Enabled
+    {
+        get => GetBool("enabled");
+        set => SetBool("enabled", value);
     }
 }
 

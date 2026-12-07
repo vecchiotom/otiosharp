@@ -21,6 +21,7 @@ int32_t otio_abi_version(void)
 
 otio_object* otio_read_file(const char* utf8_path, otio_error* error)
 {
+    std::lock_guard<std::recursive_mutex> lock(shim_mutex());
     clear_error(error);
     if (!utf8_path)
     {
@@ -42,10 +43,16 @@ otio_object* otio_read_file(const char* utf8_path, otio_error* error)
 
 otio_object* otio_read_string(const char* utf8_json, otio_error* error)
 {
+    std::lock_guard<std::recursive_mutex> lock(shim_mutex());
     clear_error(error);
     if (!utf8_json)
     {
         set_error(error, OTIO_ERR_INVALID_ARGUMENT, "json is null");
+        return nullptr;
+    }
+    if (json_too_deep(utf8_json))
+    {
+        set_error(error, OTIO_ERR_TOO_DEEP, "json nesting is too deep");
         return nullptr;
     }
     try
@@ -63,6 +70,7 @@ otio_object* otio_read_string(const char* utf8_json, otio_error* error)
 
 char* otio_write_string(const otio_object* object, int32_t indent, otio_error* error)
 {
+    std::lock_guard<std::recursive_mutex> lock(shim_mutex());
     clear_error(error);
     if (!object)
     {
@@ -109,6 +117,7 @@ void otio_release(otio_object* object)
 {
     if (!object)
         return;
+    std::lock_guard<std::recursive_mutex> lock(shim_mutex());
     if (object->references.fetch_sub(1, std::memory_order_acq_rel) == 1)
         delete object;
 }

@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <exception>
+#include <mutex>
 #include <new>
 #include <string>
 
@@ -108,9 +109,43 @@ inline otio_object* finish_read(otio::SerializableObject* core, const otio::Erro
 }
 
 
+inline std::recursive_mutex& shim_mutex()
+{
+    static std::recursive_mutex mutex;
+    return mutex;
+}
+
+inline bool json_too_deep(const char* text)
+{
+    int depth = 0;
+    bool in_string = false;
+    for (const char* cursor = text; *cursor; ++cursor)
+    {
+        char current = *cursor;
+        if (in_string)
+        {
+            if (current == '\\' && cursor[1])
+                ++cursor;
+            else if (current == '"')
+                in_string = false;
+        }
+        else if (current == '"')
+            in_string = true;
+        else if (current == '[' || current == '{')
+        {
+            if (++depth > OTIO_MAX_JSON_DEPTH)
+                return true;
+        }
+        else if ((current == ']' || current == '}') && depth > 0)
+            --depth;
+    }
+    return false;
+}
+
 template <typename Result, typename Function>
 Result guarded(otio_error* error, Result failure, Function function)
 {
+    std::lock_guard<std::recursive_mutex> lock(shim_mutex());
     clear_error(error);
     try
     {

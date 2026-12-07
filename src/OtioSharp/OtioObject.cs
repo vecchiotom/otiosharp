@@ -55,18 +55,20 @@ public abstract class OtioObject : SafeHandle
         }
     }
 
-    /// <summary>Reads an .otio file and returns the root object as its typed wrapper.</summary>
-    public static unsafe OtioObject ReadFile(string path)
+    /// <summary>Reads an .otio file and returns the root object as its typed wrapper. The file is checked against <paramref name="options"/> (default <see cref="OtioReadOptions.Default"/>) first.</summary>
+    public static unsafe OtioObject ReadFile(string path, OtioReadOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(path);
+        (options ?? OtioReadOptions.Default).CheckFile(path);
         NativeError error = default;
         return Wrap(NativeMethods.ReadFile(path, &error), error);
     }
 
-    /// <summary>Parses an OTIO JSON document and returns the root object as its typed wrapper.</summary>
-    public static unsafe OtioObject ReadString(string json)
+    /// <summary>Parses an OTIO JSON document and returns the root object as its typed wrapper. The text is checked against <paramref name="options"/> (default <see cref="OtioReadOptions.Default"/>) first.</summary>
+    public static unsafe OtioObject ReadString(string json, OtioReadOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(json);
+        (options ?? OtioReadOptions.Default).CheckText(json);
         NativeError error = default;
         return Wrap(NativeMethods.ReadString(json, &error), error);
     }
