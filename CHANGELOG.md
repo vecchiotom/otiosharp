@@ -7,22 +7,39 @@ follow the git tags (`vX.Y.Z-preview.N`).
 
 ## [Unreleased]
 
+## [0.1.0-preview.3] - Unreleased
+
+### Added
+
+- XML documentation on the whole public API of `OtioSharp`, `OtioSharp.Adapters.Cmx3600`,
+  `OtioSharp.Adapters.Fcpx` and `OtioSharp.Bundles`. CS1591 is an error, so every public member is
+  documented.
+- Wiki pages "Known differences from the Python adapters" and "Errors and exception types".
+
+### Fixed
+
+- `OtioSharp.Bundles`: Unix file checks read `errno` through `SetLastError`.
+- `OtioSharp.Bundles`: on Windows, a media root behind a junction, subst drive or short name works
+  and stays confined, because the root is resolved once from its own handle.
+- `OtioSharp.Adapters.Fcpx` and `OtioSharp.Adapters.Cmx3600`: a failing, disposed or unreadable
+  caller-supplied stream is reported as `FcpxParseException` (`io-error`) or `EdlParseException`.
+- Benchmarks pass explicit read options with `MaxBytes` raised to 512 MiB, because the generated
+  50,000-clip `.otio` file is larger than the default 64 MiB read limit, which refuses it by design.
+
 ### Changed
 
-- `OtioSharp.Bundles`: Unix file checks read `errno` through `SetLastError`, a media root behind a
-  junction, subst drive or short name on Windows is resolved once from its own handle, and the
-  `BundleLinkException` documentation says that a special media file raises `NotAFileOnDiskException`.
-- `OtioSharp.Adapters.Fcpx` and `OtioSharp.Adapters.Cmx3600`: a failing, disposed or unreadable caller-supplied
-  stream is reported as `FcpxParseException` (`io-error`) or `EdlParseException`.
-- Continuous integration installs `cmake` and `ninja` from a hash-pinned requirements file and the
+- The `BundleLinkException` documentation says that a special media file raises
+  `NotAFileOnDiskException`.
+- The native build installs `cmake` and `ninja` from a hash-pinned requirements file, and the
   glibc-floor job installs a pinned .NET SDK version.
+- The 50,000-clip Python benchmark run uses 6 pyperf worker processes instead of 20.
+- The benchmark comparison reports the input file size per row.
 
 ### Tests
 
-- Bundle parity cases for duplicate content and for absolute `file:` URLs of a directory with an
-  awkward name, isolated `BoundedStream` checks, an all-missing `.otiod` round trip, and expected
-  exception types for every EDL and FCPXML write error case.
-- A 100,000-clip exact-rate FCPXML document with 18-digit rationals reads within time and memory bounds.
+- Test coverage: bundle parity cases against the Python oracle, isolated `BoundedStream` checks,
+  an all-missing `.otiod` round trip, expected exception types for every EDL and FCPXML write error
+  case, and a 100,000-clip exact-rate FCPXML document.
 
 ## [0.1.0-preview.2]
 
@@ -72,5 +89,6 @@ follow the git tags (`vX.Y.Z-preview.N`).
   A file that cannot be opened fails closed, and read limits are validated.
 
 [Unreleased]: https://github.com/vecchiotom/otiosharp/compare/v0.1.0-preview.2...HEAD
+[0.1.0-preview.3]: https://github.com/vecchiotom/otiosharp/compare/v0.1.0-preview.2...v0.1.0-preview.3
 [0.1.0-preview.2]: https://github.com/vecchiotom/otiosharp/compare/v0.1.0-preview.1...v0.1.0-preview.2
 [0.1.0-preview.1]: https://github.com/vecchiotom/otiosharp/releases/tag/v0.1.0-preview.1
