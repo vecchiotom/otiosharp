@@ -70,11 +70,11 @@ public class LimitTests
     {
         var element = "<e " + string.Join(' ', Enumerable.Range(0, 100).Select(index => $"a{index}=\"1\"")) + "/>";
         var text = "<fcpxml>" + string.Concat(Enumerable.Repeat(element, 30_001)) + "</fcpxml>";
-        var before = GC.GetTotalAllocatedBytes(true);
+        var before = GC.GetAllocatedBytesForCurrentThread();
         var watch = Stopwatch.StartNew();
         var error = Assert.Throws<FcpxLimitException>(() => Fcpx.ReadString(text));
         Assert.Equal("too-many-attributes", error.Code);
-        Assert.True(GC.GetTotalAllocatedBytes(true) - before < 400_000_000L);
+        Assert.True(GC.GetAllocatedBytesForCurrentThread() - before < 400_000_000L);
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(60));
     }
 }
