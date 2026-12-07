@@ -153,7 +153,7 @@ internal sealed class FcpxReader
 
     private OtioObject FromEvent(XElem eventElement)
     {
-        var container = new SerializableCollection { Name = Required(eventElement, "name") };
+        var container = new SerializableCollection { Name = Native(Required(eventElement, "name")) };
         Count();
         foreach (var project in eventElement.ChildrenNamed("project"))
         {
@@ -166,7 +166,7 @@ internal sealed class FcpxReader
     private Timeline FromProject(XElem project)
     {
         Count();
-        var timeline = new Timeline { Name = project.Get("name") ?? string.Empty };
+        var timeline = new Timeline { Name = Native(project.Get("name") ?? string.Empty) };
         var sequence = project.FindChild("sequence") ?? throw Missing("A project has no sequence.");
         timeline.Tracks = SequenceToStack(sequence, string.Empty, null, 0);
         return timeline;
@@ -205,6 +205,12 @@ internal sealed class FcpxReader
         {
             throw new FcpxLimitException("copy-limit-exceeded", $"Reading the document copies more than {options.MaxCopiedChars} characters; a long value is probably referenced too many times.");
         }
+    }
+
+    private string Native(string value)
+    {
+        Copy(value.Length + 16);
+        return value;
     }
 
     private void Count()
@@ -247,13 +253,13 @@ internal sealed class FcpxReader
             items.Add(new TimelineItem(offset, composable, AudioOnly(element)));
         }
 
-        var stack = new Stack { Name = name, SourceRange = sourceRange };
+        var stack = new Stack { Name = Native(name), SourceRange = sourceRange };
         laneOrder.Sort(StringComparer.Ordinal);
         foreach (var lane in laneOrder)
         {
             var sorted = itemsByLane[lane].OrderBy(item => item.Offset, Comparer<RationalTime>.Create((left, right) => left < right ? -1 : (left > right ? 1 : 0))).ToList();
             Count();
-            var track = new Track { Name = lane, Kind = sorted.All(item => item.AudioOnly) ? "Audio" : "Video" };
+            var track = new Track { Name = Native(lane), Kind = sorted.All(item => item.AudioOnly) ? "Audio" : "Video" };
             var duration = new RationalTime(0, 1);
             foreach (var item in sorted)
             {
@@ -285,7 +291,7 @@ internal sealed class FcpxReader
         {
             composable = new Clip
             {
-                Name = Required(timingClip, "name"),
+                Name = Native(Required(timingClip, "name")),
                 MediaReference = ReferenceFromId(element.Get("ref"), defaultFormat),
                 SourceRange = sourceRange,
             };
@@ -294,7 +300,6 @@ internal sealed class FcpxReader
         {
             var mediaElement = CompoundClipById(element.Get("ref"));
             var sequence = mediaElement.FindChild("sequence") ?? throw Missing("A compound clip has no sequence.");
-            Copy(mediaElement.Get("name")?.Length ?? 0);
             composable = SequenceToStack(sequence, Required(mediaElement, "name"), sourceRange, depth + 1);
         }
 
@@ -312,11 +317,9 @@ internal sealed class FcpxReader
             markersByClip[timingClip] = markers;
         }
 
-        Copy(timingClip.Get("name")?.Length ?? 0);
         foreach (var marker in markers)
         {
             Count();
-            Copy((marker.Get("value")?.Length ?? 0) + 64);
             composable.Markers.Add(MarkerOf(marker, defaultFormat));
         }
 
@@ -344,7 +347,7 @@ internal sealed class FcpxReader
             throw new FcpxParseException("invalid-marker-completed", $"A marker has completed='{Text.Truncate(completed)}'; only 0 and 1 are defined.");
         }
 
-        return new Marker { Name = element.Get("value") ?? string.Empty, MarkedRange = TimeRangeOf(element, defaultFormat), Color = color };
+        return new Marker { Name = Native(element.Get("value") ?? string.Empty), MarkedRange = TimeRangeOf(element, defaultFormat), Color = color };
     }
 
     private bool AudioOnly(XElem element)
@@ -452,8 +455,7 @@ internal sealed class FcpxReader
             metadata = cached.Metadata;
         }
 
-        Copy(asset.Get("src")!.Length);
-        var reference = new ExternalReference { TargetUrl = asset.Get("src")!, AvailableRange = availableRange };
+        var reference = new ExternalReference { TargetUrl = Native(asset.Get("src")!), AvailableRange = availableRange };
         reference.Metadata["fcpx"] = metadata;
         return reference;
     }

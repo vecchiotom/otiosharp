@@ -428,7 +428,28 @@ public class SecurityTests
     }
 
     [Fact]
-    public void One_large_url_referenced_many_times_hits_the_copy_budget_at_default_options()
+    public void A_long_lane_in_a_compound_clip_referenced_many_times_hits_the_default_copy_budget()
+    {
+        var lane = new string('9', 60_000);
+        var inner = $"<asset-clip name=\"i\" ref=\"r2\" format=\"r1\" offset=\"0s\" duration=\"1s\" lane=\"{lane}\"/>";
+        var media = $"<media id=\"m0\" name=\"c\"><sequence format=\"r1\" duration=\"1s\"><spine>{inner}</spine></sequence></media>";
+        var resources = Resources().Replace("</resources>", media + "</resources>");
+        var refs = string.Concat(Enumerable.Range(0, 4000).Select(i => $"<ref-clip name=\"x{i}\" ref=\"m0\" offset=\"{i}s\" duration=\"1s\"/>"));
+        var failure = Refused(() => Fcpx.ReadString(Project(refs, resources)));
+        Assert.Equal("copy-limit-exceeded", failure.Code);
+    }
+
+    [Fact]
+    public void One_large_url_referenced_many_times_hits_the_default_copy_budget()
+    {
+        var url = "file:///" + new string('u', 60_000);
+        var resources = Resources().Replace("file:///media/A.mov", url);
+        var refs = string.Concat(Enumerable.Range(0, 4000).Select(i => $"<asset-clip name=\"c{i}\" ref=\"r2\" format=\"r1\" offset=\"{i}s\" duration=\"1s\"/>"));
+        Assert.Equal("copy-limit-exceeded", Refused(() => Fcpx.ReadString(Project(refs, resources))).Code);
+    }
+
+    [Fact]
+    public void One_large_url_referenced_many_times_hits_the_copy_budget()
     {
         var url = "file:///" + new string('u', 60_000);
         var resources = Resources().Replace("file:///media/A.mov", url);
