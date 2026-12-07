@@ -24,6 +24,7 @@ extern "C" {
 #define OTIO_ERROR_MESSAGE_CAPACITY 512
 #define OTIO_MAX_INDENT 32
 #define OTIO_MAX_JSON_DEPTH 1024
+#define OTIO_MAX_FILE_BYTES 67108864
 
 typedef enum otio_error_code {
     OTIO_OK = 0,
@@ -34,6 +35,7 @@ typedef enum otio_error_code {
     OTIO_ERR_CYCLE = 5,
     OTIO_ERR_OUT_OF_RANGE = 6,
     OTIO_ERR_TOO_DEEP = 7,
+    OTIO_ERR_TOO_LARGE = 8,
     OTIO_ERR_CORE_BASE = 1000
 } otio_error_code;
 

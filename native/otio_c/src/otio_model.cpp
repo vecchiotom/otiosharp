@@ -676,7 +676,7 @@ int32_t otio_set_dict_json(otio_object* object, const char* key, const char* jso
         auto* dictionary = dictionary_of(object, key);
         if (!dictionary)
             return unsupported(error, key);
-        if (json_too_deep(json))
+        if (json_too_deep(json, std::strlen(json)))
         {
             set_error(error, OTIO_ERR_TOO_DEEP, "json nesting is too deep");
             return OTIO_ERR_TOO_DEEP;

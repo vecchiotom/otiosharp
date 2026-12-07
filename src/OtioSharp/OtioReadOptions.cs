@@ -33,21 +33,37 @@ public sealed record OtioReadOptions
         CheckDepth(new StringReader(json));
     }
 
-    internal void CheckFile(string path)
+    internal string ReadChecked(Stream stream)
     {
-        var info = new FileInfo(path);
-        if (!info.Exists)
+        using var buffer = new MemoryStream();
+        var chunk = new byte[65536];
+        int read;
+        while ((read = stream.Read(chunk, 0, (int)Math.Min(chunk.Length, MaxBytes + 1 - buffer.Length))) > 0)
         {
-            return;
+            buffer.Write(chunk, 0, read);
+            if (buffer.Length > MaxBytes)
+            {
+                throw new OtioException(DocumentTooLargeCode, $"The document exceeds {MaxBytes} bytes.");
+            }
         }
 
-        if (info.Length > MaxBytes)
+        string text;
+        try
         {
-            throw new OtioException(DocumentTooLargeCode, $"The document exceeds {MaxBytes} bytes.");
+            text = new UTF8Encoding(false, true).GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
+        }
+        catch (ArgumentException)
+        {
+            throw new OtioException(1005, "The document is not valid UTF-8.");
         }
 
-        using var reader = new StreamReader(path, Encoding.UTF8);
-        CheckDepth(reader);
+        if (text.Contains('\0'))
+        {
+            throw new OtioException(1005, "The document contains a NUL character.");
+        }
+
+        CheckDepth(new StringReader(text));
+        return text;
     }
 
     private void CheckDepth(TextReader reader)

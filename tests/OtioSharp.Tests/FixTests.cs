@@ -353,4 +353,131 @@ public unsafe class FixTests
         });
         Assert.True(parented.Code >= 1000);
     }
+
+    private sealed class CountingStream : Stream
+    {
+        internal long BytesServed { get; private set; }
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            Array.Fill(buffer, (byte)' ', offset, count);
+            BytesServed += count;
+            return count;
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    private static string TempFile(byte[] content)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"otio-{Guid.NewGuid():N}.otio");
+        File.WriteAllBytes(path, content);
+        return path;
+    }
+
+    [Fact]
+    public void A_deeply_nested_file_returns_the_named_depth_error_from_managed_and_native_readers()
+    {
+        var path = TempFile(System.Text.Encoding.UTF8.GetBytes(new string('[', 2000) + new string(']', 2000)));
+        try
+        {
+            Assert.Equal(OtioReadOptions.NestingTooDeepCode, Assert.Throws<OtioException>(() => OtioObject.ReadFile(path)).Code);
+            NativeError error = default;
+            Assert.Equal(IntPtr.Zero, NativeMethods.ReadFile(path, &error));
+            Assert.Equal(7, error.Code);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void A_file_over_the_size_limit_returns_the_size_error_from_managed_and_native_readers()
+    {
+        var path = TempFile(new byte[(64 * 1024 * 1024) + 1]);
+        try
+        {
+            Assert.Equal(OtioReadOptions.DocumentTooLargeCode, Assert.Throws<OtioException>(() => OtioObject.ReadFile(path)).Code);
+            NativeError error = default;
+            Assert.Equal(IntPtr.Zero, NativeMethods.ReadFile(path, &error));
+            Assert.Equal(8, error.Code);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Reading_a_stream_stops_at_the_size_limit()
+    {
+        using var endless = new CountingStream();
+
+        var error = Assert.Throws<OtioException>(() => OtioObject.ReadStream(endless, new OtioReadOptions { MaxBytes = 100_000 }));
+
+        Assert.Equal(OtioReadOptions.DocumentTooLargeCode, error.Code);
+        Assert.InRange(endless.BytesServed, 100_001, 100_001 + 65536);
+    }
+
+    [Fact]
+    public void A_stream_is_read_once_and_the_checked_content_is_what_gets_parsed()
+    {
+        var source = File.ReadAllBytes(TestPaths.Sample("simple_cut.otio"));
+        using var stream = new MemoryStream(source);
+
+        using var root = OtioObject.ReadStream(stream);
+
+        Assert.Equal(source.Length, stream.Position);
+        Assert.Equal("Figure 1 - Simple Cut List", Assert.IsType<Timeline>(root).Name);
+    }
+
+    [Fact]
+    public void Files_with_invalid_utf8_or_nul_bytes_are_rejected()
+    {
+        var invalid = TempFile(new byte[] { (byte)'{', 0xFF, (byte)'}' });
+        var nul = TempFile(new byte[] { (byte)'{', 0, (byte)'}' });
+        try
+        {
+            Assert.Equal(1005, Assert.Throws<OtioException>(() => OtioObject.ReadFile(invalid)).Code);
+            Assert.Equal(1005, Assert.Throws<OtioException>(() => OtioObject.ReadFile(nul)).Code);
+        }
+        finally
+        {
+            File.Delete(invalid);
+            File.Delete(nul);
+        }
+    }
+
+    [Fact]
+    public void A_directory_or_missing_path_reports_a_native_file_error()
+    {
+        var directory = Assert.Throws<OtioException>(() => OtioObject.ReadFile(Path.GetTempPath()));
+        var missing = Assert.Throws<OtioException>(() => OtioObject.ReadFile(Path.Combine(Path.GetTempPath(), "no-such-file.otio")));
+
+        Assert.True(directory.Code >= 1000);
+        Assert.Equal(1007, missing.Code);
+    }
 }
