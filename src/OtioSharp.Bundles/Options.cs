@@ -1,0 +1,141 @@
+// Derived from the OpenTimelineIO otioz and otiod adapters, Copyright Contributors to the OpenTimelineIO project, Apache-2.0.
+namespace OtioSharp.Bundles;
+
+/// <summary>How media references are treated when a bundle is written. It mirrors upstream <c>MediaReferencePolicy</c>.</summary>
+public enum MediaReferencePolicy
+{
+    /// <summary>A reference that is not an existing local file throws <see cref="NotAFileOnDiskException"/> (upstream ErrorIfNotFile, the default).</summary>
+    ErrorIfNotFile = 0,
+
+    /// <summary>A reference that is not an existing local file becomes a missing reference (upstream MissingIfNotFile).</summary>
+    MissingIfNotFile = 1,
+
+    /// <summary>Every media reference becomes a missing reference and no media is copied (upstream AllMissing).</summary>
+    AllMissing = 2,
+}
+
+/// <summary>What happens when two different media files have the same file name.</summary>
+public enum NameCollisionPolicy
+{
+    /// <summary>Throw <see cref="BundleNameCollisionException"/> (upstream behavior, the default).</summary>
+    Error = 0,
+
+    /// <summary>Keep the first file's name and add "-2", "-3" and so on before the extension of the others.</summary>
+    Rename = 1,
+}
+
+/// <summary>Limits that protect against hostile archives and runaway media sets. The shared <see cref="Default"/> instance is immutable; derive another with <c>Default with { MaxEntries = 1000 }</c>.</summary>
+public sealed record BundleLimits
+{
+    private static readonly BundleLimits SharedDefault = new();
+
+    private readonly int maxEntries = 100_000;
+    private readonly long maxEntryBytes = 64L * 1024 * 1024 * 1024;
+    private readonly long maxTotalBytes = 256L * 1024 * 1024 * 1024;
+    private readonly int maxCompressionRatio = 100;
+
+    /// <summary>The limits used when a call does not pass its own: 100,000 entries, 64 GiB per entry, 256 GiB in total, a compression ratio of 100.</summary>
+    public static BundleLimits Default => SharedDefault;
+
+    /// <summary>The largest number of archive entries, or media files plus the two fixed files when writing.</summary>
+    public int MaxEntries
+    {
+        get => maxEntries;
+        init => maxEntries = value is > 0 and <= 10_000_000
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(MaxEntries), value, "MaxEntries must be between 1 and 10,000,000.");
+    }
+
+    /// <summary>The largest uncompressed size of one entry or one media file, in bytes.</summary>
+    public long MaxEntryBytes
+    {
+        get => maxEntryBytes;
+        init => maxEntryBytes = value > 0
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(MaxEntryBytes), value, "MaxEntryBytes must be positive.");
+    }
+
+    /// <summary>The largest sum of uncompressed entry sizes, in bytes.</summary>
+    public long MaxTotalBytes
+    {
+        get => maxTotalBytes;
+        init => maxTotalBytes = value > 0
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(MaxTotalBytes), value, "MaxTotalBytes must be positive.");
+    }
+
+    /// <summary>The largest ratio of uncompressed to compressed size accepted for an entry of at least 1 MiB.</summary>
+    public int MaxCompressionRatio
+    {
+        get => maxCompressionRatio;
+        init => maxCompressionRatio = value is > 0 and <= 100_000
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(MaxCompressionRatio), value, "MaxCompressionRatio must be between 1 and 100,000.");
+    }
+}
+
+/// <summary>Options for reading a bundle.</summary>
+public sealed record BundleReadOptions
+{
+    private static readonly BundleReadOptions SharedDefault = new();
+
+    /// <summary>The options used when a call does not pass its own.</summary>
+    public static BundleReadOptions Default => SharedDefault;
+
+    /// <summary>The archive limits. Default <see cref="BundleLimits.Default"/>.</summary>
+    public BundleLimits Limits { get; init; } = BundleLimits.Default;
+
+    /// <summary>The size and depth limits applied to content.otio. Default <see cref="OtioReadOptions.Default"/>.</summary>
+    public OtioReadOptions ContentOptions { get; init; } = OtioReadOptions.Default;
+
+    /// <summary>OTIOD only: rewrite the media references to absolute file URLs inside the bundle directory (upstream <c>absolute_media_reference_paths</c>). Default false.</summary>
+    public bool AbsoluteMediaReferencePaths { get; init; }
+
+    /// <summary>OTIOZ only: accept entries other than version.txt, content.otio and media/. They are validated like all others and extracted by <see cref="OtioBundle.ExtractOtioz"/>. Default false.</summary>
+    public bool AllowUnexpectedEntries { get; init; }
+}
+
+/// <summary>Options for writing a bundle. Names follow the upstream adapter arguments.</summary>
+public sealed record BundleWriteOptions
+{
+    private static readonly BundleWriteOptions SharedDefault = new();
+    private IReadOnlyList<string>? mediaRoots;
+
+    /// <summary>The options used when a call does not pass its own.</summary>
+    public static BundleWriteOptions Default => SharedDefault;
+
+    /// <summary>How media references are treated. Default <see cref="MediaReferencePolicy.ErrorIfNotFile"/>.</summary>
+    public MediaReferencePolicy MediaPolicy { get; init; } = MediaReferencePolicy.ErrorIfNotFile;
+
+    /// <summary>What happens when two different media files have the same name. Default <see cref="NameCollisionPolicy.Error"/>.</summary>
+    public NameCollisionPolicy NameCollisions { get; init; } = NameCollisionPolicy.Error;
+
+    /// <summary>When true (the default), media files with identical content are stored once and every reference points at that copy.</summary>
+    public bool DeduplicateIdenticalFiles { get; init; } = true;
+
+    /// <summary>OTIOZ only: replace an existing regular file at the destination. Directories are never replaced. Default false.</summary>
+    public bool Overwrite { get; init; }
+
+    /// <summary>The directory that relative media paths are resolved against. Default: the current directory, as upstream.</summary>
+    public string? MediaBaseDirectory { get; init; }
+
+    /// <summary>When set, only media files below one of these directories are copied; any other file throws <see cref="BundleMediaOutsideRootException"/>. Links below a root are never followed. Default null (no restriction).</summary>
+    public IReadOnlyList<string>? MediaRoots
+    {
+        get => mediaRoots;
+        init => mediaRoots = value is null ? null : Array.AsReadOnly(value.ToArray());
+    }
+
+    /// <summary>The archive limits applied to the media set. Default <see cref="BundleLimits.Default"/>.</summary>
+    public BundleLimits Limits { get; init; } = BundleLimits.Default;
+
+    /// <summary>When true, nothing is written and the result reports what would be written (upstream <c>dryrun</c>). Default false.</summary>
+    public bool DryRun { get; init; }
+}
+
+/// <summary>What a write call stored, or would store when <see cref="BundleWriteOptions.DryRun"/> is set.</summary>
+/// <param name="Path">The bundle path, or null for a dry run.</param>
+/// <param name="MediaBytes">The total size of the media files in the bundle (upstream dryrun result).</param>
+/// <param name="MediaEntries">The bundle-relative names of the media files, such as "media/shot.mov".</param>
+/// <param name="ReplacedWithMissing">How many media references were replaced by missing references.</param>
+public sealed record BundleWriteResult(string? Path, long MediaBytes, IReadOnlyList<string> MediaEntries, int ReplacedWithMissing);

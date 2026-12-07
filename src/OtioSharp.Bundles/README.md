@@ -1,0 +1,104 @@
+# OtioSharp.Bundles
+
+OTIOZ and OTIOD file bundles for [OtioSharp](https://github.com/vecchiotom/otiosharp): a C# port of the
+OpenTimelineIO `otioz` and `otiod` adapters. A bundle holds a timeline and the local media it
+references, so a cut can be handed off as one file or one directory, with no Python and no extra
+native install.
+
+    dotnet add package OtioSharp.Bundles
+
+```csharp
+using OtioSharp;
+using OtioSharp.Bundles;
+
+OtioBundle.WriteOtioz(timeline, "hand-off.otioz", new BundleWriteOptions { MediaBaseDirectory = "media-source" });
+using var packed = (Timeline)OtioBundle.ReadOtioz("hand-off.otioz");
+```
+
+## Layout
+
+An `.otioz` is a zip archive, an `.otiod` a directory:
+
+    content.otio     the timeline; media references are "media/<name>" or missing references
+    version.txt      "1.0.0" (OTIOZ only)
+    media/<name>     the media files, flat, one entry per distinct file
+
+Names inside the bundle use `/` on every platform. Media in an `.otioz` is stored uncompressed.
+
+## Options
+
+| Upstream | C# |
+| --- | --- |
+| `media_policy` (`ErrorIfNotFile`, `MissingIfNotFile`, `AllMissing`) | `BundleWriteOptions.MediaPolicy` |
+| `dryrun` | `BundleWriteOptions.DryRun`; `BundleWriteResult.MediaBytes` is the size upstream returns |
+| `extract_to_directory` | `OtioBundle.ExtractOtioz(path, directory)` |
+| `absolute_media_reference_paths` | `BundleReadOptions.AbsoluteMediaReferencePaths` |
+| (cwd for relative media) | `BundleWriteOptions.MediaBaseDirectory` |
+
+Added here: `NameCollisions`, `DeduplicateIdenticalFiles`, `Overwrite` (OTIOZ files only),
+`MediaRoots`, `Limits` and `AllowUnexpectedEntries`. All option types are immutable; derive a variant
+with `with`. The shared `Default` instances are read only and there is no process-wide setting.
+
+## Errors
+
+All derive from `BundleException`; nothing is skipped or repaired silently.
+
+- `NotAFileOnDiskException`: a media reference is not an existing local file (upstream `NotAFileOnDisk`).
+- `BundleNameCollisionException`: two different media files share a name.
+- `BundleFormatException`: not a zip file, no `content.otio`, a size or checksum that disagrees with its
+  header, duplicate or unexpected entries, an unsupported version.
+- `BundleUnsafePathException`: an entry name or media path that is absolute, contains `..`, a drive
+  letter, a backslash, a control character or a reserved Windows name.
+- `BundleLimitException`: a `BundleLimits` property was exceeded; `Limit` names it.
+- `BundleLinkException`: a symbolic link or special file, in an archive or as media.
+- `BundleDestinationException`: the destination exists, or its parent does not.
+- `BundleMediaOutsideRootException`: media outside `MediaRoots`.
+
+Errors from parsing `content.otio` are `OtioException`, as everywhere in OtioSharp.
+
+## Security
+
+- Archive entry names are validated before anything is read or written. Absolute paths, `..`, drive
+  letters, backslashes, control and formatting characters, trailing dots and spaces, reserved Windows
+  names, alternate data streams and names that collide by case or Unicode normalization are refused.
+- Symbolic links, devices and other special files in an archive are refused; linked media files and
+  linked directories below a media root are never followed.
+- `BundleLimits` bounds the entry count (100,000), the size of one entry (64 GiB), the total
+  uncompressed size (256 GiB) and the compression ratio (100, for entries of 1 MiB or more). The count
+  is taken from the end-of-central-directory record, zip64 included, before the directory is parsed.
+  Declared sizes and CRC-32 values are verified while reading.
+- `content.otio` is read with `OtioReadOptions` (size and nesting depth).
+- Writes build the bundle under a temporary name beside the destination and move it into place. A
+  failed write leaves nothing behind. Extraction writes into a temporary directory first and never
+  overwrites an existing file or directory.
+- Only `file:` URLs and relative paths are copied. `http:`, network (`file://host/...`) and every other
+  scheme are never opened.
+
+## Differences from upstream
+
+- Identical files are stored once, even under different names; upstream refuses equal basenames and
+  stores each path. Different files with one name still throw by default, as upstream does.
+- Names are compared case-insensitively and after normalization, and names that are unsafe on another
+  platform are refused on write.
+- File names are percent-escaped in `target_url` only for `%`, `?` and `#`; upstream writes them raw,
+  which makes a file called `50%.mov` unreadable.
+- Replaced references keep their name, available range and metadata. Upstream's copy does not take
+  effect, so the replacement carries only `missing_reference_because` and `original_target_url`.
+  `original_target_url` is added only when the replaced reference had a URL; upstream raises
+  `AttributeError` for other reference types under `AllMissing`.
+- Every media reference of a clip is bundled, not only the active one.
+- Network (UNC) paths are treated as not local. `OTIOZ` writes are never in place, and
+  `Overwrite` is off by default. Directories are never replaced.
+- Extraction needs an existing directory, as upstream, but never overwrites any file, and unexpected
+  archive entries are refused unless allowed.
+- The archive is stored with fixed timestamps and attributes so equal input gives equal archives.
+
+## Parity
+
+The behavior is checked against the Python adapters as a test oracle, never at run time. See
+`tests/ParityBundles/README.md` in the repository.
+
+## License
+
+Apache-2.0. The adapter logic is derived from the OpenTimelineIO `otioz`, `otiod` and
+`file_bundle_utils` modules, Copyright Contributors to the OpenTimelineIO project, also Apache-2.0.

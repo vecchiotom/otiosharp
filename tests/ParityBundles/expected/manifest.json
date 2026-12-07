@@ -1,0 +1,275 @@
+{
+  "cases": [
+    {
+      "expect": {
+        "content": "expected/write.otioz.mixed_paths.content.otio",
+        "entries": [
+          "version.txt",
+          "content.otio",
+          "media/OpenTimelineIO@3xDark.png",
+          "media/OpenTimelineIO@3xLight.png"
+        ],
+        "type": "bundle",
+        "version": "1.0.0"
+      },
+      "format": "otioz",
+      "id": "write.otioz.mixed_paths",
+      "input": "inputs/mixed_paths.otio",
+      "kind": "write",
+      "options": {
+        "media_policy": "ErrorIfNotFile"
+      },
+      "python_bundle": "expected/write.otioz.mixed_paths.otioz"
+    },
+    {
+      "expect": {
+        "content": "expected/write.otioz.missing_if_not_file.content.otio",
+        "entries": [
+          "version.txt",
+          "content.otio",
+          "media/OpenTimelineIO@3xDark.png",
+          "media/OpenTimelineIO@3xLight.png"
+        ],
+        "type": "bundle",
+        "version": "1.0.0"
+      },
+      "format": "otioz",
+      "id": "write.otioz.missing_if_not_file",
+      "input": "inputs/missing_if_not_file.otio",
+      "kind": "write",
+      "options": {
+        "media_policy": "MissingIfNotFile"
+      }
+    },
+    {
+      "expect": {
+        "content": "expected/write.otioz.all_missing.content.otio",
+        "entries": [
+          "version.txt",
+          "content.otio"
+        ],
+        "type": "bundle",
+        "version": "1.0.0"
+      },
+      "format": "otioz",
+      "id": "write.otioz.all_missing",
+      "input": "inputs/all_missing.otio",
+      "kind": "write",
+      "options": {
+        "media_policy": "AllMissing"
+      }
+    },
+    {
+      "expect": {
+        "content": "expected/write.otiod.mixed_paths.content.otio",
+        "entries": [
+          "content.otio",
+          "media/OpenTimelineIO@3xDark.png",
+          "media/OpenTimelineIO@3xLight.png"
+        ],
+        "type": "bundle",
+        "version": null
+      },
+      "format": "otiod",
+      "id": "write.otiod.mixed_paths",
+      "input": "inputs/mixed_paths.otio",
+      "kind": "write",
+      "options": {
+        "media_policy": "ErrorIfNotFile"
+      }
+    },
+    {
+      "expect": {
+        "content": "expected/write.otiod.missing_if_not_file.content.otio",
+        "entries": [
+          "content.otio",
+          "media/OpenTimelineIO@3xDark.png",
+          "media/OpenTimelineIO@3xLight.png"
+        ],
+        "type": "bundle",
+        "version": null
+      },
+      "format": "otiod",
+      "id": "write.otiod.missing_if_not_file",
+      "input": "inputs/missing_if_not_file.otio",
+      "kind": "write",
+      "options": {
+        "media_policy": "MissingIfNotFile"
+      }
+    },
+    {
+      "expect": {
+        "content": "expected/write.otiod.all_missing.content.otio",
+        "entries": [
+          "content.otio"
+        ],
+        "type": "bundle",
+        "version": null
+      },
+      "format": "otiod",
+      "id": "write.otiod.all_missing",
+      "input": "inputs/all_missing.otio",
+      "kind": "write",
+      "options": {
+        "media_policy": "AllMissing"
+      }
+    },
+    {
+      "expect": {
+        "python": "NotAFileOnDisk",
+        "type": "error"
+      },
+      "format": "otioz",
+      "id": "error.otioz.http",
+      "input": "inputs/http.otio",
+      "kind": "write",
+      "options": {
+        "media_policy": "ErrorIfNotFile"
+      }
+    },
+    {
+      "expect": {
+        "python": "NotAFileOnDisk",
+        "type": "error"
+      },
+      "format": "otioz",
+      "id": "error.otioz.missing_file",
+      "input": "inputs/missing_file.otio",
+      "kind": "write",
+      "options": {
+        "media_policy": "ErrorIfNotFile"
+      }
+    },
+    {
+      "expect": {
+        "python": "OTIOError",
+        "type": "error"
+      },
+      "format": "otioz",
+      "id": "error.otioz.colliding_basename",
+      "input": "inputs/colliding_basename.otio",
+      "kind": "write",
+      "options": {
+        "media_policy": "ErrorIfNotFile"
+      }
+    },
+    {
+      "expect": {
+        "python": "NotAFileOnDisk",
+        "type": "error"
+      },
+      "format": "otiod",
+      "id": "error.otiod.http",
+      "input": "inputs/http.otio",
+      "kind": "write",
+      "options": {
+        "media_policy": "ErrorIfNotFile"
+      }
+    },
+    {
+      "expect": {
+        "python": "NotAFileOnDisk",
+        "type": "error"
+      },
+      "format": "otiod",
+      "id": "error.otiod.missing_file",
+      "input": "inputs/missing_file.otio",
+      "kind": "write",
+      "options": {
+        "media_policy": "ErrorIfNotFile"
+      }
+    },
+    {
+      "expect": {
+        "python": "OTIOError",
+        "type": "error"
+      },
+      "format": "otiod",
+      "id": "error.otiod.colliding_basename",
+      "input": "inputs/colliding_basename.otio",
+      "kind": "write",
+      "options": {
+        "media_policy": "ErrorIfNotFile"
+      }
+    },
+    {
+      "deviation": "OtioSharp stores identical files once instead of refusing a collision between them",
+      "expect": {
+        "python": "OTIOError",
+        "type": "error"
+      },
+      "format": "otioz",
+      "id": "deviation.otioz.identical_content",
+      "input": "inputs/identical_content.otio",
+      "kind": "write",
+      "options": {
+        "media_policy": "ErrorIfNotFile"
+      }
+    },
+    {
+      "deviation": "OtioSharp stores identical files once instead of refusing a collision between them",
+      "expect": {
+        "python": "OTIOError",
+        "type": "error"
+      },
+      "format": "otiod",
+      "id": "deviation.otiod.identical_content",
+      "input": "inputs/identical_content.otio",
+      "kind": "write",
+      "options": {
+        "media_policy": "ErrorIfNotFile"
+      }
+    },
+    {
+      "expect": {
+        "size": 21513,
+        "type": "size"
+      },
+      "format": "otioz",
+      "id": "dryrun.mixed_paths",
+      "input": "inputs/mixed_paths.otio",
+      "kind": "dryrun",
+      "options": {
+        "media_policy": "ErrorIfNotFile"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read.otiod.relative.otio",
+        "type": "otio"
+      },
+      "format": "otiod",
+      "id": "read.otiod.relative",
+      "input": "expected/write.otiod.mixed_paths.content.otio",
+      "kind": "read",
+      "options": {
+        "absolute_media_reference_paths": false
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read.otiod.absolute.otio",
+        "type": "otio"
+      },
+      "format": "otiod",
+      "id": "read.otiod.absolute",
+      "input": "expected/write.otiod.mixed_paths.content.otio",
+      "kind": "read",
+      "options": {
+        "absolute_media_reference_paths": true
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read.otioz.otio",
+        "type": "otio"
+      },
+      "format": "otioz",
+      "id": "read.otioz",
+      "input": "expected/write.otioz.mixed_paths.otioz",
+      "kind": "read",
+      "options": {}
+    }
+  ],
+  "opentimelineio": "0.18.1"
+}

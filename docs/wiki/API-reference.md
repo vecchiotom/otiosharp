@@ -4,3 +4,4 @@ This reference is generated from the compiled assemblies and their XML documenta
 
 - [OtioSharp](API-OtioSharp)
 - [OtioSharp.Adapters.Cmx3600](API-OtioSharp.Adapters.Cmx3600)
+- [OtioSharp.Bundles](API-OtioSharp.Bundles)

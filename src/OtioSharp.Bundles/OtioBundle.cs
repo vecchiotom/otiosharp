@@ -1,0 +1,445 @@
+// Derived from the OpenTimelineIO otioz and otiod adapters, Copyright Contributors to the OpenTimelineIO project, Apache-2.0.
+using System.IO.Compression;
+using System.Text;
+
+namespace OtioSharp.Bundles;
+
+/// <summary>Reads and writes OpenTimelineIO file bundles: .otioz (a zip archive) and .otiod (a directory). Both hold <c>content.otio</c>, <c>version.txt</c> (OTIOZ) and the local media in a flat <c>media</c> directory.</summary>
+public static class OtioBundle
+{
+    /// <summary>The name of the timeline file in a bundle.</summary>
+    public const string ContentFileName = "content.otio";
+
+    /// <summary>The name of the version file in an OTIOZ bundle.</summary>
+    public const string VersionFileName = "version.txt";
+
+    /// <summary>The name of the media directory in a bundle.</summary>
+    public const string MediaDirectoryName = "media";
+
+    /// <summary>The bundle version written to <see cref="VersionFileName"/>.</summary>
+    public const string Version = "1.0.0";
+
+    private static readonly DateTimeOffset EntryTime = new(1980, 1, 1, 0, 0, 0, TimeSpan.Zero);
+    private const int RegularFileAttributes = unchecked((int)0x81A40000);
+
+    /// <summary>Writes the timeline and its local media to an .otioz zip archive. The media references of the written copy point into <c>media/</c>; the input is not changed. The archive is built beside the destination and moved into place, so a failed write leaves nothing behind.</summary>
+    public static BundleWriteResult WriteOtioz(OtioObject timeline, string path, BundleWriteOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(timeline);
+        ArgumentNullException.ThrowIfNull(path);
+        options ??= BundleWriteOptions.Default;
+        var destination = Path.GetFullPath(path);
+        CheckDestination(destination, options.Overwrite, false);
+        var plan = MediaPlanner.Plan(timeline, options);
+        var result = Describe(plan, options.DryRun ? null : destination);
+        if (options.DryRun)
+        {
+            return result;
+        }
+
+        var content = ContentBytes(plan, options.Limits);
+        var temporary = TemporaryName(destination);
+        try
+        {
+            WriteZip(temporary, content, plan);
+            MoveIntoPlace(temporary, destination, options.Overwrite);
+        }
+        catch
+        {
+            TryDeleteFile(temporary);
+            throw;
+        }
+
+        return result;
+    }
+
+    /// <summary>Writes the timeline and its local media to an .otiod directory. The directory must not exist; it is built beside the destination and moved into place.</summary>
+    public static BundleWriteResult WriteOtiod(OtioObject timeline, string path, BundleWriteOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(timeline);
+        ArgumentNullException.ThrowIfNull(path);
+        options ??= BundleWriteOptions.Default;
+        var destination = Path.GetFullPath(path);
+        CheckDestination(destination, false, true);
+        var plan = MediaPlanner.Plan(timeline, options);
+        var result = Describe(plan, options.DryRun ? null : destination);
+        if (options.DryRun)
+        {
+            return result;
+        }
+
+        var content = ContentBytes(plan, options.Limits);
+        var temporary = TemporaryName(destination);
+        try
+        {
+            Directory.CreateDirectory(temporary);
+            using (var file = new FileStream(Path.Combine(temporary, ContentFileName), FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                file.Write(content);
+            }
+
+            Directory.CreateDirectory(Path.Combine(temporary, MediaDirectoryName));
+            foreach (var media in plan.Media)
+            {
+                using var output = new FileStream(Path.Combine(temporary, MediaDirectoryName, media.EntryName[(MediaDirectoryName.Length + 1)..]), FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                CopyChecked(media, output);
+            }
+
+            if (LinkCheck.ExistsOrIsLink(destination))
+            {
+                throw new BundleDestinationException($"'{EntryNames.Printable(destination)}' exists, will not overwrite.");
+            }
+
+            Directory.Move(temporary, destination);
+        }
+        catch
+        {
+            TryDeleteDirectory(temporary);
+            throw;
+        }
+
+        return result;
+    }
+
+    /// <summary>Reads the timeline of an .otioz archive. Only content.otio is decompressed; the archive is checked against the limits and every entry name is validated first.</summary>
+    public static OtioObject ReadOtioz(string path, BundleReadOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        return ReadZip(path, null, options ?? BundleReadOptions.Default);
+    }
+
+    /// <summary>Reads the timeline of an .otioz archive and extracts its contents into an existing directory (upstream <c>extract_to_directory</c>). Nothing is overwritten: if the media directory or any extracted name already exists, the call throws before writing.</summary>
+    public static OtioObject ExtractOtioz(string path, string directory, BundleReadOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        ArgumentNullException.ThrowIfNull(directory);
+        return ReadZip(path, Path.GetFullPath(directory), options ?? BundleReadOptions.Default);
+    }
+
+    /// <summary>Reads the timeline of an .otiod directory. With <see cref="BundleReadOptions.AbsoluteMediaReferencePaths"/> the media references become absolute file URLs inside the directory; a reference that is not a safe relative path throws <see cref="BundleUnsafePathException"/>.</summary>
+    public static OtioObject ReadOtiod(string directory, BundleReadOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(directory);
+        options ??= BundleReadOptions.Default;
+        var root = Path.GetFullPath(directory);
+        if (!Directory.Exists(root))
+        {
+            throw new BundleFormatException($"'{EntryNames.Printable(root)}' is not a directory.");
+        }
+
+        var content = Path.Combine(root, ContentFileName);
+        if (LinkCheck.IsLink(content))
+        {
+            throw new BundleLinkException($"{ContentFileName} is a symbolic link, which is never followed.");
+        }
+
+        if (!File.Exists(content))
+        {
+            throw new BundleFormatException($"The directory has no {ContentFileName}.");
+        }
+
+        OtioObject result;
+        using (var stream = new FileStream(content, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            result = OtioObject.ReadStream(stream, options.ContentOptions);
+        }
+
+        if (options.AbsoluteMediaReferencePaths)
+        {
+            MakeAbsolute(result, root);
+        }
+
+        return result;
+    }
+
+    private static void MakeAbsolute(OtioObject root, string directory)
+    {
+        if (root is not (Timeline or Composition or SerializableCollection or Clip))
+        {
+            return;
+        }
+
+        foreach (var clip in MediaPlanner.ClipsOf(root))
+        {
+            var map = clip.MediaReferences;
+            foreach (var key in map.Keys.ToList())
+            {
+                if (map[key] is not ExternalReference external)
+                {
+                    continue;
+                }
+
+                var segments = MediaUrls.RelativeSegments(external.TargetUrl);
+                LinkCheck.ThrowIfLinkBelow(directory, segments, external.TargetUrl);
+                external.TargetUrl = MediaUrls.FileUrl(Path.Combine(directory, Path.Combine(segments)));
+            }
+        }
+    }
+
+    private static OtioObject ReadZip(string path, string? extractTo, BundleReadOptions options)
+    {
+        if (extractTo is not null && !Directory.Exists(extractTo))
+        {
+            throw new BundleDestinationException($"Directory '{EntryNames.Printable(extractTo)}' does not exist, cannot unpack otioz there.");
+        }
+
+        using var stream = new FileStream(Path.GetFullPath(path), FileMode.Open, FileAccess.Read, FileShare.Read);
+        try
+        {
+            var directory = ZipInspector.CheckCentralDirectory(stream, options.Limits);
+            using var archive = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
+            var checksums = ZipInspector.ReadChecksums(stream, directory, archive.Entries);
+            var entries = ZipInspector.Inspect(archive, options, checksums);
+            var content = entries.FirstOrDefault(entry => !entry.IsDirectory && entry.Segments is [ContentFileName])
+                ?? throw new BundleFormatException($"The archive has no {ContentFileName}.");
+            CheckVersion(entries.FirstOrDefault(entry => !entry.IsDirectory && entry.Segments is [VersionFileName]));
+            var result = ReadContent(content, options.ContentOptions);
+
+            if (extractTo is not null)
+            {
+                Extract(entries, extractTo);
+            }
+
+            return result;
+        }
+        catch (InvalidDataException error)
+        {
+            throw new BundleFormatException("Not a zipfile: " + error.Message, error);
+        }
+    }
+
+    private static OtioObject ReadContent(BundleEntry content, OtioReadOptions options)
+    {
+        using var raw = content.Entry.Open();
+        using var bounded = new BoundedStream(raw, content.Entry.Length, ContentFileName, content.Crc);
+        if (content.Entry.Length > options.MaxBytes)
+        {
+            return OtioObject.ReadStream(bounded, options);
+        }
+
+        using var buffer = new MemoryStream();
+        bounded.CopyTo(buffer);
+        bounded.EnsureComplete();
+        buffer.Position = 0;
+        return OtioObject.ReadStream(buffer, options);
+    }
+
+    private static void CheckVersion(BundleEntry? version)
+    {
+        if (version is null)
+        {
+            return;
+        }
+
+        if (version.Entry.Length > 64)
+        {
+            throw new BundleFormatException($"{VersionFileName} is too large.");
+        }
+
+        string text;
+        using (var raw = version.Entry.Open())
+        using (var bounded = new BoundedStream(raw, version.Entry.Length, VersionFileName, version.Crc))
+        using (var reader = new StreamReader(bounded, new UTF8Encoding(false, true)))
+        {
+            try
+            {
+                text = reader.ReadToEnd().Trim();
+            }
+            catch (DecoderFallbackException error)
+            {
+                throw new BundleFormatException($"{VersionFileName} is not valid UTF-8.", error);
+            }
+
+            bounded.EnsureComplete();
+        }
+
+        if (!System.Version.TryParse(text, out var parsed) || parsed.Major != 1)
+        {
+            throw new BundleFormatException($"The bundle version '{EntryNames.Printable(text)}' is not supported; this adapter reads version {Version}.");
+        }
+    }
+
+    private static void Extract(List<BundleEntry> entries, string destination)
+    {
+        foreach (var name in entries.Select(entry => entry.Segments[0]).Distinct(StringComparer.Ordinal))
+        {
+            if (LinkCheck.ExistsOrIsLink(Path.Combine(destination, name)))
+            {
+                throw new BundleDestinationException($"Error: '{EntryNames.Printable(Path.Combine(destination, name))}' already exists on disk, cannot overwrite while unpacking OTIOZ file.");
+            }
+        }
+
+        var temporary = Path.Combine(destination, ".otioz-extract-" + Guid.NewGuid().ToString("N") + ".tmp");
+        var guard = Path.GetFullPath(temporary) + Path.DirectorySeparatorChar;
+        Directory.CreateDirectory(temporary);
+        try
+        {
+            foreach (var entry in entries)
+            {
+                var target = Path.GetFullPath(Path.Combine(temporary, Path.Combine(entry.Segments)));
+                if (!target.StartsWith(guard, StringComparison.Ordinal))
+                {
+                    throw new BundleUnsafePathException($"Unsafe bundle path '{EntryNames.Printable(entry.FullName)}': it leaves the extraction directory.");
+                }
+
+                if (entry.IsDirectory)
+                {
+                    Directory.CreateDirectory(target);
+                    continue;
+                }
+
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                using var raw = entry.Entry.Open();
+                using var bounded = new BoundedStream(raw, entry.Entry.Length, entry.FullName, entry.Crc);
+                using var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                bounded.CopyTo(output);
+                bounded.EnsureComplete();
+            }
+
+            foreach (var name in entries.Select(entry => entry.Segments[0]).Distinct(StringComparer.Ordinal))
+            {
+                var source = Path.Combine(temporary, name);
+                var target = Path.Combine(destination, name);
+                if (Directory.Exists(source))
+                {
+                    Directory.Move(source, target);
+                }
+                else
+                {
+                    File.Move(source, target, false);
+                }
+            }
+
+            Directory.Delete(temporary);
+        }
+        catch
+        {
+            TryDeleteDirectory(temporary);
+            throw;
+        }
+    }
+
+    private static void WriteZip(string temporary, byte[] content, MediaPlan plan)
+    {
+        using var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        using (var archive = new ZipArchive(file, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            AddBytes(archive, VersionFileName, Encoding.ASCII.GetBytes(Version));
+            AddBytes(archive, ContentFileName, content);
+            foreach (var media in plan.Media)
+            {
+                var entry = archive.CreateEntry(media.EntryName, CompressionLevel.NoCompression);
+                entry.LastWriteTime = EntryTime;
+                entry.ExternalAttributes = RegularFileAttributes;
+                using var output = entry.Open();
+                CopyChecked(media, output);
+            }
+        }
+
+        file.Flush(true);
+    }
+
+    private static void AddBytes(ZipArchive archive, string name, byte[] data)
+    {
+        var entry = archive.CreateEntry(name, CompressionLevel.Optimal);
+        entry.LastWriteTime = EntryTime;
+        entry.ExternalAttributes = RegularFileAttributes;
+        using var output = entry.Open();
+        output.Write(data);
+    }
+
+    private static void CopyChecked(PlannedMedia media, Stream output)
+    {
+        using var source = new FileStream(media.SourcePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var buffer = new byte[81920];
+        long copied = 0;
+        int read;
+        while ((read = source.Read(buffer, 0, (int)Math.Min(buffer.Length, media.Length - copied + 1))) > 0)
+        {
+            copied += read;
+            if (copied > media.Length)
+            {
+                break;
+            }
+
+            output.Write(buffer, 0, read);
+        }
+
+        if (copied != media.Length)
+        {
+            throw new NotAFileOnDiskException($"The media file '{EntryNames.Printable(media.SourcePath)}' changed while it was being copied.");
+        }
+    }
+
+    private static byte[] ContentBytes(MediaPlan plan, BundleLimits limits)
+    {
+        var content = Encoding.UTF8.GetBytes(plan.Result.ToJson());
+        if (content.Length > limits.MaxEntryBytes)
+        {
+            throw new BundleLimitException(nameof(BundleLimits.MaxEntryBytes), $"{ContentFileName} is larger than {limits.MaxEntryBytes} bytes.");
+        }
+
+        return content;
+    }
+
+    private static BundleWriteResult Describe(MediaPlan plan, string? path) =>
+        new(path, plan.TotalBytes, plan.Media.Select(media => media.EntryName).ToList(), plan.Replaced);
+
+    private static void CheckDestination(string destination, bool overwrite, bool directoryBundle)
+    {
+        var parent = Path.GetDirectoryName(destination);
+        if (parent is null || !Directory.Exists(parent))
+        {
+            throw new BundleDestinationException($"Directory '{EntryNames.Printable(parent)}' does not exist, cannot create '{EntryNames.Printable(destination)}'.");
+        }
+
+        if (!LinkCheck.ExistsOrIsLink(destination))
+        {
+            return;
+        }
+
+        if (!directoryBundle && overwrite && File.Exists(destination) && !LinkCheck.IsLink(destination))
+        {
+            return;
+        }
+
+        throw new BundleDestinationException($"'{EntryNames.Printable(destination)}' exists, will not overwrite.");
+    }
+
+    private static void MoveIntoPlace(string temporary, string destination, bool overwrite)
+    {
+        try
+        {
+            File.Move(temporary, destination, overwrite);
+        }
+        catch (IOException error) when (!overwrite && LinkCheck.ExistsOrIsLink(destination))
+        {
+            throw new BundleDestinationException($"'{EntryNames.Printable(destination)}' exists, will not overwrite.", error);
+        }
+    }
+
+    private static string TemporaryName(string destination) =>
+        Path.Combine(Path.GetDirectoryName(destination)!, "." + Path.GetFileName(destination) + "." + Guid.NewGuid().ToString("N") + ".tmp");
+
+    private static void TryDeleteFile(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    private static void TryDeleteDirectory(string path)
+    {
+        try
+        {
+            Directory.Delete(path, true);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+}

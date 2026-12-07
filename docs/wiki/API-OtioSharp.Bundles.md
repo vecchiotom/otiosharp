@@ -1,0 +1,277 @@
+# Namespace OtioSharp.Bundles
+
+| Type | Kind | Summary |
+| --- | --- | --- |
+| [`BundleDestinationException`](#bundledestinationexception) | sealed class | The destination exists and would be overwritten, or its parent directory is missing. |
+| [`BundleException`](#bundleexception) | abstract class | The base type of every error the bundle adapters raise for their own reasons. |
+| [`BundleFormatException`](#bundleformatexception) | sealed class | The archive or directory is not a well formed bundle: not a zip file, no content.otio, a size that disagrees with its header, a duplicate or unexpected entry, or an unsupported version. |
+| [`BundleLimitException`](#bundlelimitexception) | sealed class | A limit of `BundleLimits` was exceeded. |
+| [`BundleLimits`](#bundlelimits) | sealed class | Limits that protect against hostile archives and runaway media sets. The shared `Default` instance is immutable; derive another with `Default with { MaxEntries = 1000 }`. |
+| [`BundleLinkException`](#bundlelinkexception) | sealed class | An archive entry or a media file is a symbolic link or another special file, which bundles never follow or create. |
+| [`BundleMediaOutsideRootException`](#bundlemediaoutsiderootexception) | sealed class | A media file lies outside every directory of `MediaRoots`. |
+| [`BundleNameCollisionException`](#bundlenamecollisionexception) | sealed class | Two different media files would get the same name inside the bundle. |
+| [`BundleReadOptions`](#bundlereadoptions) | sealed class | Options for reading a bundle. |
+| [`BundleUnsafePathException`](#bundleunsafepathexception) | sealed class | An entry name or media path would leave the bundle or cannot be used safely on every platform: absolute, with "..", a drive letter, a backslash, a control character or a reserved Windows name. |
+| [`BundleWriteOptions`](#bundlewriteoptions) | sealed class | Options for writing a bundle. Names follow the upstream adapter arguments. |
+| [`BundleWriteResult`](#bundlewriteresult) | sealed class | What a write call stored, or would store when `DryRun` is set. |
+| [`MediaReferencePolicy`](#mediareferencepolicy) | enum | How media references are treated when a bundle is written. It mirrors upstream `MediaReferencePolicy`. |
+| [`NameCollisionPolicy`](#namecollisionpolicy) | enum | What happens when two different media files have the same file name. |
+| [`NotAFileOnDiskException`](#notafileondiskexception) | sealed class | A media reference does not point at a readable local file (upstream NotAFileOnDisk), or the file changed while it was being copied. |
+| [`OtioBundle`](#otiobundle) | static class | Reads and writes OpenTimelineIO file bundles: .otioz (a zip archive) and .otiod (a directory). Both hold `content.otio`, `version.txt` (OTIOZ) and the local media in a flat `media` directory. |
+
+## `BundleDestinationException`
+
+```csharp
+public sealed class BundleDestinationException : BundleException
+```
+
+The destination exists and would be overwritten, or its parent directory is missing.
+
+### Constructors
+
+- `BundleDestinationException(string message, Exception inner = null)`
+
+
+## `BundleException`
+
+```csharp
+public abstract class BundleException : Exception
+```
+
+The base type of every error the bundle adapters raise for their own reasons.
+
+
+## `BundleFormatException`
+
+```csharp
+public sealed class BundleFormatException : BundleException
+```
+
+The archive or directory is not a well formed bundle: not a zip file, no content.otio, a size that disagrees with its header, a duplicate or unexpected entry, or an unsupported version.
+
+### Constructors
+
+- `BundleFormatException(string message, Exception inner = null)`
+
+
+## `BundleLimitException`
+
+```csharp
+public sealed class BundleLimitException : BundleException
+```
+
+A limit of `BundleLimits` was exceeded.
+
+### Constructors
+
+- `BundleLimitException(string limit, string message, Exception inner = null)`
+
+### Properties
+
+- `string Limit { get; }` - The name of the `BundleLimits` property that was exceeded.
+
+
+## `BundleLimits`
+
+```csharp
+public sealed class BundleLimits : IEquatable<BundleLimits>
+```
+
+Limits that protect against hostile archives and runaway media sets. The shared `Default` instance is immutable; derive another with `Default with { MaxEntries = 1000 }`.
+
+### Constructors
+
+- `BundleLimits()`
+
+### Properties
+
+- `static BundleLimits Default { get; }` - The limits used when a call does not pass its own: 100,000 entries, 64 GiB per entry, 256 GiB in total, a compression ratio of 100.
+- `int MaxCompressionRatio { get; init; }` - The largest ratio of uncompressed to compressed size accepted for an entry of at least 1 MiB.
+- `int MaxEntries { get; init; }` - The largest number of archive entries, or media files plus the two fixed files when writing.
+- `long MaxEntryBytes { get; init; }` - The largest uncompressed size of one entry or one media file, in bytes.
+- `long MaxTotalBytes { get; init; }` - The largest sum of uncompressed entry sizes, in bytes.
+
+
+## `BundleLinkException`
+
+```csharp
+public sealed class BundleLinkException : BundleException
+```
+
+An archive entry or a media file is a symbolic link or another special file, which bundles never follow or create.
+
+### Constructors
+
+- `BundleLinkException(string message, Exception inner = null)`
+
+
+## `BundleMediaOutsideRootException`
+
+```csharp
+public sealed class BundleMediaOutsideRootException : BundleException
+```
+
+A media file lies outside every directory of `MediaRoots`.
+
+### Constructors
+
+- `BundleMediaOutsideRootException(string message, Exception inner = null)`
+
+
+## `BundleNameCollisionException`
+
+```csharp
+public sealed class BundleNameCollisionException : BundleException
+```
+
+Two different media files would get the same name inside the bundle.
+
+### Constructors
+
+- `BundleNameCollisionException(string message, Exception inner = null)`
+
+
+## `BundleReadOptions`
+
+```csharp
+public sealed class BundleReadOptions : IEquatable<BundleReadOptions>
+```
+
+Options for reading a bundle.
+
+### Constructors
+
+- `BundleReadOptions()`
+
+### Properties
+
+- `bool AbsoluteMediaReferencePaths { get; init; }` - OTIOD only: rewrite the media references to absolute file URLs inside the bundle directory (upstream `absolute_media_reference_paths`). Default false.
+- `bool AllowUnexpectedEntries { get; init; }` - OTIOZ only: accept entries other than version.txt, content.otio and media/. They are validated like all others and extracted by `ExtractOtioz`. Default false.
+- `OtioReadOptions ContentOptions { get; init; }` - The size and depth limits applied to content.otio. Default `Default`.
+- `static BundleReadOptions Default { get; }` - The options used when a call does not pass its own.
+- `BundleLimits Limits { get; init; }` - The archive limits. Default `Default`.
+
+
+## `BundleUnsafePathException`
+
+```csharp
+public sealed class BundleUnsafePathException : BundleException
+```
+
+An entry name or media path would leave the bundle or cannot be used safely on every platform: absolute, with "..", a drive letter, a backslash, a control character or a reserved Windows name.
+
+### Constructors
+
+- `BundleUnsafePathException(string message, Exception inner = null)`
+
+
+## `BundleWriteOptions`
+
+```csharp
+public sealed class BundleWriteOptions : IEquatable<BundleWriteOptions>
+```
+
+Options for writing a bundle. Names follow the upstream adapter arguments.
+
+### Constructors
+
+- `BundleWriteOptions()`
+
+### Properties
+
+- `bool DeduplicateIdenticalFiles { get; init; }` - When true (the default), media files with identical content are stored once and every reference points at that copy.
+- `static BundleWriteOptions Default { get; }` - The options used when a call does not pass its own.
+- `bool DryRun { get; init; }` - When true, nothing is written and the result reports what would be written (upstream `dryrun`). Default false.
+- `BundleLimits Limits { get; init; }` - The archive limits applied to the media set. Default `Default`.
+- `string MediaBaseDirectory { get; init; }` - The directory that relative media paths are resolved against. Default: the current directory, as upstream.
+- `MediaReferencePolicy MediaPolicy { get; init; }` - How media references are treated. Default `ErrorIfNotFile`.
+- `IReadOnlyList<string> MediaRoots { get; init; }` - When set, only media files below one of these directories are copied; any other file throws `BundleMediaOutsideRootException`. Links below a root are never followed. Default null (no restriction).
+- `NameCollisionPolicy NameCollisions { get; init; }` - What happens when two different media files have the same name. Default `Error`.
+- `bool Overwrite { get; init; }` - OTIOZ only: replace an existing regular file at the destination. Directories are never replaced. Default false.
+
+
+## `BundleWriteResult`
+
+```csharp
+public sealed class BundleWriteResult : IEquatable<BundleWriteResult>
+```
+
+What a write call stored, or would store when `DryRun` is set.
+
+### Constructors
+
+- `BundleWriteResult(string Path, long MediaBytes, IReadOnlyList<string> MediaEntries, int ReplacedWithMissing)` - What a write call stored, or would store when `DryRun` is set.
+
+### Properties
+
+- `long MediaBytes { get; init; }` - The total size of the media files in the bundle (upstream dryrun result).
+- `IReadOnlyList<string> MediaEntries { get; init; }` - The bundle-relative names of the media files, such as "media/shot.mov".
+- `string Path { get; init; }` - The bundle path, or null for a dry run.
+- `int ReplacedWithMissing { get; init; }` - How many media references were replaced by missing references.
+
+
+## `MediaReferencePolicy`
+
+```csharp
+public enum MediaReferencePolicy
+```
+
+How media references are treated when a bundle is written. It mirrors upstream `MediaReferencePolicy`.
+
+### Values
+
+- `ErrorIfNotFile = 0` - A reference that is not an existing local file throws `NotAFileOnDiskException` (upstream ErrorIfNotFile, the default).
+- `MissingIfNotFile = 1` - A reference that is not an existing local file becomes a missing reference (upstream MissingIfNotFile).
+- `AllMissing = 2` - Every media reference becomes a missing reference and no media is copied (upstream AllMissing).
+
+
+## `NameCollisionPolicy`
+
+```csharp
+public enum NameCollisionPolicy
+```
+
+What happens when two different media files have the same file name.
+
+### Values
+
+- `Error = 0` - Throw `BundleNameCollisionException` (upstream behavior, the default).
+- `Rename = 1` - Keep the first file's name and add "-2", "-3" and so on before the extension of the others.
+
+
+## `NotAFileOnDiskException`
+
+```csharp
+public sealed class NotAFileOnDiskException : BundleException
+```
+
+A media reference does not point at a readable local file (upstream NotAFileOnDisk), or the file changed while it was being copied.
+
+### Constructors
+
+- `NotAFileOnDiskException(string message, Exception inner = null)`
+
+
+## `OtioBundle`
+
+```csharp
+public static class OtioBundle
+```
+
+Reads and writes OpenTimelineIO file bundles: .otioz (a zip archive) and .otiod (a directory). Both hold `content.otio`, `version.txt` (OTIOZ) and the local media in a flat `media` directory.
+
+### Methods
+
+- `static BundleWriteResult WriteOtiod(OtioObject timeline, string path, BundleWriteOptions options = null)` - Writes the timeline and its local media to an .otiod directory. The directory must not exist; it is built beside the destination and moved into place.
+- `static BundleWriteResult WriteOtioz(OtioObject timeline, string path, BundleWriteOptions options = null)` - Writes the timeline and its local media to an .otioz zip archive. The media references of the written copy point into `media/`; the input is not changed. The archive is built beside the destination and moved into place, so a failed write leaves nothing behind.
+- `static OtioObject ExtractOtioz(string path, string directory, BundleReadOptions options = null)` - Reads the timeline of an .otioz archive and extracts its contents into an existing directory (upstream `extract_to_directory`). Nothing is overwritten: if the media directory or any extracted name already exists, the call throws before writing.
+- `static OtioObject ReadOtiod(string directory, BundleReadOptions options = null)` - Reads the timeline of an .otiod directory. With `AbsoluteMediaReferencePaths` the media references become absolute file URLs inside the directory; a reference that is not a safe relative path throws `BundleUnsafePathException`.
+- `static OtioObject ReadOtioz(string path, BundleReadOptions options = null)` - Reads the timeline of an .otioz archive. Only content.otio is decompressed; the archive is checked against the limits and every entry name is validated first.
+
+### Fields
+
+- `const string ContentFileName = content.otio` - The name of the timeline file in a bundle.
+- `const string MediaDirectoryName = media` - The name of the media directory in a bundle.
+- `const string Version = 1.0.0` - The bundle version written to `VersionFileName`.
+- `const string VersionFileName = version.txt` - The name of the version file in an OTIOZ bundle.
+

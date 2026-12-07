@@ -18,3 +18,8 @@ The OtioSharp.Adapters.Cmx3600 package is a C# port of the cmx_3600 adapter
 (https://github.com/OpenTimelineIO/otio-cmx3600-adapter), Copyright Contributors
 to the OpenTimelineIO project, licensed under the Apache License, Version 2.0.
 Its test fixtures under tests/Parity are derived from that project's tests.
+
+The OtioSharp.Bundles package is a C# port of the otioz and otiod adapters and their file_bundle_utils
+helper module from OpenTimelineIO (https://github.com/AcademySoftwareFoundation/OpenTimelineIO),
+Copyright Contributors to the OpenTimelineIO project, licensed under the Apache License, Version 2.0.
+Its test fixtures under tests/ParityBundles are derived from that project's sample data and tests.

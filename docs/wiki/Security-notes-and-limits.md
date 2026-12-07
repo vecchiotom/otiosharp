@@ -20,6 +20,17 @@ catch (OtioException error) when (error.Code == OtioReadOptions.DocumentTooLarge
 - Objects built through the API are checked for cycles on insert. A very deep tree built in code can still exhaust the native stack when cloned or serialized.
 - A file that cannot be opened fails closed with an `OtioException` whose `Code` is `OtioReadOptions.FileOpenFailedCode`.
 
+## File bundles
+
+`OtioSharp.Bundles` reads archives that may be hostile.
+
+- Entry names are checked before anything is read or written: absolute paths, `..` segments, drive letters, alternate data streams, backslashes, control and formatting characters, reserved Windows names and names that differ only by case or Unicode normalization are refused with `BundleUnsafePathException` or `BundleFormatException`.
+- Symbolic links and special files in an archive, and linked media files, are refused with `BundleLinkException`; nothing is followed.
+- `BundleLimits` (immutable; `BundleLimits.Default` is shared and read only) caps the entry count (100,000), the size of one entry (64 GiB), the total (256 GiB) and the compression ratio (100 for entries of 1 MiB or more). The central directory is checked against the entry limit before it is parsed, zip64 included. Declared sizes and checksums are verified while reading, so a header that lies is refused.
+- `content.otio` is read with `OtioReadOptions`, so the size and depth limits of the core apply.
+- Writes and extractions go through a temporary name beside the destination and are moved into place; an existing destination is never overwritten unless `BundleWriteOptions.Overwrite` is set for an `.otioz` file.
+- `BundleWriteOptions.MediaRoots` confines which local files may be copied into a bundle.
+
 ## Native library location
 
 `OTIOSHARP_NATIVE_DIR` makes OtioSharp load the native library from the directory it names. Treat it like any other library search path and do not let untrusted users set it.

@@ -175,11 +175,12 @@ jobs:
           done
           dotnet pack src/OtioSharp/OtioSharp.csproj --configuration Release
           dotnet pack src/OtioSharp.Adapters.Cmx3600/OtioSharp.Adapters.Cmx3600.csproj --configuration Release
+          dotnet pack src/OtioSharp.Bundles/OtioSharp.Bundles.csproj --configuration Release
           ls -l artifacts/packages
       - name: Check package contents
         run: |
-          test "$(ls artifacts/packages/*.nupkg | wc -l)" = 7
-          test "$(ls artifacts/packages/*.snupkg | wc -l)" = 2
+          test "$(ls artifacts/packages/*.nupkg | wc -l)" = 8
+          test "$(ls artifacts/packages/*.snupkg | wc -l)" = 3
           for rid in win-x64 linux-x64 linux-musl-x64 linux-arm64 osx-arm64; do
             unzip -l artifacts/packages/OtioSharp.Native.$rid.*.nupkg | grep -q "runtimes/$rid/native/"
           done
@@ -191,6 +192,11 @@ jobs:
           unzip -p artifacts/packages/OtioSharp.Adapters.Cmx3600.[0-9]*.nupkg OtioSharp.Adapters.Cmx3600.nuspec > artifacts/OtioSharp.Adapters.Cmx3600.nuspec
           grep -q '<dependency id="OtioSharp" ' artifacts/OtioSharp.Adapters.Cmx3600.nuspec
           grep -E 'license|repository|readme|<version>' artifacts/OtioSharp.Adapters.Cmx3600.nuspec
+          unzip -p artifacts/packages/OtioSharp.Bundles.[0-9]*.nupkg OtioSharp.Bundles.nuspec > artifacts/OtioSharp.Bundles.nuspec
+          grep -q '<dependency id="OtioSharp" ' artifacts/OtioSharp.Bundles.nuspec
+          grep -E 'license|repository|readme|<version>' artifacts/OtioSharp.Bundles.nuspec
+          unzip -l artifacts/packages/OtioSharp.Bundles.[0-9]*.nupkg | grep -q 'README.md'
+          unzip -l artifacts/packages/OtioSharp.Bundles.[0-9]*.nupkg | grep -q 'NOTICE'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: packages
