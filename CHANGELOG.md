@@ -17,7 +17,12 @@ follow the git tags (`vX.Y.Z-preview.N`).
 - `OtioSharp.Adapters.Fcpx`: a C# port of the OpenTimelineIO `fcpx_xml` adapter that reads and
   writes FCPXML. It refuses with a named error where upstream silently drops content, and it
   bounds its input with `MaxBytes`, `MaxWork`, `MaxCopiedChars` and `MaxDistinctNames`. NTSC rates
-  are read as integers, like upstream.
+  are read as integers by default, like upstream.
+- `OtioSharp.Adapters.Fcpx`: opt-in `ExactRates` read and write options with exact 24000/1001,
+  30000/1001, 60000/1001 and 120000/1001 frame durations and no truncation of durations. The
+  default mode is unchanged.
+- A benchmark harness in `bench/` that compares OtioSharp with the Python `opentimelineio`
+  package, and a `bench` workflow that runs on manual dispatch only. No numbers are published yet.
 - `OtioSharp.Bundles`: a C# port of the `otioz` and `otiod` adapters for `.otioz` and `.otiod`
   bundles, with limits against hostile archives and media confinement through `MediaRoots`
   (`AllowAnyLocalFile` opts out). The bundle code is tested on glibc 2.31, above the glibc 2.28 floor of the native libraries.
@@ -28,6 +33,8 @@ follow the git tags (`vX.Y.Z-preview.N`).
 
 ### Changed
 
+- `OtioSharp.Adapters.Fcpx`: the default of `FcpxReadOptions.MaxAttributes` is raised from
+  1,000,000 to 3,000,000, because real exports hold 2.1 to 2.3 million attributes per 64 MiB.
 - **Breaking:** `OtioReadOptions.Default` is now an immutable shared instance with no setter, and
   the process-wide read settings are removed. Pass options on each call, or derive a copy:
   `OtioReadOptions.Default with { MaxDepth = 64 }`.
