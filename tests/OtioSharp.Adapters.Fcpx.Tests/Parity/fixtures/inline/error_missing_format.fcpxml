@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE fcpxml>
+<fcpxml version="1.8">
+<resources/>
+<project name="P"><sequence format="r1" duration="20s"><spine><asset-clip name="A" ref="r2" offset="0s" duration="4s" format="r1"/></spine></sequence></project>
+</fcpxml>

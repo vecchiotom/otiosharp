@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <RootNamespace>OtioSharp.Adapters.Fcpx</RootNamespace>
+    <PackageId>OtioSharp.Adapters.Fcpx</PackageId>
+    <Description>Final Cut Pro X (FCPXML) adapter for OtioSharp: a C# port of the OpenTimelineIO fcpx_xml adapter that reads and writes FCPXML as OtioSharp timelines, without Python.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+  <Import Project="..\..\packaging\Packaging.props" />
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="" />
+    <InternalsVisibleTo Include="OtioSharp.Adapters.Fcpx.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OtioSharp\OtioSharp.csproj" />
+  </ItemGroup>
+</Project>

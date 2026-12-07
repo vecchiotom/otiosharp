@@ -12,6 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\OtioSharp\OtioSharp.csproj" />
     <ProjectReference Include="..\..\src\OtioSharp.Adapters.Cmx3600\OtioSharp.Adapters.Cmx3600.csproj" />
+    <ProjectReference Include="..\..\src\OtioSharp.Adapters.Fcpx\OtioSharp.Adapters.Fcpx.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="simple_cut.otio" CopyToOutputDirectory="PreserveNewest" />

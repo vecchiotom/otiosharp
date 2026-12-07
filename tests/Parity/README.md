@@ -49,3 +49,10 @@ The sample data in `fixtures/`, the EDL strings and timeline builders in `regene
 under `expected/` derive from the OpenTimelineIO cmx_3600 adapter and its tests, Copyright Contributors
 to the OpenTimelineIO project, licensed under the Apache License, Version 2.0. The upstream project is
 https://github.com/OpenTimelineIO/otio-cmx3600-adapter and https://github.com/AcademySoftwareFoundation/OpenTimelineIO.
+
+## The FCPXML adapter
+
+The FCPXML port has its own parity suite next to its tests, in
+`tests/OtioSharp.Adapters.Fcpx.Tests/Parity`. It uses `opentimelineio==0.18.1` and
+`otio-fcpx-xml-adapter==1.0.0` (git tag `v1.0.0`, commit `09e76ab1505805563e1210c6f265325b9a2ce242`);
+see the README there.
