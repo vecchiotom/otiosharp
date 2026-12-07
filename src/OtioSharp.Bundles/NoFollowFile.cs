@@ -21,13 +21,14 @@ internal static class NoFollowFile
             return OpenWindows(path, roots, expected, out identity);
         }
 
-        return OpenUnix(path, roots);
+        return OpenUnix(path, roots, expected, out identity);
     }
 
-    private static FileStream? OpenUnix(string path, string[]? roots)
+    private static FileStream? OpenUnix(string path, string[]? roots, FileIdentity? expected, out FileIdentity? identity)
     {
-        var flag = UnixNoFollowFlag.Value;
-        var descriptor = UnixOpen(path, flag);
+        identity = null;
+        var layout = StatLayout.Value;
+        var descriptor = UnixOpen(path, UnixNoFollowFlag.Value | layout.BaseFlags);
         if (descriptor < 0)
         {
             var error = Marshal.GetLastSystemError();
@@ -36,7 +37,7 @@ internal static class NoFollowFile
                 return null;
             }
 
-            if (error is ErrnoLinuxLoop or ErrnoMacLoop)
+            if (error == (OperatingSystem.IsMacOS() ? ErrnoMacLoop : ErrnoLinuxLoop))
             {
                 throw new BundleLinkException($"The media file '{EntryNames.Printable(path)}' is a symbolic link, which is never followed.");
             }
@@ -47,33 +48,36 @@ internal static class NoFollowFile
         var handle = new SafeFileHandle((IntPtr)descriptor, true);
         try
         {
-            if (roots is not null && OperatingSystem.IsLinux())
+            var buffer = new byte[512];
+            if (FstatImport.Value(descriptor, buffer) != 0)
             {
-                var final = File.ResolveLinkTarget("/proc/self/fd/" + descriptor, false)?.FullName;
-                if (final is null || !roots.Any(root => IsBelow(root, final)))
+                throw new IOException($"The media file '{EntryNames.Printable(path)}' could not be inspected.");
+            }
+
+            var mode = layout.ReadMode(buffer);
+            if ((mode & 0xF000) != 0x8000)
+            {
+                handle.Dispose();
+                return null;
+            }
+
+            if (roots is not null)
+            {
+                var final = UnixFinalPath(descriptor);
+                if (!roots.Any(root => IsBelow(root, final)))
                 {
                     throw new BundleMediaOutsideRootException($"The media file '{EntryNames.Printable(path)}' is outside the allowed media roots.");
                 }
             }
 
-            var stream = new FileStream(handle, FileAccess.Read, 4096, false);
-            try
+            var found = new FileIdentity(layout.ReadDevice(buffer), layout.ReadInode(buffer));
+            if (expected is { } wanted && wanted != found)
             {
-                stream.ReadByte();
-                stream.Position = 0;
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            {
-                stream.Dispose();
-                return null;
+                throw new NotAFileOnDiskException($"The media file '{EntryNames.Printable(path)}' changed after it was checked.");
             }
 
-            return stream;
-        }
-        catch (UnauthorizedAccessException)
-        {
-            handle.Dispose();
-            return null;
+            identity = found;
+            return new FileStream(handle, FileAccess.Read, 4096, false);
         }
         catch
         {
@@ -82,11 +86,49 @@ internal static class NoFollowFile
         }
     }
 
+    private static string UnixFinalPath(int descriptor)
+    {
+        if (OperatingSystem.IsLinux())
+        {
+            return File.ResolveLinkTarget("/proc/self/fd/" + descriptor, false)?.FullName
+                ?? throw new IOException("The final path of a media file could not be determined.");
+        }
+
+        var buffer = new byte[1024];
+        if (FcntlImport.Value(descriptor, 50, 0, 0, 0, 0, 0, 0, buffer) != 0)
+        {
+            throw new IOException("The final path of a media file could not be determined.");
+        }
+
+        return System.Text.Encoding.UTF8.GetString(buffer, 0, Array.IndexOf(buffer, (byte)0));
+    }
+
+    private sealed record StatLayoutInfo(int BaseFlags, Func<byte[], int> ReadMode, Func<byte[], long> ReadDevice, Func<byte[], long> ReadInode);
+
+    private static readonly Lazy<StatLayoutInfo> StatLayout = new(() =>
+    {
+        var arm = RuntimeInformation.ProcessArchitecture == Architecture.Arm64;
+        var x64 = RuntimeInformation.ProcessArchitecture == Architecture.X64;
+        if (OperatingSystem.IsLinux() && (arm || x64))
+        {
+            var modeOffset = arm ? 16 : 24;
+            return new StatLayoutInfo(0x800 | 0x80000, buffer => BitConverter.ToInt32(buffer, modeOffset), buffer => BitConverter.ToInt64(buffer, 0), buffer => BitConverter.ToInt64(buffer, 8));
+        }
+
+        if (OperatingSystem.IsMacOS() && arm)
+        {
+            return new StatLayoutInfo(0x4 | 0x1000000, buffer => BitConverter.ToUInt16(buffer, 4), buffer => BitConverter.ToInt32(buffer, 0), buffer => BitConverter.ToInt64(buffer, 8));
+        }
+
+        throw new BundleLinkException("This platform cannot check media files by handle, so media cannot be copied safely.");
+    });
+
     private static bool IsBelow(string root, string path) =>
         path.StartsWith(Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar, StringComparison.Ordinal);
 
     private static int FindUnixNoFollowFlag()
     {
+        var baseFlags = StatLayout.Value.BaseFlags;
         var directory = Path.Combine(Path.GetTempPath(), "otio-nofollow-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         try
@@ -98,14 +140,14 @@ internal static class NoFollowFile
             var candidates = OperatingSystem.IsMacOS() ? new[] { 0x100 } : new[] { 0x20000, 0x8000 };
             foreach (var candidate in candidates)
             {
-                var viaLink = UnixOpen(link, candidate);
+                var viaLink = UnixOpen(link, candidate | baseFlags);
                 if (viaLink >= 0)
                 {
                     UnixClose(viaLink);
                     continue;
                 }
 
-                var viaFile = UnixOpen(file, candidate);
+                var viaFile = UnixOpen(file, candidate | baseFlags);
                 if (viaFile >= 0)
                 {
                     UnixClose(viaFile);
@@ -127,10 +169,30 @@ internal static class NoFollowFile
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int CloseFunction(int descriptor);
 
-    private static readonly Lazy<OpenFunction> OpenImport = new(() => Marshal.GetDelegateForFunctionPointer<OpenFunction>(NativeLibrary.GetExport(NativeLibrary.GetMainProgramHandle(), "open")));
-    private static readonly Lazy<CloseFunction> CloseImport = new(() => Marshal.GetDelegateForFunctionPointer<CloseFunction>(NativeLibrary.GetExport(NativeLibrary.GetMainProgramHandle(), "close")));
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int FstatFunction(int descriptor, [Out] byte[] buffer);
 
-    private static int UnixOpen(string path, int noFollow) => OpenImport.Value(path, noFollow);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int FcntlFunction(int descriptor, int command, long a2, long a3, long a4, long a5, long a6, long a7, [Out] byte[] buffer);
+
+    private static T Import<T>(string name)
+        where T : Delegate
+    {
+        if (!NativeLibrary.TryGetExport(NativeLibrary.GetMainProgramHandle(), name, out var export)
+            && !NativeLibrary.TryGetExport(NativeLibrary.Load(OperatingSystem.IsMacOS() ? "libSystem.dylib" : "libc", typeof(NoFollowFile).Assembly, null), name, out export))
+        {
+            throw new BundleLinkException($"This platform does not provide '{name}', so media cannot be copied safely.");
+        }
+
+        return Marshal.GetDelegateForFunctionPointer<T>(export);
+    }
+
+    private static readonly Lazy<OpenFunction> OpenImport = new(() => Import<OpenFunction>("open"));
+    private static readonly Lazy<CloseFunction> CloseImport = new(() => Import<CloseFunction>("close"));
+    private static readonly Lazy<FstatFunction> FstatImport = new(() => Import<FstatFunction>("fstat"));
+    private static readonly Lazy<FcntlFunction> FcntlImport = new(() => Import<FcntlFunction>("fcntl"));
+
+    private static int UnixOpen(string path, int flags) => OpenImport.Value(path, flags);
 
     private static void UnixClose(int descriptor) => CloseImport.Value(descriptor);
 
@@ -170,11 +232,6 @@ internal static class NoFollowFile
             }
 
             var found = new FileIdentity(info.VolumeSerialNumber, ((long)info.FileIndexHigh << 32) | info.FileIndexLow);
-            if (expected is { } wanted && wanted != found)
-            {
-                throw new NotAFileOnDiskException($"The media file '{EntryNames.Printable(path)}' changed after it was checked.");
-            }
-
             if (roots is not null)
             {
                 var final = FinalPath(handle);
@@ -182,6 +239,11 @@ internal static class NoFollowFile
                 {
                     throw new BundleMediaOutsideRootException($"The media file '{EntryNames.Printable(path)}' is outside the allowed media roots.");
                 }
+            }
+
+            if (expected is { } wanted && wanted != found)
+            {
+                throw new NotAFileOnDiskException($"The media file '{EntryNames.Printable(path)}' changed after it was checked.");
             }
 
             identity = found;

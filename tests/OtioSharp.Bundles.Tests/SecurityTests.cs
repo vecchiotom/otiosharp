@@ -449,13 +449,8 @@ public class SecurityTests
     }
 
     [Fact]
-    public void AFileSwappedForAnotherFileBetweenPlanAndCopyIsRefusedOnWindows()
+    public void AFileSwappedForAnotherFileBetweenPlanAndCopyIsRefused()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         using var sandbox = new Sandbox();
         var media = sandbox.Combine("shot.png");
         File.Copy(Path.Combine(Fixtures.Directory_, Fixtures.Dark), media);
@@ -466,14 +461,75 @@ public class SecurityTests
             {
                 if (++opens == 2 && path == media)
                 {
-                    File.Delete(media);
-                    File.Copy(Path.Combine(Fixtures.Directory_, Fixtures.Light), media);
+                    File.Copy(Path.Combine(Fixtures.Directory_, Fixtures.Light), media + ".new");
+                    File.Move(media + ".new", media, true);
                 }
             },
         };
         Assert.Throws<NotAFileOnDiskException>(() => OtioBundle.WriteOtioz(Fixtures.TimelineWith(MediaUrls.FileUrl(media)), sandbox.Combine("out.otioz"), options));
         Assert.False(File.Exists(sandbox.Combine("out.otioz")));
     }
+
+    [Fact]
+    public void ANamedPipeIsRefusedWithoutBlocking()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var sandbox = new Sandbox();
+        var pipe = sandbox.Combine("pipe.mov");
+        var export = System.Runtime.InteropServices.NativeLibrary.GetExport(System.Runtime.InteropServices.NativeLibrary.GetMainProgramHandle(), "mkfifo");
+        var made = System.Runtime.InteropServices.Marshal.GetDelegateForFunctionPointer<MakeFifoFunction>(export)(pipe, 0x1A4);
+        Assert.Equal(0, made);
+        Bounded.Run(() => Assert.Throws<NotAFileOnDiskException>(() => OtioBundle.WriteOtioz(Fixtures.TimelineWith(MediaUrls.FileUrl(pipe)), sandbox.Combine("out.otioz"), Fixtures.Options())));
+        var written = Bounded.Run(() => OtioBundle.WriteOtioz(Fixtures.TimelineWith(MediaUrls.FileUrl(pipe)), sandbox.Combine("missing.otioz"), Fixtures.Options(MediaReferencePolicy.MissingIfNotFile)));
+        Assert.Empty(written.MediaEntries);
+    }
+
+    [Fact]
+    public void AParentDirectoryReplacedByALinkBetweenPlanAndCopyEscapesNothing()
+    {
+        using var sandbox = new Sandbox();
+        var root = sandbox.NewDirectory("root");
+        var inner = Path.Combine(root, "sub");
+        Directory.CreateDirectory(inner);
+        var media = Path.Combine(inner, Fixtures.Dark);
+        File.Copy(Path.Combine(Fixtures.Directory_, Fixtures.Dark), media);
+        var outside = sandbox.NewDirectory("outside");
+        File.Copy(Path.Combine(Fixtures.Directory_, Fixtures.Dark), Path.Combine(outside, Fixtures.Dark));
+        var swapped = false;
+        var options = Fixtures.Options() with
+        {
+            MediaRoots = [root],
+            BeforeOpen = path =>
+            {
+                if (path == media && !swapped && File.Exists(media) && ++Counter.Value == 2)
+                {
+                    Directory.Move(inner, inner + ".old");
+                    swapped = TryLink(inner, outside);
+                }
+            },
+        };
+        Counter.Value = 0;
+        if (!TryLink(sandbox.Combine("probe"), outside))
+        {
+            return;
+        }
+
+        Assert.Throws<BundleMediaOutsideRootException>(() => OtioBundle.WriteOtioz(Fixtures.TimelineWith(MediaUrls.FileUrl(media)), sandbox.Combine("out.otioz"), options));
+        Assert.False(File.Exists(sandbox.Combine("out.otioz")));
+    }
+
+    private static class Counter
+    {
+        [ThreadStatic]
+        internal static int Value;
+    }
+
+    [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.Cdecl)]
+    private delegate int MakeFifoFunction([System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.LPUTF8Str)] string path, int mode);
 
     [Fact]
     public void HardLinkedAndRegularMediaAreAccepted()
