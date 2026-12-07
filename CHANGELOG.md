@@ -5,14 +5,24 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow the git tags (`vX.Y.Z-preview.N`).
 
+## [Unreleased]
+
 ## [0.1.0-preview.2]
 
 ### Added
 
 - `OtioSharp.Adapters.Cmx3600`: a C# port of the OpenTimelineIO `cmx_3600` adapter that reads and
   writes CMX 3600 EDL text, with a parity suite against the Python adapter.
+- `OtioSharp.Adapters.Fcpx`: a C# port of the OpenTimelineIO `fcpx_xml` adapter that reads and
+  writes FCPXML. It refuses with a named error where upstream silently drops content, and it
+  bounds its input with `MaxBytes`, `MaxWork`, `MaxCopiedChars` and `MaxDistinctNames`. NTSC rates
+  are read as integers, like upstream.
+- `OtioSharp.Bundles`: a C# port of the `otioz` and `otiod` adapters for `.otioz` and `.otiod`
+  bundles, with limits against hostile archives and media confinement through `MediaRoots`
+  (`AllowAnyLocalFile` opts out). The native libraries target a glibc 2.28 floor, tested on 2.31.
 - Read limits for EDL input: `MaxBytes` caps the input size and `MaxEvents` caps the event count.
-- README examples, a sample project and a generated wiki that is synced by a workflow.
+- README examples, a sample project, and a generated wiki with an API reference that is synced by
+  a workflow.
 - XML documentation for the public API.
 
 ### Changed
@@ -38,5 +48,6 @@ follow the git tags (`vX.Y.Z-preview.N`).
 - Files are read once under a size limit, and the same buffer is checked for depth and parsed.
   A file that cannot be opened fails closed, and read limits are validated.
 
+[Unreleased]: https://github.com/vecchiotom/otiosharp/compare/v0.1.0-preview.1...HEAD
 [0.1.0-preview.2]: https://github.com/vecchiotom/otiosharp/compare/v0.1.0-preview.1...v0.1.0-preview.2
 [0.1.0-preview.1]: https://github.com/vecchiotom/otiosharp/releases/tag/v0.1.0-preview.1

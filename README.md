@@ -16,6 +16,14 @@ OpenTimelineIO project. See `NOTICE`.
 `OtioSharp` depends on one native runtime package per platform (`OtioSharp.Native.<rid>`), so the
 right library is restored automatically. Packages are currently published as `0.1.0-preview.N`.
 
+| Package | Contents |
+|---|---|
+| `OtioSharp` | Object model and readers and writers for `.otio` |
+| `OtioSharp.Native.<rid>` | Native library for `win-x64`, `linux-x64`, `linux-musl-x64`, `linux-arm64`, `osx-arm64` |
+| `OtioSharp.Adapters.Cmx3600` | CMX 3600 EDL adapter |
+| `OtioSharp.Adapters.Fcpx` | FCPXML adapter |
+| `OtioSharp.Bundles` | `.otioz` and `.otiod` bundles |
+
 ## Example usage
 
 Install the package. It restores the native library for your platform.
@@ -130,7 +138,7 @@ and the local media it references into a zip archive (`.otioz`) or a directory (
 back, with no Python. The archive reader treats every file as hostile: it refuses path traversal,
 links, zip bombs and oversized entries, and it never fetches a URL.
 
-    dotnet add package OtioSharp.Bundles
+    dotnet add package OtioSharp.Bundles --prerelease
 
 ```csharp readme:bundles
 var work = Directory.CreateTempSubdirectory("otio-bundle-");
@@ -224,7 +232,7 @@ Apache-2.0. See `LICENSE` and `NOTICE`.
 Final Cut Pro X FCPXML (resources, spine, gaps, compound clips, connected clips as stacked tracks, markers)
 as OtioSharp objects, with no Python.
 
-    dotnet add package OtioSharp.Adapters.Fcpx
+    dotnet add package OtioSharp.Adapters.Fcpx --prerelease
 
 ```csharp readme:fcpx
 using var timeline = new Timeline { Name = "my cut" };

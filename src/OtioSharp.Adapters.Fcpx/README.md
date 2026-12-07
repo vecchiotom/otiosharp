@@ -4,7 +4,7 @@ A Final Cut Pro X (FCPXML) adapter for [OtioSharp](https://github.com/vecchiotom
 function-by-function C# port of the OpenTimelineIO `fcpx_xml` adapter. It reads FCPXML into OtioSharp
 objects and writes a timeline back to FCPXML, with no Python and no extra native install.
 
-    dotnet add package OtioSharp.Adapters.Fcpx
+    dotnet add package OtioSharp.Adapters.Fcpx --prerelease
 
 ```csharp
 using OtioSharp.Adapters.Fcpx;
