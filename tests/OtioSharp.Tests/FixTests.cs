@@ -227,19 +227,38 @@ public unsafe class FixTests
     }
 
     [Fact]
-    public void The_default_limits_can_be_replaced_globally()
+    public void The_default_limits_are_immutable_and_per_call_options_never_leak()
     {
-        var original = OtioReadOptions.Default;
-        try
-        {
-            OtioReadOptions.Default = new OtioReadOptions { MaxDepth = 2 };
+        Assert.Same(OtioReadOptions.Default, OtioReadOptions.Default);
+        Assert.Null(typeof(OtioReadOptions).GetProperty(nameof(OtioReadOptions.Default))!.SetMethod);
+        var derived = OtioReadOptions.Default with { MaxDepth = 2 };
+        Assert.Equal(256, OtioReadOptions.Default.MaxDepth);
+        Assert.Equal(2, derived.MaxDepth);
 
-            Assert.Equal(OtioReadOptions.NestingTooDeepCode, Assert.Throws<OtioException>(() => OtioObject.ReadString("[[[1]]]")).Code);
-        }
-        finally
+        var tight = new OtioReadOptions { MaxDepth = 2 };
+        var loose = new OtioReadOptions { MaxDepth = 64 };
+        Parallel.For(0, 200, index =>
         {
-            OtioReadOptions.Default = original;
-        }
+            Assert.Equal(OtioReadOptions.NestingTooDeepCode, Assert.Throws<OtioException>(() => OtioObject.ReadString("[[[1]]]", tight)).Code);
+            Assert.Equal(OtioReadOptions.NestingTooDeepCode, Assert.Throws<OtioException>(() => OtioObject.ReadString("[[[1]]]", derived)).Code);
+            Assert.Throws<OtioException>(() => OtioObject.ReadString("[[[1]]]", loose));
+            using var clip = new Clip();
+            clip.Metadata["a"] = new Dictionary<string, object?> { ["b"] = new List<object?> { new Dictionary<string, object?> { ["c"] = 1L } } };
+        });
+    }
+
+    [Fact]
+    public void The_library_exposes_no_settable_static_state()
+    {
+        var offenders = typeof(OtioObject).Assembly.GetExportedTypes()
+            .SelectMany(type => type.GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static))
+            .Where(property => property.SetMethod is { IsPublic: true } setter && !setter.ReturnParameter.GetRequiredCustomModifiers().Any(modifier => modifier.Name == "IsExternalInit"))
+            .Select(property => property.DeclaringType!.Name + "." + property.Name);
+        Assert.Empty(offenders);
+        var fields = typeof(OtioObject).Assembly.GetExportedTypes()
+            .SelectMany(type => type.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static))
+            .Where(field => !field.IsInitOnly && !field.IsLiteral);
+        Assert.Empty(fields);
     }
 
     [Fact]

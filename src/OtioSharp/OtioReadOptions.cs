@@ -10,17 +10,16 @@ public sealed record OtioReadOptions
     public const int FileOpenFailedCode = 1007;
     public const int MaxSupportedDepth = 1024;
 
-    private readonly int maxDepth = 256;
+    private readonly int maxDepth = DefaultMaxDepth;
     private readonly long maxBytes = 64L * 1024 * 1024;
 
-    private static OtioReadOptions current = new();
+    /// <summary>The nesting depth accepted by <see cref="Default"/>, and by metadata conversion.</summary>
+    public const int DefaultMaxDepth = 256;
 
-    /// <summary>The options used when a read call does not pass its own. Defaults to 256 levels and 64 MiB.</summary>
-    public static OtioReadOptions Default
-    {
-        get => Volatile.Read(ref current);
-        set => Volatile.Write(ref current, value ?? throw new ArgumentNullException(nameof(value)));
-    }
+    private static readonly OtioReadOptions SharedDefault = new();
+
+    /// <summary>The options used when a read call does not pass its own: 256 levels and 64 MiB. It is an immutable shared instance; pass a different <see cref="OtioReadOptions"/> to a call, or derive one with <c>Default with { MaxDepth = 64 }</c>.</summary>
+    public static OtioReadOptions Default => SharedDefault;
 
     /// <summary>The deepest object and array nesting accepted.</summary>
     public int MaxDepth

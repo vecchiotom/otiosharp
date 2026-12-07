@@ -62,7 +62,8 @@ Managed targets: `net8.0` and `net10.0`. The C++ runtime is linked statically on
 
 - Parsing untrusted `.otio` input: `OtioObject.ReadFile`, `ReadString` and `ReadStream` read the
   content once, bounded by `OtioReadOptions` (default 256 nesting levels and 64 MiB; change it per
-  call or through `OtioReadOptions.Default`), check size and depth, and parse that same content.
+  call by passing your own `OtioReadOptions`; `OtioReadOptions.Default` is an immutable shared instance
+  and there is no process-wide setting), check size and depth, and parse that same content.
   The native parser has its own guard and refuses text nested deeper than 1024 levels. The
   remaining caveat is a very deep tree built in code, which can still exhaust the native stack
   when cloned or serialized. See "Behavior notes" above.
@@ -96,7 +97,7 @@ Packing needs the native library for every RID under `runtimes/<rid>/native` (CI
 ## Behavior notes
 
 - Threading: the OpenTimelineIO object graph is not thread-safe. The native shim serializes every entry point (including release on the finalizer thread) with one process-wide lock, which makes concurrent use of independent objects safe, but a graph shared between threads still needs the caller's own synchronization.
-- Untrusted input: `OtioObject.ReadFile` and `ReadString` check size and nesting depth before parsing (`OtioReadOptions`, default 256 levels and 64 MiB; change per call or through `OtioReadOptions.Default`). The native parser also refuses text nested deeper than 1024 levels. Objects built through the API are checked for cycles on insert, but very deep trees built in code can still exhaust the native stack when cloned or serialized.
+- Untrusted input: `OtioObject.ReadFile` and `ReadString` check size and nesting depth before parsing (`OtioReadOptions`, default 256 levels and 64 MiB; change per call by passing your own `OtioReadOptions`; there is no process-wide setting). The native parser also refuses text nested deeper than 1024 levels. Objects built through the API are checked for cycles on insert, but very deep trees built in code can still exhaust the native stack when cloned or serialized.
 - Equality: `RationalTime` and `TimeRange` compare like opentime (values rescaled across rates, ranges within 1/384000 s). `GetHashCode` for `RationalTime` rounds to microseconds, and for `TimeRange` it is constant.
 - Metadata: dictionaries are read and written whole as JSON on each access, so each write is a read-modify-write. Values that are OpenTimelineIO objects cannot be stored. NaN and infinities round trip. The strings `@@otio-nan`, `@@otio-inf` and `@@otio-ninf` are reserved.
 - Native library mismatch: the ABI version is checked when the native library first loads. A mismatch surfaces as a `TypeInitializationException` wrapping an `OtioException`, for the rest of the process.
