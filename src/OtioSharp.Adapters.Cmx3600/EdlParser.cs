@@ -1,13 +1,8 @@
-using System.Numerics;
-using System.Text.RegularExpressions;
 
 namespace OtioSharp.Adapters.Cmx3600;
 
 internal sealed class EdlParser
 {
-    private static readonly Regex SpeedEffectPattern =
-        new(@"^(?<name>.*?)\s*(?<speed>-?[0-9\.]*)\s*(?<tc>[0-9:]{11})$", RegexOptions.CultureInvariant);
-
     private static readonly Dictionary<string, string[]> ChannelMap = new()
     {
         ["A"] = ["A1"],
@@ -29,7 +24,18 @@ internal sealed class EdlParser
 
     internal Timeline Timeline { get; }
 
-    private static BigInteger LeadingNumber(string line) => PyCompat.ParseDigits(Regex.Match(line, @"^\d+").Value);
+    private static long LeadingNumber(string line)
+    {
+        var length = 0;
+        while (length < line.Length && PyCompat.IsAsciiDigit(line[length]))
+        {
+            length++;
+        }
+
+        return PyCompat.ParseAsciiNumber(line[..length], "event number");
+    }
+
+    private static bool StartsWithDigit(string line) => line.Length > 0 && PyCompat.IsAsciiDigit(line[0]);
 
     private void AddClip(string line, List<string> comments, double rate, string? transitionLine = null)
     {
@@ -156,8 +162,26 @@ internal sealed class EdlParser
 
     private static double ParseSpeed(string motion)
     {
-        var match = SpeedEffectPattern.Match(motion);
-        if (!match.Success || !PyCompat.TryParseFloat(match.Groups["speed"].Value, out var speed))
+        var text = motion.TrimEnd();
+        var timecodeStart = text.Length - 11;
+        if (timecodeStart < 0 || !text[timecodeStart..].All(character => character is (>= '0' and <= '9') or ':'))
+        {
+            throw new EdlParseException($"Cannot read the playback speed from the M2 comment: {motion}");
+        }
+
+        var beforeTimecode = text[..timecodeStart].TrimEnd();
+        var speedStart = beforeTimecode.Length;
+        while (speedStart > 0 && (beforeTimecode[speedStart - 1] is (>= '0' and <= '9') or '.'))
+        {
+            speedStart--;
+        }
+
+        if (speedStart > 0 && beforeTimecode[speedStart - 1] == '-')
+        {
+            speedStart--;
+        }
+
+        if (!PyCompat.TryParseFloat(beforeTimecode[speedStart..], out var speed))
         {
             throw new EdlParseException($"Cannot read the playback speed from the M2 comment: {motion}");
         }
@@ -183,21 +207,12 @@ internal sealed class EdlParser
         return trackNames.Select(name => tracksByName[name]).ToList();
     }
 
-    private static string PopLine(List<string> lines, string context)
-    {
-        if (lines.Count == 0)
-        {
-            throw new EdlParseException($"Unexpected end of the EDL after {context}.");
-        }
-
-        var line = lines[0];
-        lines.RemoveAt(0);
-        return line;
-    }
+    private static string PopLine(LineQueue lines, string context) =>
+        lines.Count == 0 ? throw new EdlParseException($"Unexpected end of the EDL after {context}.") : lines.Pop();
 
     private void ParseEdl(string edl, double rate)
     {
-        var lines = PyCompat.SplitLines(edl).Select(line => line.Trim()).Where(line => line.Length > 0).ToList();
+        var lines = new LineQueue(PyCompat.SplitLines(edl).Select(line => line.Trim()).Where(line => line.Length > 0));
 
         while (lines.Count > 0)
         {
@@ -214,7 +229,7 @@ internal sealed class EdlParser
             {
                 ParseSplit(line, lines, rate);
             }
-            else if (char.IsDigit(line[0]))
+            else if (StartsWithDigit(line))
             {
                 ParseEvent(line, lines, rate);
             }
@@ -234,7 +249,7 @@ internal sealed class EdlParser
         }
     }
 
-    private void ParseSplit(string line, List<string> lines, double rate)
+    private void ParseSplit(string line, LineQueue lines, double rate)
     {
         var audioDelay = line.Contains("AUDIO DELAY", StringComparison.Ordinal);
         var videoDelay = line.Contains("VIDEO DELAY", StringComparison.Ordinal);
@@ -251,7 +266,7 @@ internal sealed class EdlParser
         var firstLine = PopLine(lines, "SPLIT");
         var secondLine = PopLine(lines, "SPLIT");
         var comments = new List<string>();
-        while (lines.Count > 0 && Regex.IsMatch(lines[0], @"^\D"))
+        while (lines.Count > 0 && !StartsWithDigit(lines.Peek()))
         {
             comments.Add(PopLine(lines, "SPLIT"));
         }
@@ -260,27 +275,22 @@ internal sealed class EdlParser
         AddClip(secondLine, comments, rate);
     }
 
-    private void ParseEvent(string line, List<string> lines, double rate)
+    private void ParseEvent(string line, LineQueue lines, double rate)
     {
         string? transitionLine = null;
         var comments = new List<string>();
-        if (!Regex.IsMatch(line, @"^\d+"))
-        {
-            throw new EdlParseException($"Cannot read the event number in: {line}");
-        }
-
         var eventId = LeadingNumber(line);
         while (lines.Count > 0)
         {
-            if (!Regex.IsMatch(lines[0], @"^\d+"))
+            if (!StartsWithDigit(lines.Peek()))
             {
                 comments.Add(PopLine(lines, "the event"));
             }
-            else if (LeadingNumber(lines[0]) == eventId)
+            else if (LeadingNumber(lines.Peek()) == eventId)
             {
                 if (transitionLine is not null)
                 {
-                    throw new EdlParseException($"Invalid transition {lines[0]}");
+                    throw new EdlParseException($"Invalid transition {lines.Peek()}");
                 }
 
                 transitionLine = PopLine(lines, "the event");
@@ -293,4 +303,28 @@ internal sealed class EdlParser
 
         AddClip(line, comments, rate, transitionLine);
     }
+}
+
+internal sealed class LineQueue
+{
+    private readonly List<string> items;
+    private int next;
+
+    internal LineQueue(IEnumerable<string> lines)
+    {
+        items = lines.ToList();
+        foreach (var line in items)
+        {
+            if (line.Length > PyCompat.MaxLineLength)
+            {
+                throw new EdlParseException($"A line is longer than {PyCompat.MaxLineLength} characters.");
+            }
+        }
+    }
+
+    internal int Count => items.Count - next;
+
+    internal string Peek() => items[next];
+
+    internal string Pop() => items[next++];
 }

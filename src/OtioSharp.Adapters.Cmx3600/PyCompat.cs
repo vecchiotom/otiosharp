@@ -1,5 +1,5 @@
 using System.Globalization;
-using System.Numerics;
+using System.Text.RegularExpressions;
 using System.Text;
 
 namespace OtioSharp.Adapters.Cmx3600;
@@ -70,21 +70,40 @@ internal static class PyCompat
         return sign + digits.PadLeft(Math.Max(0, width - sign.Length), '0');
     }
 
-    internal static BigInteger ParseDigits(string text)
-    {
-        var builder = new StringBuilder(text.Length);
-        foreach (var character in text)
-        {
-            var digit = CharUnicodeInfo.GetDecimalDigitValue(character);
-            if (digit < 0)
-            {
-                throw new FormatException($"'{text}' is not a number.");
-            }
+    internal static Regex Compile(string pattern) =>
+        new(pattern, RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
-            builder.Append((char)('0' + digit));
+    internal static long ParseAsciiNumber(string digits, string what)
+    {
+        if (digits.Length == 0 || digits.Length > MaxNumberDigits || !digits.All(character => character is >= '0' and <= '9'))
+        {
+            throw new EdlParseException($"The {what} must be at most {MaxNumberDigits} ASCII digits.");
         }
 
-        return BigInteger.Parse(builder.ToString(), CultureInfo.InvariantCulture);
+        return long.Parse(digits, CultureInfo.InvariantCulture);
+    }
+
+    internal const int MaxNumberDigits = 18;
+
+    internal const int MaxLineLength = 8192;
+
+    internal static bool IsAsciiDigit(char character) => character is >= '0' and <= '9';
+
+    internal static void RejectLineBreaks(string? value, string field)
+    {
+        if (value is null)
+        {
+            return;
+        }
+
+        foreach (var character in value)
+        {
+            if (character is '\r' or '\n' or '\u0085' or '\u2028' or '\u2029' || char.IsControl(character))
+            {
+                throw new EdlNotSupportedException(
+                    $"The {field} contains a line break or control character (U+{(int)character:X4}) that would corrupt the EDL.");
+            }
+        }
     }
 
     internal static bool TryParseFloat(string text, out double value) =>

@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace OtioSharp.Adapters.Cmx3600;
 
@@ -15,7 +16,14 @@ public static class Cmx3600
             throw new ArgumentOutOfRangeException(nameof(options), effective.Rate, "The rate must be a positive finite number.");
         }
 
-        return new EdlParser(edl, effective.Rate, effective.IgnoreTimecodeMismatch).Timeline;
+        try
+        {
+            return new EdlParser(edl, effective.Rate, effective.IgnoreTimecodeMismatch).Timeline;
+        }
+        catch (RegexMatchTimeoutException error)
+        {
+            throw new EdlParseException("A line took too long to match and was refused.", error);
+        }
     }
 
     /// <summary>Reads an EDL file, decoded as UTF-8 (a byte order mark selects the matching encoding).</summary>
@@ -48,7 +56,14 @@ public static class Cmx3600
         }
 
         var copy = (Timeline)timeline.Clone();
-        return EdlWriter.Write(copy, effective);
+        try
+        {
+            return EdlWriter.Write(copy, effective);
+        }
+        catch (RegexMatchTimeoutException error)
+        {
+            throw new EdlNotSupportedException("A value took too long to match and was refused.", error);
+        }
     }
 
     /// <summary>Writes the timeline as EDL text to a file, encoded as UTF-8 without a byte order mark.</summary>

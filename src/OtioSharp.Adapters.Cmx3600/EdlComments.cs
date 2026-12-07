@@ -4,9 +4,9 @@ namespace OtioSharp.Adapters.Cmx3600;
 
 internal static class EdlComments
 {
-    private static readonly Regex ExtensionPattern = new(@"([.][a-zA-Z]+)$", RegexOptions.CultureInvariant);
+    private static readonly Regex ExtensionPattern = PyCompat.Compile(@"([.][a-zA-Z]+)$");
 
-    private static readonly Regex InvalidReelCharacters = new(@"[^ a-zA-Z0-9]+", RegexOptions.CultureInvariant);
+    private static readonly Regex InvalidReelCharacters = PyCompat.Compile(@"[^ a-zA-Z0-9]+");
 
     internal static IDictionary<string, object?>? Cmx3600Metadata(Item item)
     {
@@ -62,7 +62,9 @@ internal static class EdlComments
         var clip = (Clip)item;
         if (Cmx3600Metadata(clip) is { } cmx && cmx.TryGetValue("reel", out var storedReel) && PyCompat.IsTruthy(storedReel))
         {
-            return PyCompat.FormatValue(storedReel);
+            var stored = PyCompat.FormatValue(storedReel);
+            PyCompat.RejectLineBreaks(stored, "reel name");
+            return stored;
         }
 
         var reelSource = clip.Name.Length > 0 ? clip.Name : "AX";
@@ -99,6 +101,7 @@ internal static class EdlComments
             }
         }
 
+        PyCompat.RejectLineBreaks(reel, "reel name");
         return reel;
     }
 
@@ -110,6 +113,7 @@ internal static class EdlComments
             return lines;
         }
 
+        PyCompat.RejectLineBreaks(clip.Name, "clip name");
         string? url = null;
         var suffix = string.Empty;
         var timingEffect = RelevantTimingEffect(clip);
@@ -146,6 +150,8 @@ internal static class EdlComments
             url = clip.Name;
         }
 
+        PyCompat.RejectLineBreaks(url, "media url");
+        PyCompat.RejectLineBreaks(clip.Name, "clip name");
         if (timingEffect is not null)
         {
             lines.Add(
@@ -207,7 +213,9 @@ internal static class EdlComments
         {
             foreach (var comment in list)
             {
-                lines.Add("* " + PyCompat.FormatValue(comment));
+                var text = PyCompat.FormatValue(comment);
+                PyCompat.RejectLineBreaks(text, "comment");
+                lines.Add("* " + text);
             }
         }
 
@@ -230,12 +238,15 @@ internal static class EdlComments
             var sop = ascSop as IDictionary<string, object?>
                 ?? throw new EdlNotSupportedException($"The asc_sop metadata of '{clip.Name}' must be a dictionary.");
             var values = new[] { "slope", "offset", "power" }.SelectMany(key => Triple(sop, key, clip.Name)).ToList();
+            values.ForEach(value => PyCompat.RejectLineBreaks(value, "ASC_SOP value"));
             lines.Add($"*ASC_SOP ({values[0]} {values[1]} {values[2]}) ({values[3]} {values[4]} {values[5]}) ({values[6]} {values[7]} {values[8]})");
         }
 
         if (PyCompat.IsTruthy(ascSat))
         {
-            lines.Add("*ASC_SAT " + PyCompat.FormatValue(ascSat));
+            var saturation = PyCompat.FormatValue(ascSat);
+            PyCompat.RejectLineBreaks(saturation, "ASC_SAT value");
+            lines.Add("*ASC_SAT " + saturation);
         }
     }
 
@@ -264,6 +275,8 @@ internal static class EdlComments
                 color = PyCompat.FormatValue(storedColor).ToUpperInvariant();
             }
 
+            PyCompat.RejectLineBreaks(color, "marker color");
+            PyCompat.RejectLineBreaks(marker.Name, "marker name");
             lines.Add($"* LOC: {timecode} {color.PadRight(7)} {marker.Name.ToUpperInvariant()}");
         }
     }

@@ -237,6 +237,7 @@ internal static class EdlWriter
             }
         }
 
+        PyCompat.RejectLineBreaks(title, "timeline name");
         var content = new System.Text.StringBuilder();
         if (title.Length > 0)
         {

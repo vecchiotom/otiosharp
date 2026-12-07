@@ -5,17 +5,14 @@ namespace OtioSharp.Adapters.Cmx3600;
 
 internal sealed class ClipHandler
 {
-    private static readonly Regex ImageSequencePattern =
-        new(@".*\.(?<range>\[(?<start>[0-9]+)-(?<end>[0-9]+)\])\.\w+$", RegexOptions.CultureInvariant);
+    private static readonly Regex TransitionWipePattern = PyCompat.Compile(@"^W(\d{3})");
 
-    private static readonly Regex TransitionWipePattern = new(@"^W(\d{3})", RegexOptions.CultureInvariant);
-
-    private static readonly Regex LocatorPattern = new(@"^(\d\d:\d\d:\d\d:\d\d)\s+(\w*)(\s+|$)(.*)", RegexOptions.CultureInvariant);
+    private static readonly Regex LocatorPattern = PyCompat.Compile(@"^(\d\d:\d\d:\d\d:\d\d)\s+(\w*)(\s+|$)(.*)");
 
     private const string Triple = @"([-+]?[\d.]+),? ([-+]?[\d.]+),? ([-+]?[\d.]+),?";
 
     private static readonly Regex AscSopPattern =
-        new(@"^\(" + Triple + @"\)\s*\(" + Triple + @"\)\s*\(" + Triple + @"\)", RegexOptions.CultureInvariant);
+        PyCompat.Compile(@"^\(" + Triple + @"\)\s*\(" + Triple + @"\)\s*\(" + Triple + @"\)");
 
     private string? transitionId;
     private string? transitionData;
@@ -55,21 +52,21 @@ internal sealed class ClipHandler
 
     internal Transition? Transition { get; }
 
-    private bool IsImageSequence(CommentData commentData) =>
-        ImageSequencePattern.IsMatch(commentData.MediaReference!);
+    private static bool IsImageSequence(CommentData commentData) =>
+        ImageSequenceSyntax.TryParse(commentData.MediaReference!, out _);
 
     private ImageSequenceReference CreateImageSequenceReference(CommentData commentData)
     {
         var path = commentData.MediaReference!;
-        var match = ImageSequencePattern.Match(path);
+        ImageSequenceSyntax.TryParse(path, out var syntax);
         var (directory, basename) = PyCompat.SplitPath(path);
-        var parts = basename.Split(match.Groups["range"].Value);
+        var parts = basename.Split(syntax.Range);
         if (parts.Length != 2)
         {
-            throw new EdlParseException($"The image sequence range {match.Groups["range"].Value} must appear exactly once in the file name: {path}");
+            throw new EdlParseException($"The image sequence range {syntax.Range} must appear exactly once in the file name: {path}");
         }
 
-        var startText = match.Groups["start"].Value;
+        var startText = syntax.Start;
         var reference = new ImageSequenceReference
         {
             TargetUrlBase = directory,
@@ -87,14 +84,10 @@ internal sealed class ClipHandler
 
     private static int ParseFrame(string text)
     {
-        try
-        {
-            return checked((int)PyCompat.ParseDigits(text));
-        }
-        catch (Exception error) when (error is FormatException or OverflowException)
-        {
-            throw new EdlParseException($"The frame number '{text}' is out of range.", error);
-        }
+        var value = PyCompat.ParseAsciiNumber(text, "frame number");
+        return value > int.MaxValue
+            ? throw new EdlParseException($"The frame number '{text}' is out of range.")
+            : (int)value;
     }
 
     private Clip MakeClip(CommentData commentData)
@@ -342,4 +335,48 @@ internal static class MarkerColors
         ["PINK", "RED", "ORANGE", "YELLOW", "GREEN", "CYAN", "BLUE", "PURPLE", "MAGENTA", "BLACK", "WHITE"];
 
     internal static bool IsKnown(string upperName) => Known.Contains(upperName);
+}
+
+internal readonly record struct ImageSequenceSyntax(string Range, string Start, string End)
+{
+    internal static bool TryParse(string path, out ImageSequenceSyntax syntax)
+    {
+        syntax = default;
+        var dot = path.LastIndexOf('.');
+        if (dot < 2 || dot == path.Length - 1 || path[dot - 1] != ']')
+        {
+            return false;
+        }
+
+        for (var index = dot + 1; index < path.Length; index++)
+        {
+            if (!(char.IsLetterOrDigit(path[index]) || path[index] == '_'))
+            {
+                return false;
+            }
+        }
+
+        var open = path.LastIndexOf('[', dot - 1);
+        if (open < 1 || path[open - 1] != '.')
+        {
+            return false;
+        }
+
+        var inner = path[(open + 1)..(dot - 1)];
+        var dash = inner.IndexOf('-');
+        if (dash < 1 || dash == inner.Length - 1)
+        {
+            return false;
+        }
+
+        var start = inner[..dash];
+        var end = inner[(dash + 1)..];
+        if (!start.All(PyCompat.IsAsciiDigit) || !end.All(PyCompat.IsAsciiDigit))
+        {
+            return false;
+        }
+
+        syntax = new ImageSequenceSyntax(path[open..dot], start, end);
+        return true;
+    }
 }

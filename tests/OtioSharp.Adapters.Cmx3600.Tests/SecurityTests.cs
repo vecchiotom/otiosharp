@@ -1,0 +1,137 @@
+using System.Diagnostics;
+using Xunit;
+using static OtioSharp.Adapters.Cmx3600.Tests.TestSupport;
+
+namespace OtioSharp.Adapters.Cmx3600.Tests;
+
+public class SecurityTests
+{
+    private const string Header = "001  AX       V     C        00:00:00:00 00:00:01:00 00:00:00:00 00:00:01:00\n";
+
+    public static IEnumerable<object[]> Fields() =>
+        new[] { "title", "clip name", "url", "comment", "marker name", "marker color", "stored reel", "reference name", "asc sat", "asc sop" }
+            .SelectMany(field => new[] { "\n", "\r", "\u0085", "\u2028", "\u2029", "\u0007", "\t" }.Select(value => new object[] { field, value }));
+
+    [Theory]
+    [MemberData(nameof(Fields))]
+    public void Line_breaks_and_control_characters_are_refused_when_writing(string field, string hostile)
+    {
+        var clip = MakeClip("clip", "/var/tmp/clip.mov", 0, 24);
+        var timeline = MakeTimeline("title", clip);
+        var bad = "x" + hostile + "002  FORGED  V     C        00:00:00:00 00:00:01:00 00:00:00:00 00:00:01:00";
+        var metadata = new Dictionary<string, object?>();
+        switch (field)
+        {
+            case "title":
+                timeline.Name = bad;
+                break;
+            case "clip name":
+                clip.Name = bad;
+                break;
+            case "url":
+                ((ExternalReference)clip.MediaReference!).TargetUrl = bad;
+                break;
+            case "comment":
+                metadata["cmx_3600"] = new Dictionary<string, object?> { ["comments"] = new List<object?> { bad } };
+                break;
+            case "marker name":
+                clip.Markers.Add(new Marker { Name = bad, MarkedRange = Range(0, 0) });
+                break;
+            case "marker color":
+                clip.Markers.Add(new Marker { Color = bad, Name = "m", MarkedRange = Range(0, 0) });
+                break;
+            case "stored reel":
+                metadata["cmx_3600"] = new Dictionary<string, object?> { ["reel"] = bad };
+                break;
+            case "reference name":
+                clip.MediaReference!.Name = bad;
+                break;
+            case "asc sat":
+                metadata["cdl"] = new Dictionary<string, object?> { ["asc_sat"] = bad };
+                break;
+            default:
+                metadata["cdl"] = new Dictionary<string, object?>
+                {
+                    ["asc_sop"] = new Dictionary<string, object?>
+                    {
+                        ["slope"] = new List<object?> { bad, 1.0, 1.0 },
+                        ["offset"] = new List<object?> { 0.0, 0.0, 0.0 },
+                        ["power"] = new List<object?> { 1.0, 1.0, 1.0 },
+                    },
+                };
+                break;
+        }
+
+        foreach (var (key, value) in metadata)
+        {
+            clip.Metadata[key] = value;
+        }
+
+        var options = new Cmx3600WriteOptions { ReelNameLength = field == "stored reel" ? 8 : null };
+        Assert.Throws<EdlNotSupportedException>(() => Cmx3600.Write(timeline, options));
+    }
+
+    [Fact]
+    public void Many_lines_are_read_in_linear_time()
+    {
+        var text = Header + string.Concat(Enumerable.Repeat("* c\n", 150_000));
+        var watch = Stopwatch.StartNew();
+        var timeline = Cmx3600.ReadString(text);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(20), watch.Elapsed.ToString());
+        Assert.Single(timeline.Tracks.Children);
+    }
+
+    [Fact]
+    public void Event_numbers_are_capped()
+    {
+        var huge = new string('9', 5000);
+        var watch = Stopwatch.StartNew();
+        Assert.Throws<EdlParseException>(() => Cmx3600.ReadString(huge + "  AX V C 00:00:00:00 00:00:01:00 00:00:00:00 00:00:01:00\n"));
+        Assert.Throws<EdlParseException>(() => Cmx3600.ReadString(Header + new string('1', 19) + " AX V C 00:00:00:00 00:00:01:00 00:00:01:00 00:00:02:00\n"));
+        Assert.Throws<EdlTimecodeException>(() => Cmx3600.ReadString("001 AX V C " + new string('1', 5000) + " 100 0 100\n"));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), watch.Elapsed.ToString());
+        _ = Cmx3600.ReadString("999999999999999999 AX V C 00:00:00:00 00:00:01:00 00:00:00:00 00:00:01:00\n");
+    }
+
+    [Fact]
+    public void Hostile_lines_do_not_cause_catastrophic_matching()
+    {
+        var watch = Stopwatch.StartNew();
+        var hostile = new[]
+        {
+            Header + "M2 " + new string('1', 4000) + " " + new string('.', 4000) + "\n",
+            Header + "M2 " + string.Concat(Enumerable.Repeat("1.", 2000)) + "1 00:00:00:0x\n",
+            Header + "* FROM CLIP: " + string.Concat(Enumerable.Repeat(".[1-1]", 1300)) + "\n",
+            Header + "* FROM CLIP: " + new string('a', 4000) + ".[" + new string('1', 3000) + "-\n",
+            Header + "* LOC: 00:00:00:00" + new string(' ', 7000) + "\n",
+            Header + "*" + new string(' ', 7000) + "FROM CLIP NAME\n",
+            Header + "*ASC_SOP (" + string.Concat(Enumerable.Repeat("1.", 3000)) + "\n",
+        };
+        foreach (var text in hostile)
+        {
+            var error = Record.Exception(() => Cmx3600.ReadString(text));
+            Assert.True(error is null or EdlException, error?.ToString());
+        }
+
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), watch.Elapsed.ToString());
+    }
+
+    [Fact]
+    public void Overlong_lines_are_refused()
+    {
+        Assert.Throws<EdlParseException>(() => Cmx3600.ReadString(Header + "* " + new string('x', 9000) + "\n"));
+    }
+
+    [Fact]
+    public void Image_sequence_syntax_matches_the_upstream_pattern()
+    {
+        Assert.True(ImageSequenceSyntax.TryParse("/m/p/seq.[1025-1060].ext", out var syntax));
+        Assert.Equal(("[1025-1060]", "1025", "1060"), (syntax.Range, syntax.Start, syntax.End));
+        Assert.True(ImageSequenceSyntax.TryParse(".[1-2].e", out _));
+        Assert.False(ImageSequenceSyntax.TryParse("/m/seq.[1025].ext", out _));
+        Assert.False(ImageSequenceSyntax.TryParse("/m/seq.[1-2].ext/", out _));
+        Assert.False(ImageSequenceSyntax.TryParse("/m/seq[1-2].ext", out _));
+        Assert.False(ImageSequenceSyntax.TryParse("/m/seq.[a-2].ext", out _));
+        Assert.False(ImageSequenceSyntax.TryParse("/m/seq.[1-2].", out _));
+    }
+}

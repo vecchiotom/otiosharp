@@ -50,7 +50,7 @@ internal sealed class CommentHandler
     internal List<string> Unhandled { get; } = [];
 
     private static (Regex Pattern, string Kind) Entry(string id, string kind) =>
-        (new Regex(@"^\*?\s*" + id + @":?\s*(?<comment_body>.*)", RegexOptions.CultureInvariant), kind);
+        (PyCompat.Compile(@"^\*?\s*" + id + @":?\s*(?<comment_body>.*)"), kind);
 
     private void Parse(string comment)
     {
