@@ -246,7 +246,7 @@ def generate():
     cases.append({
         "id": "read.otiod.absolute_awkward_name", "kind": "read", "format": "otiod", "input": "expected/write.otiod.mixed_paths.content.otio",
         "options": {"absolute_media_reference_paths": True, "bundle_directory": awkward_name},
-        "expect": {"type": "otio", "file": "expected/read.otiod.absolute_awkward_name.otio", "bundle_url_tail": awkward_tail},
+        "expect": {"type": "otio", "file": "expected/read.otiod.absolute_awkward_name.otio", "bundle_url_tail": awkward_tail, "bundle_url_form": awkward_url.replace(awkward, "{path}")},
     })
 
     python_zip = os.path.join(EXPECTED, "write.otioz.mixed_paths.otioz")

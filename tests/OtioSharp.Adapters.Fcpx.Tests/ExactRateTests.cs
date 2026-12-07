@@ -293,7 +293,7 @@ public class ExactRateTests
     public void A_hundred_thousand_clips_with_eighteen_digit_rationals_read_in_bounded_time_and_memory_with_bounded_gaps()
     {
         var document = Project(HostileExactSpine(100_000), Resources("1001/30000s"));
-        var options = new FcpxReadOptions { ExactRates = true, MaxBytes = 64L * 1024 * 1024 };
+        var options = new FcpxReadOptions { ExactRates = true, MaxBytes = 64L * 1024 * 1024, MaxFrames = 1_000_000 };
         GC.Collect();
         var allocatedBefore = GC.GetTotalAllocatedBytes(true);
         var clock = Stopwatch.StartNew();
@@ -302,6 +302,7 @@ public class ExactRateTests
         var allocated = GC.GetTotalAllocatedBytes(true) - allocatedBefore;
         Assert.True(clock.Elapsed < TimeSpan.FromSeconds(120), $"took {clock.Elapsed}");
         Assert.True(allocated < 6L * 1024 * 1024 * 1024, $"allocated {allocated} bytes");
+        Assert.Equal(100_000, timeline.FindClips().Count());
         var gaps = timeline.Tracks.Children.Cast<Track>().SelectMany(track => track.Children).OfType<Gap>().ToList();
         Assert.NotEmpty(gaps);
         Assert.All(gaps, gap => Assert.InRange(Math.Abs(gap.SourceRange!.Value.Duration.Value), 0, options.MaxFrames));

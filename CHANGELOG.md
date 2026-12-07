@@ -12,7 +12,7 @@ follow the git tags (`vX.Y.Z-preview.N`).
 - `OtioSharp.Bundles`: Unix file checks read `errno` through `SetLastError`, a media root behind a
   junction, subst drive or short name on Windows is resolved once from its own handle, and the
   `BundleLinkException` documentation says that a special media file raises `NotAFileOnDiskException`.
-- `OtioSharp.Adapters.Fcpx` and `OtioSharp.Adapters.Cmx3600`: a disposed or unreadable caller-supplied
+- `OtioSharp.Adapters.Fcpx` and `OtioSharp.Adapters.Cmx3600`: a failing, disposed or unreadable caller-supplied
   stream is reported as `FcpxParseException` (`io-error`) or `EdlParseException`.
 - Continuous integration installs `cmake` and `ninja` from a hash-pinned requirements file and the
   glibc-floor job installs a pinned .NET SDK version.

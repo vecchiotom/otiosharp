@@ -47,8 +47,9 @@ under `expected/` and the tests only read them.
 - Absolute read URLs: the oracle's `file:` URL of the awkward directory name is recorded as
   `bundle_url_tail`. Python writes the name raw; OtioSharp escapes only `%`, `?` and `#`. The test checks
   that unescaping the C# tail gives the Python tail, that no raw `#` remains, and that every media URL
-  starts with the C# URL of the bundle directory. The full prefix is machine specific, so it is a
-  placeholder.
+  starts with the C# URL of the bundle directory. The oracle also records the URL form (`file://{path}`); on non-Windows systems the test
+  checks the C# URL unescapes to that form with the real directory path. On Windows the form differs by
+  design (drive letter and separators), so only the tail is compared there.
 
 ## Known deviations
 

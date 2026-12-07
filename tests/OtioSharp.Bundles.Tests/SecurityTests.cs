@@ -689,25 +689,65 @@ public class SecurityTests
     }
 
     [SkippableFact]
-    public void ARootBehindAJunctionIsResolvedOnceAndConfinesMediaInsideIt()
+    public void AWindowsRootBelowAJunctionOrBehindALinkChainOrAShortNameIsResolvedAndConfines()
     {
-        Skip.IfNot(OperatingSystem.IsWindows(), "Windows only: junctions");
+        Skip.IfNot(OperatingSystem.IsWindows(), "Windows only: junctions and short names");
         using var sandbox = new Sandbox();
         var real = sandbox.NewDirectory("real");
-        var inside = Path.Combine(real, "inside.png");
-        File.Copy(Path.Combine(Fixtures.Directory_, Fixtures.Dark), inside);
-        var junction = sandbox.Combine("junction");
-        var created = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{junction}\" \"{real}\"") { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true });
-        created!.WaitForExit();
-        Skip.IfNot(created.ExitCode == 0 && Directory.Exists(junction), "junctions cannot be created here");
-        var options = Fixtures.Options() with { MediaRoots = [junction] };
-        var viaRoot = Path.Combine(junction, "inside.png");
-        var result = OtioBundle.WriteOtioz(Fixtures.TimelineWith(MediaUrls.FileUrl(viaRoot)), sandbox.Combine("ok.otioz"), options);
-        Assert.Single(result.MediaEntries);
+        var below = Path.Combine(real, "below");
+        Directory.CreateDirectory(below);
+        File.Copy(Path.Combine(Fixtures.Directory_, Fixtures.Dark), Path.Combine(below, "inside.png"));
         var outside = sandbox.NewDirectory("outside");
         File.Copy(Path.Combine(Fixtures.Directory_, Fixtures.Dark), Path.Combine(outside, "x.png"));
-        Assert.Throws<BundleMediaOutsideRootException>(() => OtioBundle.WriteOtioz(Fixtures.TimelineWith(MediaUrls.FileUrl(Path.Combine(outside, "x.png"))), sandbox.Combine("no.otioz"), options));
+
+        var junction = sandbox.Combine("junction");
+        Skip.IfNot(RunCmd($"mklink /J \"{junction}\" \"{real}\""), "junctions cannot be created here");
+        AssertConfined(sandbox, Path.Combine(junction, "below"), "inside.png", Path.Combine(outside, "x.png"));
+        AssertConfined(sandbox, junction, Path.Combine("below", "inside.png"), Path.Combine(outside, "x.png"));
+
+        var second = sandbox.Combine("second");
+        if (RunCmd($"mklink /J \"{second}\" \"{junction}\""))
+        {
+            AssertConfined(sandbox, Path.Combine(second, "below"), "inside.png", Path.Combine(outside, "x.png"));
+        }
+
+        var symbolic = sandbox.Combine("symbolic");
+        if (RunCmd($"mklink /D \"{symbolic}\" \"{junction}\""))
+        {
+            AssertConfined(sandbox, Path.Combine(symbolic, "below"), "inside.png", Path.Combine(outside, "x.png"));
+        }
+
+        var shortName = ShortPath(below);
+        Skip.If(string.Equals(shortName, below, StringComparison.OrdinalIgnoreCase), "8.3 short names are disabled on this volume");
+        AssertConfined(sandbox, shortName, "inside.png", Path.Combine(outside, "x.png"));
     }
+
+    private static void AssertConfined(Sandbox sandbox, string root, string relativeMedia, string outsideFile)
+    {
+        var options = Fixtures.Options() with { MediaRoots = [root] };
+        var viaRoot = Path.Combine(root, relativeMedia);
+        var result = OtioBundle.WriteOtioz(Fixtures.TimelineWith(MediaUrls.FileUrl(viaRoot)), sandbox.Combine(Guid.NewGuid().ToString("N") + ".otioz"), options);
+        Assert.Single(result.MediaEntries);
+        Assert.Throws<BundleMediaOutsideRootException>(() => OtioBundle.WriteOtioz(Fixtures.TimelineWith(MediaUrls.FileUrl(outsideFile)), sandbox.Combine(Guid.NewGuid().ToString("N") + ".otioz"), options));
+    }
+
+    private static bool RunCmd(string command)
+    {
+        using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", "/c " + command) { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true })!;
+        process.StandardOutput.ReadToEnd();
+        process.StandardError.ReadToEnd();
+        process.WaitForExit();
+        return process.ExitCode == 0;
+    }
+
+    private static string ShortPath(string path)
+    {
+        var buffer = new System.Text.StringBuilder(1024);
+        return GetShortPathNameW(path, buffer, buffer.Capacity) == 0 ? path : buffer.ToString();
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern uint GetShortPathNameW(string path, System.Text.StringBuilder shortPath, int length);
 
     [SkippableFact]
     public void MediaRootsConfineWhichFilesAreCopied()

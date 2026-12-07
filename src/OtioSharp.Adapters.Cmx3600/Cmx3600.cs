@@ -98,7 +98,7 @@ public static class Cmx3600
         {
             return read();
         }
-        catch (Exception error) when (error is ObjectDisposedException or NotSupportedException)
+        catch (Exception error) when (error is IOException or ObjectDisposedException or NotSupportedException)
         {
             throw new EdlParseException("The EDL could not be read from the stream or reader: " + error.Message, error);
         }

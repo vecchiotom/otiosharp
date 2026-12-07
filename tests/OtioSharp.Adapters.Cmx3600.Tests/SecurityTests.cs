@@ -105,9 +105,40 @@ public class SecurityTests
         Assert.Throws<EdlParseException>(() => Cmx3600.ReadStream(disposed));
         using var writeOnly = new WriteOnlyStream();
         Assert.Throws<EdlParseException>(() => Cmx3600.ReadStream(writeOnly));
+        using var failing = new FailingStream();
+        Assert.Throws<EdlParseException>(() => Cmx3600.ReadStream(failing));
         var reader = new StringReader(Header);
         reader.Dispose();
         Assert.Throws<EdlParseException>(() => Cmx3600.Read(reader));
+    }
+
+    private sealed class FailingStream : Stream
+    {
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new IOException("device failure");
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     private sealed class WriteOnlyStream : Stream

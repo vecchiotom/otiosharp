@@ -151,6 +151,13 @@ public class ParityTests
             var ours = bundleUrl[(bundleUrl.LastIndexOf('/') + 1)..];
             Assert.Equal(tail.GetString(), Uri.UnescapeDataString(ours));
             Assert.DoesNotContain('#', ours);
+            if (!OperatingSystem.IsWindows())
+            {
+                var form = entry.GetProperty("expect").GetProperty("bundle_url_form").GetString()!;
+                Assert.StartsWith(form[..form.IndexOf("{path}", StringComparison.Ordinal)], bundleUrl, StringComparison.Ordinal);
+                Assert.Equal(form.Replace("{path}", directory, StringComparison.Ordinal), Uri.UnescapeDataString(bundleUrl));
+            }
+
             Assert.All(Fixtures.TargetUrls(result), url => Assert.StartsWith(bundleUrl + "/media/", url, StringComparison.Ordinal));
         }
 

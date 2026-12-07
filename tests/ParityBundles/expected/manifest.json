@@ -302,6 +302,7 @@
     },
     {
       "expect": {
+        "bundle_url_form": "file://{path}",
         "bundle_url_tail": "my bundle #1 \u00e9 %41.otiod",
         "file": "expected/read.otiod.absolute_awkward_name.otio",
         "type": "otio"
