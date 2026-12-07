@@ -522,6 +522,38 @@ public class SecurityTests
         Assert.False(File.Exists(sandbox.Combine("out.otioz")));
     }
 
+    [Fact]
+    public void ARootThatIsALinkIsResolvedOnceAndRetargetingItRefusesTheMedia()
+    {
+        using var sandbox = new Sandbox();
+        var first = sandbox.NewDirectory("first");
+        var second = sandbox.NewDirectory("second");
+        File.Copy(Path.Combine(Fixtures.Directory_, Fixtures.Dark), Path.Combine(first, Fixtures.Dark));
+        File.Copy(Path.Combine(Fixtures.Directory_, Fixtures.Dark), Path.Combine(second, Fixtures.Dark));
+        var root = sandbox.Combine("root");
+        if (!TryLink(root, first))
+        {
+            return;
+        }
+
+        var media = Path.Combine(root, Fixtures.Dark);
+        var opens = 0;
+        var options = Fixtures.Options() with
+        {
+            MediaRoots = [root],
+            BeforeOpen = path =>
+            {
+                if (++opens == 2)
+                {
+                    Directory.Delete(root);
+                    Directory.CreateSymbolicLink(root, second);
+                }
+            },
+        };
+        Assert.Throws<BundleMediaOutsideRootException>(() => OtioBundle.WriteOtioz(Fixtures.TimelineWith(MediaUrls.FileUrl(media)), sandbox.Combine("out.otioz"), options));
+        Assert.False(File.Exists(sandbox.Combine("out.otioz")));
+    }
+
     private static class Counter
     {
         [ThreadStatic]

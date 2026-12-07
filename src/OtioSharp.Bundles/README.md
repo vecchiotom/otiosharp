@@ -68,6 +68,9 @@ Errors from parsing `content.otio` are `OtioException`, as everywhere in OtioSha
   is taken from the end-of-central-directory record, zip64 included, before the directory is parsed.
   Declared sizes and CRC-32 values are verified while reading.
 - `content.otio` is read with `OtioReadOptions` (size and nesting depth).
+- Media files are opened once, without following links, and checked by handle (regular file, same
+  identity as when planned, inside the roots). `MediaRoots` are resolved once when the write is planned;
+  a root that is retargeted afterwards makes the write fail.
 - Writes build the bundle under a temporary name beside the destination and move it into place. A
   failed write leaves nothing behind. Extraction writes into a temporary directory first and never
   overwrites an existing file or directory.

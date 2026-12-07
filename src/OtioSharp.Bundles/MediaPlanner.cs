@@ -49,6 +49,7 @@ internal static class MediaPlanner
         var result = input.Clone();
         var baseDirectory = Path.GetFullPath(options.MediaBaseDirectory ?? Directory.GetCurrentDirectory());
         var roots = options.MediaRoots?.Select(Path.GetFullPath).ToArray();
+        var canonicalRoots = roots?.Select(NoFollowFile.CanonicalRoot).ToArray();
         var references = new Dictionary<string, List<ExternalReference>>(PathComparer);
         var invalid = new HashSet<string>(PathComparer);
         var identities = new Dictionary<string, FileIdentity?>(PathComparer);
@@ -88,7 +89,7 @@ internal static class MediaPlanner
                 if (!references.ContainsKey(target) && !invalid.Contains(target))
                 {
                     CheckSource(target, roots);
-                    using var probe = NoFollowFile.OpenRead(target, roots, options.BeforeOpen, null, out var identity);
+                    using var probe = NoFollowFile.OpenRead(target, canonicalRoots, options.BeforeOpen, null, out var identity);
                     if (probe is null)
                     {
                         invalid.Add(target);
@@ -121,7 +122,7 @@ internal static class MediaPlanner
             }
         }
 
-        var media = Arrange(references, options, roots, identities);
+        var media = Arrange(references, options, canonicalRoots, identities);
         CheckLimits(media, options.Limits);
         foreach (var item in media)
         {

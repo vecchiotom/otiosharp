@@ -64,7 +64,7 @@ internal static class NoFollowFile
             if (roots is not null)
             {
                 var final = UnixFinalPath(descriptor);
-                if (!roots.Any(root => IsBelow(RealPath(root), final)))
+                if (!roots.Any(root => IsBelow(root, final)))
                 {
                     throw new BundleMediaOutsideRootException($"The media file '{EntryNames.Printable(path)}' is outside the allowed media roots.");
                 }
@@ -127,6 +127,18 @@ internal static class NoFollowFile
     private delegate IntPtr RealPathFunction([MarshalAs(UnmanagedType.LPUTF8Str)] string path, [Out] byte[] resolved);
 
     private static readonly Lazy<RealPathFunction> RealPathImport = new(() => Import<RealPathFunction>("realpath"));
+
+    internal static string CanonicalRoot(string root)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            var full = Path.GetFullPath(root);
+            var target = new DirectoryInfo(full).ResolveLinkTarget(true);
+            return target?.FullName ?? full;
+        }
+
+        return RealPath(root);
+    }
 
     private static string RealPath(string path)
     {
