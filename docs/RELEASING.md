@@ -15,6 +15,12 @@ Versions come from git tags through MinVer (`v` prefix). A commit without a tag 
   `OtioSharp`, versioned from the same tag, with a `.snupkg` symbol package and SourceLink.
 - `OtioSharp.Adapters.Fcpx`: the FCPXML adapter (`net8.0`, `net10.0`), packed and versioned the same way.
 
+## Release notes
+
+Release notes live in `CHANGELOG.md`. Before tagging, move the entries for the release under a
+`## [<version>]` heading and add the compare link at the bottom. Copy that section into the GitHub
+release description by hand; the release workflow does not create a GitHub release.
+
 ## Cutting a preview
 
 1. Make sure the default branch is green.

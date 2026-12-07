@@ -5,7 +5,7 @@ OpenTimelineIO `otioz` and `otiod` adapters. A bundle holds a timeline and the l
 references, so a cut can be handed off as one file or one directory, with no Python and no extra
 native install.
 
-    dotnet add package OtioSharp.Bundles
+    dotnet add package OtioSharp.Bundles --prerelease
 
 ```csharp
 using OtioSharp;

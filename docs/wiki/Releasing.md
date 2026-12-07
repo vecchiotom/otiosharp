@@ -6,6 +6,9 @@ Versions come from tags through MinVer (`v` prefix). A commit without a tag buil
 
 - `OtioSharp.Native.win-x64`, `.linux-x64`, `.linux-musl-x64`, `.linux-arm64`, `.osx-arm64`: each carries `runtimes/<rid>/native/`.
 - `OtioSharp`: the managed library (`net8.0`, `net10.0`) depending on all five native packages, with a `.snupkg` symbol package and SourceLink.
+- `OtioSharp.Adapters.Cmx3600`: the CMX 3600 EDL adapter (`net8.0`, `net10.0`) depending on `OtioSharp`, versioned from the same tag, with a `.snupkg` symbol package and SourceLink.
+- `OtioSharp.Adapters.Fcpx`: the FCPXML adapter (`net8.0`, `net10.0`), packed and versioned the same way.
+- `OtioSharp.Bundles`: the OTIOZ and OTIOD bundle adapters (`net8.0`, `net10.0`) depending on `OtioSharp`, versioned from the same tag, with a `.snupkg` symbol package and SourceLink.
 
 ## Tags
 
