@@ -3,9 +3,23 @@
     <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>OtioSharp</RootNamespace>
-    <Description>Unofficial .NET bindings for OpenTimelineIO.</Description>
+    <PackageId>OtioSharp</PackageId>
+    <Description>Unofficial .NET bindings for OpenTimelineIO: read, build and write OTIO timelines from C# without Python. Bundles the native library for win-x64, linux-x64, linux-musl-x64, linux-arm64 and osx-arm64.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>
+  <Import Project="..\..\packaging\Packaging.props" />
   <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="" Visible="false" />
     <InternalsVisibleTo Include="OtioSharp.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\packaging\native\win-x64\OtioSharp.Native.win-x64.csproj" />
+    <ProjectReference Include="..\..\packaging\native\linux-x64\OtioSharp.Native.linux-x64.csproj" />
+    <ProjectReference Include="..\..\packaging\native\linux-musl-x64\OtioSharp.Native.linux-musl-x64.csproj" />
+    <ProjectReference Include="..\..\packaging\native\linux-arm64\OtioSharp.Native.linux-arm64.csproj" />
+    <ProjectReference Include="..\..\packaging\native\osx-arm64\OtioSharp.Native.osx-arm64.csproj" />
   </ItemGroup>
 </Project>

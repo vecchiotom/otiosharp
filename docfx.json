@@ -1,0 +1,20 @@
+{
+  "metadata": [
+    {
+      "src": [{ "src": "src/OtioSharp", "files": ["OtioSharp.csproj"] }],
+      "dest": "docs/api",
+      "properties": { "TargetFramework": "net10.0" }
+    }
+  ],
+  "build": {
+    "content": [
+      { "files": ["docs/api/**.yml", "docs/api/toc.yml"] },
+      { "files": ["docs/*.md", "docs/toc.yml"] }
+    ],
+    "output": "artifacts/site",
+    "globalMetadata": {
+      "_appTitle": "OtioSharp",
+      "_appFooter": "Unofficial .NET bindings for OpenTimelineIO. Apache-2.0."
+    }
+  }
+}

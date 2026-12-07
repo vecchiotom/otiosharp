@@ -1,0 +1,23 @@
+<Project>
+  <PropertyGroup>
+    <Authors>OtioSharp contributors</Authors>
+    <Copyright>Copyright OtioSharp contributors</Copyright>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/vecchiotom/otiosharp</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/vecchiotom/otiosharp</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <PackageTags>opentimelineio;otio;timeline;editing;video;edl</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <MinVerTagPrefix>v</MinVerTagPrefix>
+    <MinVerMinimumMajorMinor>0.1</MinVerMinimumMajorMinor>
+    <MinVerDefaultPreReleaseIdentifiers>preview.0</MinVerDefaultPreReleaseIdentifiers>
+    <ArtifactsPackages>$(MSBuildThisFileDirectory)..\artifacts\packages\</ArtifactsPackages>
+    <PackageOutputPath>$(ArtifactsPackages)</PackageOutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MinVer" Version="8.0.0" PrivateAssets="all" />
+    <None Include="$(MSBuildThisFileDirectory)..\NOTICE" Pack="true" PackagePath="" Visible="false" />
+  </ItemGroup>
+</Project>
