@@ -139,7 +139,7 @@ jobs:
         if: matrix.alpine
         run: |
           docker run --rm -v "$PWD:/w" -w /w "$DOTNET_ALPINE_IMAGE" sh -ec '
-            dotnet test OtioSharp.sln --configuration Release -p:MinVerSkip=true
+            dotnet test OtioSharp.sln --configuration Release --framework net10.0 -p:MinVerSkip=true
           '
 
   pack:
