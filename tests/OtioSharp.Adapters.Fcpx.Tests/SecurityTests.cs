@@ -518,7 +518,7 @@ public class SecurityTests
             builder.Append("<spine>");
         }
 
-        for (var index = 0; index < 200_000; index++)
+        for (var index = 0; index < 5000; index++)
         {
             builder.Append("<u").Append(index).Append("/>");
         }
@@ -532,7 +532,28 @@ public class SecurityTests
         Assert.True(failure.Message.Length < 2000);
         var dropped = FcpxReader.FindDropped(XmlLoader.LoadString(text, FcpxReadOptions.Default));
         Assert.True(dropped.Count <= 1001);
-        Assert.All(dropped, entry => Assert.True(entry.FirstPath.Length < 3000));
+        Assert.All(dropped, entry => Assert.True(entry.FirstPath.Length < 400));
+        Assert.Contains("at least", failure.Message);
+    }
+
+    [Fact]
+    public void A_namespaced_flood_is_bounded_in_allocation_at_default_options()
+    {
+        var ns = new string('n', 250);
+        var builder = new StringBuilder("<fcpxml xmlns=\"" + ns + "\" xmlns:p=\"" + ns + "p\">");
+        for (var index = 0; index < 200_000; index++)
+        {
+            builder.Append("<e p:a=\"\" p:b=\"\" p:c=\"\" p:d=\"\"/>");
+        }
+
+        builder.Append("</fcpxml>");
+        var text = builder.ToString();
+        var before = GC.GetTotalAllocatedBytes(true);
+        var watch = Stopwatch.StartNew();
+        var error = Assert.ThrowsAny<FcpxException>(() => Fcpx.ReadString(text));
+        Assert.Equal("not-fcpxml", error.Code);
+        Assert.True(GC.GetTotalAllocatedBytes(true) - before < 300_000_000L);
+        Assert.True(watch.Elapsed < Generous);
     }
 
     [Fact]

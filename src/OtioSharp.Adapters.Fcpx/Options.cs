@@ -7,7 +7,7 @@ public enum FcpxUnsupportedElements
     /// <summary>Throw <see cref="FcpxUnsupportedException"/> naming the first such element. The default.</summary>
     Refuse = 0,
 
-    /// <summary>Skip them as the upstream adapter does, and list every skipped element name in the report returned by the read overloads that take an <c>out</c> parameter.</summary>
+    /// <summary>Skip them as the upstream adapter does, and list the skipped element names (at most 1000, then one summary entry) in the report returned by the read overloads that take an <c>out</c> parameter.</summary>
     Drop = 1,
 }
 
@@ -31,8 +31,8 @@ public sealed record FcpxReadOptions
     /// <summary>The most elements accepted. Default 1,000,000.</summary>
     public int MaxElements { get; init; } = 1_000_000;
 
-    /// <summary>The most attributes accepted in the whole document. Default 4,000,000.</summary>
-    public int MaxAttributes { get; init; } = 4_000_000;
+    /// <summary>The most attributes accepted in the whole document. Default 1,000,000.</summary>
+    public int MaxAttributes { get; init; } = 1_000_000;
 
     /// <summary>The most attributes accepted on one element. Default 256.</summary>
     public int MaxAttributesPerElement { get; init; } = 256;
@@ -42,6 +42,9 @@ public sealed record FcpxReadOptions
 
     /// <summary>The longest text content of one element accepted, in characters. Default 65,536.</summary>
     public int MaxTextLength { get; init; } = 64 * 1024;
+
+    /// <summary>The most distinct element and attribute names (namespace and local name pairs) accepted. Each distinct name is stored once and shared by every use. Default 10,000.</summary>
+    public int MaxDistinctNames { get; init; } = 10_000;
 
     /// <summary>The longest element or attribute name accepted, in characters. Default 256.</summary>
     public int MaxNameLength { get; init; } = 256;
@@ -74,6 +77,7 @@ public sealed record FcpxReadOptions
         Positive(MaxAttributeLength, nameof(MaxAttributeLength));
         Positive(MaxTextLength, nameof(MaxTextLength));
         Positive(MaxNameLength, nameof(MaxNameLength));
+        Positive(MaxDistinctNames, nameof(MaxDistinctNames));
         Positive(MaxObjects, nameof(MaxObjects));
         Positive(MaxCompoundDepth, nameof(MaxCompoundDepth));
         Positive(MaxWork, nameof(MaxWork));

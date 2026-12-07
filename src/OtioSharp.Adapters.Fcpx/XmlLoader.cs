@@ -68,6 +68,7 @@ internal static class XmlLoader
 
     private static XElem Build(XmlReader reader, FcpxReadOptions options)
     {
+        var names = new Dictionary<(string, string), string>();
         XElem? root = null;
         XElem? current = null;
         StringBuilder? pendingText = null;
@@ -94,8 +95,8 @@ internal static class XmlLoader
                         throw new FcpxLimitException("too-many-elements", $"The document has more than {options.MaxElements} elements.");
                     }
 
-                    var element = new XElem(QualifiedName(reader, options), current);
-                    ReadAttributes(reader, element, options, ref attributes);
+                    var element = new XElem(QualifiedName(reader, options, names), current);
+                    ReadAttributes(reader, element, options, names, ref attributes);
                     current?.Append(element);
                     root ??= element;
                     if (!reader.IsEmptyElement)
@@ -139,7 +140,7 @@ internal static class XmlLoader
         pending = null;
     }
 
-    private static void ReadAttributes(XmlReader reader, XElem element, FcpxReadOptions options, ref int total)
+    private static void ReadAttributes(XmlReader reader, XElem element, FcpxReadOptions options, Dictionary<(string, string), string> names, ref int total)
     {
         if (!reader.HasAttributes)
         {
@@ -158,7 +159,7 @@ internal static class XmlLoader
                 continue;
             }
 
-            var name = QualifiedName(reader, options);
+            var name = QualifiedName(reader, options, names);
             if (reader.Value.Length > options.MaxAttributeLength)
             {
                 throw new FcpxLimitException("attribute-too-long", $"An attribute value is longer than the limit of {options.MaxAttributeLength} characters.");
@@ -180,14 +181,27 @@ internal static class XmlLoader
         reader.MoveToElement();
     }
 
-    private static string QualifiedName(XmlReader reader, FcpxReadOptions options)
+    private static string QualifiedName(XmlReader reader, FcpxReadOptions options, Dictionary<(string, string), string> names)
     {
+        var key = (reader.NamespaceURI, reader.LocalName);
+        if (names.TryGetValue(key, out var known))
+        {
+            return known;
+        }
+
         if (reader.LocalName.Length > options.MaxNameLength || reader.NamespaceURI.Length > options.MaxNameLength)
         {
             throw new FcpxLimitException("name-too-long", $"A name is longer than the limit of {options.MaxNameLength} characters.");
         }
 
-        return reader.NamespaceURI.Length == 0 ? reader.LocalName : "{" + reader.NamespaceURI + "}" + reader.LocalName;
+        if (names.Count >= options.MaxDistinctNames)
+        {
+            throw new FcpxLimitException("too-many-names", $"The document uses more than {options.MaxDistinctNames} distinct element and attribute names.");
+        }
+
+        var name = reader.NamespaceURI.Length == 0 ? reader.LocalName : "{" + reader.NamespaceURI + "}" + reader.LocalName;
+        names[key] = name;
+        return name;
     }
 
     private static void CheckEncoding(string? declared)

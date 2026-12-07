@@ -118,7 +118,7 @@ public static class Fcpx
                 var first = found[0];
                 throw new FcpxUnsupportedException(
                     "unsupported-element",
-                    $"The element '{Text.Truncate(first.Name)}' at {Text.Truncate(first.FirstPath, 200)} is not read by this adapter ({found.Count} unsupported element name(s): {Text.Truncate(string.Join(", ", found.Select(e => e.Name)), 200)}). Set UnsupportedElements to Drop to read without them.");
+                    $"The element '{Text.Truncate(first.Name)}' at {Text.Truncate(first.FirstPath, 200)} is not read by this adapter ({(found.Any(e => e.Name == "(other names)") ? "at least " : string.Empty)}{found.Count} unsupported element name(s): {Text.Truncate(string.Join(", ", found.Select(e => e.Name)), 200)}). Set UnsupportedElements to Drop to read without them.");
             }
 
             dropped = found;
