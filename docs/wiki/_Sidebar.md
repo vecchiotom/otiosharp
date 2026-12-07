@@ -6,5 +6,6 @@
 - [EDL adapter](EDL-adapter)
 - [Native packages and platforms](Native-packages-and-platforms)
 - [Security notes and limits](Security-notes-and-limits)
+- [Performance](Performance)
 - [Releasing](Releasing)
 - [API reference](API-reference)

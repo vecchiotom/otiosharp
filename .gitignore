@@ -10,3 +10,6 @@ runtimes/
 TestResults/
 artifacts/
 docs/api/
+bench/inputs/
+bench/results/
+bench/.venv/

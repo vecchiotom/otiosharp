@@ -1,0 +1,129 @@
+name: bench
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  MANYLINUX_X64: quay.io/pypa/manylinux_2_28_x86_64@sha256:d325f4e0a9735c2dd2f37e20ebd5e3c062ad21de0f33cdb8b932d094662f0c05
+  MANYLINUX_ARM64: quay.io/pypa/manylinux_2_28_aarch64@sha256:30c76996869faa6f490fd7f77ba3f67a87618addce04f32e7c5ce0e012777b46
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  BENCH_INPUTS: ${{ github.workspace }}/bench/inputs
+  BENCH_SIZES: "10,1000,50000"
+
+jobs:
+  bench:
+    name: bench ${{ matrix.rid }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: linux-x64
+            runner: ubuntu-24.04
+            manylinux: MANYLINUX_X64
+          - rid: linux-arm64
+            runner: ubuntu-24.04-arm
+            manylinux: MANYLINUX_ARM64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Build the native library (manylinux_2_28 container)
+        env:
+          IMAGE: ${{ matrix.manylinux == 'MANYLINUX_X64' && env.MANYLINUX_X64 || env.MANYLINUX_ARM64 }}
+          RID: ${{ matrix.rid }}
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w "$IMAGE" bash -ec '
+            /opt/python/cp312-cp312/bin/pip install --no-cache-dir cmake==3.31.6 ninja==1.13.0
+            export PATH=/opt/python/cp312-cp312/bin:$PATH
+            cmake -S native/otio_c -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Release
+            cmake --build build/native
+          '
+          sudo chown -R "$(id -u):$(id -g)" build
+          mkdir -p "runtimes/$RID/native"
+          cp build/native/libotiosharp_native.so "runtimes/$RID/native/"
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Create the Python environment
+        run: |
+          python -m venv bench/.venv
+          bench/.venv/bin/python -m pip install -r bench/python/requirements.txt
+      - name: Generate the inputs
+        run: python3 bench/generate_inputs.py --out "$BENCH_INPUTS" --sizes "$BENCH_SIZES"
+      - name: Build the C# benchmarks
+        run: |
+          mkdir -p bench/results/logs
+          dotnet build bench/OtioSharp.Benchmarks/OtioSharp.Benchmarks.csproj --configuration Release -p:MinVerSkip=true 2>&1 | tee bench/results/logs/dotnet-build.log
+      - name: Run the C# benchmarks
+        run: |
+          dotnet bench/OtioSharp.Benchmarks/bin/Release/net10.0/OtioSharp.Benchmarks.dll --filter '*' --artifacts bench/results/bdn 2>&1 | tee bench/results/logs/csharp-benchmarks.log
+      - name: Run the Python benchmarks
+        run: |
+          bench/.venv/bin/python bench/python/bench.py --inputs "$BENCH_INPUTS" --sizes "$BENCH_SIZES" -o bench/results/pyperf_raw.json --summary bench/results/python_results.json 2>&1 | tee bench/results/logs/python-benchmarks.log
+      - name: Measure peak memory
+        run: |
+          dotnet bench/OtioSharp.Benchmarks/bin/Release/net10.0/OtioSharp.Benchmarks.dll rss --out bench/results/rss_csharp.json 2>&1 | tee bench/results/logs/csharp-rss.log
+          bench/.venv/bin/python bench/python/bench.py rss --inputs "$BENCH_INPUTS" --sizes "$BENCH_SIZES" --out bench/results/python_rss.json 2>&1 | tee bench/results/logs/python-rss.log
+      - name: Compare
+        run: |
+          python3 bench/compare.py \
+            --csharp bench/results/bdn/results/OtioSharp.Benchmarks.TimelineBenchmarks-report-full.json \
+            --python bench/results/python_results.json \
+            --csharp-rss bench/results/rss_csharp.json \
+            --python-rss bench/results/python_rss.json \
+            --out-md bench/results/results.md \
+            --out-json bench/results/results.json
+      - name: Write the job summary
+        env:
+          RUNNER_LABEL: ${{ matrix.runner }}
+          RID: ${{ matrix.rid }}
+        run: |
+          bdn_version="$(python3 -c "import json; print(json.load(open('bench/results/bdn/results/OtioSharp.Benchmarks.TimelineBenchmarks-report-full.json'))['HostEnvironmentInfo']['BenchmarkDotNetVersion'])")"
+          {
+            echo "### Environment"
+            echo
+            echo "| Field | Value |"
+            echo "|---|---|"
+            echo "| Runner | $RUNNER_LABEL ($RID) |"
+            echo "| OS | $(. /etc/os-release && echo "$PRETTY_NAME"), kernel $(uname -r) |"
+            echo "| CPU | $(lscpu | awk -F: '/^Model name/ {gsub(/^ +/, "", $2); print $2; exit}') |"
+            echo "| Cores | $(nproc) |"
+            echo "| RAM | $(awk '/MemTotal/ {printf "%.1f GiB", $2/1048576}' /proc/meminfo) |"
+            echo "| .NET SDK | $(dotnet --version) |"
+            echo "| Python | $(bench/.venv/bin/python --version) |"
+            echo "| opentimelineio | $(bench/.venv/bin/python -c 'import opentimelineio; print(opentimelineio.__version__)') |"
+            echo "| otio-cmx3600-adapter | $(bench/.venv/bin/python -m pip show otio-cmx3600-adapter | awk '/^Version/ {print $2}') |"
+            echo "| BenchmarkDotNet | $bdn_version |"
+            echo "| OtioSharp commit | $GITHUB_SHA |"
+            echo
+            echo "Numbers vary by runner: shared GitHub-hosted machines differ in CPU model, load and memory, so compare rows within one run and treat results from different runs as indicative."
+            echo
+            echo "### Results"
+            echo
+            cat bench/results/results.md
+          } | tee bench/results/environment-and-results.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: bench-${{ matrix.rid }}
+          path: |
+            bench/results/results.json
+            bench/results/results.md
+            bench/results/environment-and-results.md
+            bench/results/python_results.json
+            bench/results/pyperf_raw.json
+            bench/results/rss_csharp.json
+            bench/results/python_rss.json
+            bench/results/bdn/results
+            bench/results/logs
+          if-no-files-found: warn
