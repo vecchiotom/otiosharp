@@ -9,7 +9,7 @@ public class ExactRateTests
     private static readonly FcpxWriteOptions ExactWrite = new() { ExactRates = true };
     private const double Ntsc30 = 30000.0 / 1001;
 
-    private static string Load(string name) => File.ReadAllText(Fixture("ntsc/" + name + ".fcpxml"));
+    private static string Load(string name) => File.ReadAllText(Fixture("ntsc/" + name + ".fcpxml")).Replace("\r\n", "\n");
 
     private static Timeline ReadExact(string text) => Fcpx.AsTimeline(Fcpx.ReadString(text, Exact));
 
