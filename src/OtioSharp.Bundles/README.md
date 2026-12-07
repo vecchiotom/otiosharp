@@ -30,7 +30,7 @@ Names inside the bundle use `/` on every platform. Media in an `.otioz` is store
 | Upstream | C# |
 | --- | --- |
 | `media_policy` (`ErrorIfNotFile`, `MissingIfNotFile`, `AllMissing`) | `BundleWriteOptions.MediaPolicy` |
-| `dryrun` | `BundleWriteOptions.DryRun`; `BundleWriteResult.MediaBytes` is the size upstream returns |
+| `dryrun` | `BundleWriteOptions.DryRun`; `BundleWriteResult.MediaBytes` is the size of the media the bundle would hold (upstream's number, except that a file stored once for several references counts once) |
 | `extract_to_directory` | `OtioBundle.ExtractOtioz(path, directory)` |
 | `absolute_media_reference_paths` | `BundleReadOptions.AbsoluteMediaReferencePaths` |
 | (cwd for relative media) | `BundleWriteOptions.MediaBaseDirectory` |
@@ -54,7 +54,8 @@ All derive from `BundleException`; nothing is skipped or repaired silently.
 - `BundleUnsafePathException`: an entry name or media path that is absolute, contains `..`, a drive
   letter, a backslash, a control character or a reserved Windows name.
 - `BundleLimitException`: a `BundleLimits` property was exceeded; `Limit` names it.
-- `BundleLinkException`: a symbolic link or special file, in an archive or as media.
+- `BundleLinkException`: a symbolic link or special file in an archive, or a linked media file. A media
+  file that is a device, pipe or other special file throws `NotAFileOnDiskException`.
 - `BundleDestinationException`: the destination exists, or its parent does not.
 - `BundleMediaOutsideRootException`: media outside `MediaRoots`.
 
@@ -74,12 +75,15 @@ Errors from parsing `content.otio` are `OtioException`, as everywhere in OtioSha
   is taken from the end-of-central-directory record, zip64 included, before the directory is parsed.
   Declared sizes and CRC-32 values are verified while reading.
 - `content.otio` is read with `OtioReadOptions` (size and nesting depth).
-- Media files are opened once, without following links, and checked by handle (regular file, same
-  identity as when planned, inside the roots). `MediaRoots` are resolved once when the write is planned;
+- Media files are always opened without following links and checked by handle (regular file, same
+  identity as when planned, inside the roots); the planning, hashing and copying steps each open and
+  check the file. `MediaRoots` are resolved once when the write is planned;
   a root that is retargeted afterwards makes the write fail.
 - Writes build the bundle under a temporary name beside the destination and move it into place. A
   failed write leaves nothing behind. Extraction writes into a temporary directory first and never
   overwrites an existing file or directory.
+- Media references on write may be absolute or use `..`; they are resolved, checked and confined by
+  `MediaRoots`. The path rules for archive entries do not apply to the files being packed.
 - Only `file:` URLs and relative paths are copied. `http:`, network (`file://host/...`) and every other
   scheme are never opened.
 

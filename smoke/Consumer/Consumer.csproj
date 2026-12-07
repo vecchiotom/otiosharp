@@ -9,5 +9,6 @@
     <PackageReference Include="OtioSharp" Version="$(OtioSharpVersion)" />
     <PackageReference Include="OtioSharp.Adapters.Cmx3600" Version="$(OtioSharpVersion)" />
     <PackageReference Include="OtioSharp.Bundles" Version="$(OtioSharpVersion)" />
+    <PackageReference Include="OtioSharp.Adapters.Fcpx" Version="$(OtioSharpVersion)" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE fcpxml>
+
+<fcpxml version="1.8">
+    <resources>
+        <format id="r1" frameDuration="25/600s" name=""/>
+        <asset name="A" src="file:///media/A.mov" format="r1" id="r2" duration="125/3s" start="0s" hasAudio="0" hasVideo="1"/>
+        <asset name="B" src="file:///media/B.mov" format="r1" id="r3" duration="125/3s" start="0s" hasAudio="0" hasVideo="1"/>
+        <asset name="C" src="file:///media/C.mov" format="r1" id="r4" duration="125/3s" start="0s" hasAudio="0" hasVideo="1"/>
+    </resources>
+    <asset-clip name="A" format="r1" ref="r2" duration="125/3s"/>
+    <asset-clip name="B" format="r1" ref="r3" duration="125/3s"/>
+    <asset-clip name="C" format="r1" ref="r4" duration="125/3s"/>
+    <project name="conn" uid="">
+        <sequence duration="4/1s" format="r1">
+            <spine>
+                <clip name="A" offset="0s" duration="2/1s">
+                    <video offset="0s" ref="r2" duration="125/3s"/>
+                    <clip name="C" offset="1s" duration="1/2s" start="5/24s" lane="1">
+                        <video offset="0s" ref="r4" duration="125/3s"/>
+                    </clip>
+                </clip>
+                <clip name="B" offset="2s" duration="2/1s">
+                    <video offset="0s" ref="r3" duration="125/3s"/>
+                </clip>
+            </spine>
+        </sequence>
+    </project>
+</fcpxml>

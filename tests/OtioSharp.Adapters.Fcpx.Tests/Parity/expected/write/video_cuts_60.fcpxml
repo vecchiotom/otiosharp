@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE fcpxml>
+
+<fcpxml version="1.8">
+    <resources>
+        <format id="r1" frameDuration="1/60s" name=""/>
+        <asset name="A" src="file:///media/A.mov" format="r1" id="r2" duration="50/3s" start="0s" hasAudio="0" hasVideo="1"/>
+        <asset name="B" src="file:///media/B.mov" format="r1" id="r3" duration="50/3s" start="0s" hasAudio="0" hasVideo="1"/>
+    </resources>
+    <asset-clip name="A" format="r1" ref="r2" duration="50/3s"/>
+    <asset-clip name="B" format="r1" ref="r3" duration="50/3s"/>
+    <project name="cuts" uid="">
+        <sequence duration="5/6s" format="r1">
+            <spine>
+                <clip name="A" offset="0s" duration="1/3s" start="1/6s">
+                    <video offset="0s" ref="r2" duration="50/3s"/>
+                </clip>
+                <clip name="B" offset="1/3s" duration="1/2s">
+                    <video offset="0s" ref="r3" duration="50/3s"/>
+                </clip>
+            </spine>
+        </sequence>
+    </project>
+</fcpxml>

@@ -557,23 +557,63 @@ public class SecurityTests
     }
 
     [SkippableFact]
-    public void AFileDeletedAndRecreatedHasAnotherIdentityOnWindows()
+    public void AFileReplacedByAnotherFileHasAnotherIdentity()
     {
-        Skip.If(OperatingSystem.IsWindows(), "not applicable on Windows");
         using var sandbox = new Sandbox();
         var path = sandbox.Combine("a.bin");
         File.WriteAllBytes(path, [1]);
         File.WriteAllBytes(path + ".b", [2]);
-        using (var first = NoFollowFile.OpenRead(path, null, null, null, out var before))
+        using var first = NoFollowFile.OpenRead(path, null, null, null, out var before);
+        Assert.NotNull(first);
+        Assert.NotNull(before);
+        Assert.NotEqual(0, before!.Value.Index);
+        first!.Dispose();
+        File.Move(path + ".b", path, true);
+        using var second = NoFollowFile.OpenRead(path, null, null, null, out var after);
+        Assert.NotNull(after);
+        Assert.NotEqual(before, after);
+    }
+
+    [SkippableFact]
+    public void ManyCentralDirectoryEntriesSharingOneEntryAreRefusedByTheWholeArchiveRatio()
+    {
+        using var sandbox = new Sandbox();
+        var block = new byte[4096];
+        new Random(3).NextBytes(block);
+        var data = Enumerable.Range(0, 60 * 1024).Select(index => block[index % 4096]).ToArray();
+        var original = ZipFixture.WithContent(archive => ZipFixture.Add(archive, "media/a0000", data));
+        var endOffset = original.Length - 22;
+        var directoryOffset = BitConverter.ToInt32(original, endOffset + 16);
+        var directory = original[directoryOffset..endOffset];
+        var records = new List<byte[]>();
+        for (var position = 0; position < directory.Length;)
         {
-            Assert.NotNull(first);
-            Assert.NotNull(before);
-            Assert.NotEqual(0, before!.Value.Volume);
-            first!.Dispose();
-            File.Move(path + ".b", path, true);
-            using var second = NoFollowFile.OpenRead(path, null, null, null, out var after);
-            Assert.NotEqual(before, after);
+            var length = 46 + BitConverter.ToUInt16(directory, position + 28) + BitConverter.ToUInt16(directory, position + 30) + BitConverter.ToUInt16(directory, position + 32);
+            records.Add(directory[position..(position + length)]);
+            position += length;
         }
+
+        var media = records.Single(record => Encoding.ASCII.GetString(record, 46, BitConverter.ToUInt16(record, 28)) == "media/a0000");
+        Assert.True(data.Length / (long)BitConverter.ToInt32(media, 20) is > 10 and < 100);
+        var extra = new List<byte[]>();
+        for (var index = 1; index <= 60; index++)
+        {
+            var clone = (byte[])media.Clone();
+            Encoding.ASCII.GetBytes("media/a" + index.ToString("D4")).CopyTo(clone, 46);
+            extra.Add(clone);
+        }
+
+        var all = records.Concat(extra).ToList();
+        var newDirectory = all.SelectMany(record => record).ToArray();
+        var end = original[endOffset..].ToArray();
+        BitConverter.GetBytes((ushort)all.Count).CopyTo(end, 8);
+        BitConverter.GetBytes((ushort)all.Count).CopyTo(end, 10);
+        BitConverter.GetBytes(newDirectory.Length).CopyTo(end, 12);
+        var forged = original[..directoryOffset].Concat(newDirectory).Concat(end).ToArray();
+        var path = ZipFixture.Save(sandbox, forged);
+        var error = Bounded.Run(() => Assert.Throws<BundleLimitException>(() => OtioBundle.ReadOtioz(path)));
+        Assert.Equal("MaxCompressionRatio", error.Limit);
+        Assert.Contains("in total", error.Message, StringComparison.Ordinal);
     }
 
     [SkippableFact]

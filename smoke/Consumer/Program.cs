@@ -1,10 +1,11 @@
 using OtioSharp;
 using OtioSharp.Adapters.Cmx3600;
 using OtioSharp.Bundles;
+using OtioSharp.Adapters.Fcpx;
 
-if (args.Length != 2)
+if (args.Length != 3)
 {
-    Console.Error.WriteLine("usage: Consumer <file.otio> <file.edl>");
+    Console.Error.WriteLine("usage: Consumer <file.otio> <file.edl> <file.fcpxml>");
     return 2;
 }
 
@@ -58,5 +59,14 @@ finally
     work.Delete(true);
 }
 
-Console.WriteLine($"OpenTimelineIO {OtioObject.NativeVersion}: read {args[0]} ({json.Length} bytes) and {args[1]} ({written.Length} bytes of EDL) on {System.Runtime.InteropServices.RuntimeInformation.RuntimeIdentifier}");
+var project = Fcpx.AsTimeline(Fcpx.ReadFile(args[2]));
+var projectXml = Fcpx.Write(project);
+var projectNames = Fcpx.AsTimeline(Fcpx.ReadString(projectXml)).FindClips().Select(clip => clip.Name).ToArray();
+if (!projectNames.SequenceEqual(["first", "second"]) || !projectXml.Contains("<spine>"))
+{
+    Console.Error.WriteLine("FCPXML round trip failed");
+    return 1;
+}
+
+Console.WriteLine($"OpenTimelineIO {OtioObject.NativeVersion}: read {args[0]} ({json.Length} bytes) and {args[1]} ({written.Length} bytes of EDL) and {args[2]} ({projectXml.Length} bytes of FCPXML) on {System.Runtime.InteropServices.RuntimeInformation.RuntimeIdentifier}");
 return 0;

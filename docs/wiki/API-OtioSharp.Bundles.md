@@ -179,13 +179,14 @@ Options for writing a bundle. Names follow the upstream adapter arguments.
 
 ### Properties
 
+- `bool AllowAnyLocalFile { get; init; }` - When `MediaRoots` is null, a write throws `BundleMediaOutsideRootException` unless this is true, because a timeline can name any readable file. Set `MediaRoots` for every timeline you did not write yourself. Hard links inside a root are accepted on purpose. Default false.
 - `bool DeduplicateIdenticalFiles { get; init; }` - When true (the default), media files with identical content are stored once and every reference points at that copy.
 - `static BundleWriteOptions Default { get; }` - The options used when a call does not pass its own.
 - `bool DryRun { get; init; }` - When true, nothing is written and the result reports what would be written (upstream `dryrun`). Default false.
 - `BundleLimits Limits { get; init; }` - The archive limits applied to the media set. Default `Default`.
 - `string MediaBaseDirectory { get; init; }` - The directory that relative media paths are resolved against. Default: the current directory, as upstream.
 - `MediaReferencePolicy MediaPolicy { get; init; }` - How media references are treated. Default `ErrorIfNotFile`.
-- `IReadOnlyList<string> MediaRoots { get; init; }` - When set, only media files below one of these directories are copied; any other file throws `BundleMediaOutsideRootException`. Links below a root are never followed. Default null (no restriction).
+- `IReadOnlyList<string> MediaRoots { get; init; }` - When set, only media files below one of these directories are copied; any other file throws `BundleMediaOutsideRootException`. Links below a root are never followed. Roots are resolved once when the write is planned. Must be set for untrusted timelines. Default null, which requires `AllowAnyLocalFile`.
 - `NameCollisionPolicy NameCollisions { get; init; }` - What happens when two different media files have the same name. Default `Error`.
 - `bool Overwrite { get; init; }` - OTIOZ only: replace an existing regular file at the destination. Directories are never replaced. Default false.
 
