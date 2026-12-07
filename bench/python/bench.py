@@ -8,6 +8,9 @@ Timing:
 Peak memory (one fresh process per operation and size):
     python bench/python/bench.py rss --inputs bench/inputs --sizes 10,1000,50000 --out python_rss.json
 
+Parity (clip count and checksum of each input as read):
+    python bench/python/bench.py parity --inputs bench/inputs --sizes 10,1000,50000 --out parity_python.json
+
 Timing options such as --fast, --processes and --values are pyperf options.
 """
 
@@ -44,10 +47,11 @@ def write_otio(timeline, path):
 
 def walk_clips(timeline):
     checksum = 0
-    for clip in timeline.find_clips():
+    clips = timeline.find_clips()
+    for clip in clips:
         checksum += len(clip.name)
         checksum += int(clip.source_range.duration.value)
-    return checksum
+    return len(clips), checksum
 
 
 def read_edl(path):
@@ -118,10 +122,31 @@ def remove_scratch(scratch_base):
             os.remove(scratch_base + suffix)
 
 
+def warm_up(inputs, size, scratch):
+    for _ in range(3):
+        for operation in OPERATIONS:
+            run_operation(operation, inputs, size, prepare(operation, inputs, size), scratch)
+    remove_scratch(scratch)
+
+
+def parity(argv):
+    inputs = option(argv, "--inputs", os.path.join("bench", "inputs"))
+    output = option(argv, "--out", "parity_python.json")
+    results = []
+    for size in sizes_from(argv):
+        for kind, reader, path in (("otio", read_otio, otio_path(inputs, size)), ("edl", read_edl, edl_path(inputs, size))):
+            count, checksum = walk_clips(reader(path))
+            results.append({"input": kind, "size": size, "clips": count, "checksum": checksum})
+    with open(output, "w", encoding="utf-8") as handle:
+        json.dump({"language": "python", "results": results}, handle, indent=2)
+    print("wrote %s" % output)
+
+
 def measure_one(operation, inputs, size):
     import gc
 
     scratch = os.path.join(tempfile.gettempdir(), "otiosharp_rss_py_%d" % os.getpid())
+    warm_up(inputs, min(sizes_from(sys.argv)), scratch)
     prepared = prepare(operation, inputs, size)
     gc.collect()
     reset_peak()
@@ -139,7 +164,7 @@ def measure_all(argv):
     for size in sizes_from(argv):
         for operation in OPERATIONS:
             completed = subprocess.run(
-                [sys.executable, os.path.abspath(__file__), "rss-one", operation, str(size), "--inputs", inputs],
+                [sys.executable, os.path.abspath(__file__), "rss-one", operation, str(size), "--inputs", inputs, "--sizes", ",".join(str(item) for item in sizes_from(argv))],
                 capture_output=True,
                 text=True,
                 check=True,
@@ -148,6 +173,13 @@ def measure_all(argv):
     with open(output, "w", encoding="utf-8") as handle:
         json.dump({"language": "python", "results": results}, handle, indent=2)
     print("wrote %s" % output)
+
+
+def quartiles(values):
+    if len(values) < 2:
+        return values[0], values[0]
+    cuts = statistics.quantiles(values, n=4, method="inclusive")
+    return cuts[0], cuts[2]
 
 
 def time_all():
@@ -165,9 +197,12 @@ def time_all():
     scratch = os.path.join(tempfile.gettempdir(), "otiosharp_bench_py_%d" % os.getpid())
 
     summary = []
+    task_index = 0
     for size in sizes:
         for operation in OPERATIONS:
-            prepared = prepare(operation, args.inputs, size)
+            is_this_worker = runner.args.worker and runner.args.worker_task == task_index
+            prepared = prepare(operation, args.inputs, size) if is_this_worker else None
+            task_index += 1
             name = "%s/%d" % (operation, size)
             result = runner.bench_func(name, run_operation, operation, args.inputs, size, prepared, scratch)
             if result is not None and not runner.args.worker:
@@ -178,6 +213,10 @@ def time_all():
                         "size": size,
                         "median_seconds": statistics.median(values),
                         "mean_seconds": statistics.fmean(values),
+                        "q1_seconds": quartiles(values)[0],
+                        "q3_seconds": quartiles(values)[1],
+                        "min_seconds": min(values),
+                        "max_seconds": max(values),
                         "stdev_seconds": statistics.stdev(values) if len(values) > 1 else 0.0,
                         "samples": len(values),
                     }
@@ -203,6 +242,8 @@ def time_all():
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "rss":
         measure_all(sys.argv[2:])
+    elif len(sys.argv) > 1 and sys.argv[1] == "parity":
+        parity(sys.argv[2:])
     elif len(sys.argv) > 4 and sys.argv[1] == "rss-one":
         measure_one(sys.argv[2], option(sys.argv, "--inputs", os.path.join("bench", "inputs")), int(sys.argv[3]))
     else:

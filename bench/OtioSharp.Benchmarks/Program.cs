@@ -9,6 +9,11 @@ if (args.Length > 0 && args[0] == "rss")
     return RssMeasurement.Run(args.AsSpan(1).ToArray());
 }
 
+if (args.Length > 0 && args[0] == "parity")
+{
+    return Parity.Run(args.AsSpan(1).ToArray());
+}
+
 BenchmarkSwitcher.FromAssembly(typeof(TimelineBenchmarks).Assembly).Run(args);
 return 0;
 
@@ -69,9 +74,11 @@ internal static class RssMeasurement
 
     private static int MeasureOne(string operation, int size)
     {
+        WarmUp();
         using var setupOtio = operation is Operations.WriteOtio or Operations.WalkClips ? Operations.ReadTimeline(Operations.OtioPath(size)) : null;
         using var setupEdl = operation == Operations.WriteEdl ? Operations.ReadEdlFile(Operations.EdlPath(size)) : null;
         var writePath = Path.Combine(Path.GetTempPath(), $"otiosharp_rss_{Environment.ProcessId}.otio");
+        var edlPath = Path.ChangeExtension(writePath, ".edl");
 
         GC.Collect();
         ResetPeak();
@@ -97,7 +104,7 @@ internal static class RssMeasurement
 
                 break;
             case Operations.WriteEdl:
-                Operations.WriteEdlText(setupEdl!);
+                Operations.WriteEdlFile(setupEdl!, edlPath);
                 break;
             default:
                 return 2;
@@ -105,8 +112,26 @@ internal static class RssMeasurement
 
         var peak = PeakRssBytes();
         File.Delete(writePath);
+        File.Delete(edlPath);
         Console.WriteLine(JsonSerializer.Serialize(new { operation, size, peak_rss_growth_bytes = Math.Max(0, peak - before) }));
         return 0;
+    }
+
+    private static void WarmUp()
+    {
+        var smallest = Operations.Sizes.Min();
+        var path = Path.Combine(Path.GetTempPath(), $"otiosharp_warm_{Environment.ProcessId}");
+        for (var round = 0; round < 3; round++)
+        {
+            using var otio = Operations.ReadTimeline(Operations.OtioPath(smallest));
+            using var edl = Operations.ReadEdlFile(Operations.EdlPath(smallest));
+            Operations.WriteTimeline(otio, path + ".otio");
+            Operations.WriteEdlFile(edl, path + ".edl");
+            Operations.WalkTimeline(otio);
+        }
+
+        File.Delete(path + ".otio");
+        File.Delete(path + ".edl");
     }
 
     private static void ResetPeak()
@@ -134,6 +159,29 @@ internal static class RssMeasurement
             }
         }
 
+        return 0;
+    }
+}
+
+internal static class Parity
+{
+    public static int Run(string[] args)
+    {
+        var index = Array.IndexOf(args, "--out");
+        var output = index >= 0 && index + 1 < args.Length ? args[index + 1] : "parity_csharp.json";
+        var results = new List<object>();
+        foreach (var size in Operations.Sizes)
+        {
+            using var otio = Operations.ReadTimeline(Operations.OtioPath(size));
+            var (otioCount, otioChecksum) = Operations.WalkTimeline(otio);
+            results.Add(new { input = "otio", size, clips = otioCount, checksum = otioChecksum });
+            using var edl = Operations.ReadEdlFile(Operations.EdlPath(size));
+            var (edlCount, edlChecksum) = Operations.WalkTimeline(edl);
+            results.Add(new { input = "edl", size, clips = edlCount, checksum = edlChecksum });
+        }
+
+        File.WriteAllText(output, System.Text.Json.JsonSerializer.Serialize(new { language = "csharp", results }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+        Console.WriteLine($"wrote {output}");
         return 0;
     }
 }

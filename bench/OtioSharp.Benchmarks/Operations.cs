@@ -33,17 +33,18 @@ public static class Operations
 
     public static void WriteTimeline(Timeline timeline, string path) => File.WriteAllText(path, timeline.ToJson());
 
-    public static string WriteEdlText(Timeline timeline) => Cmx3600.Write(timeline, new Cmx3600WriteOptions { Style = Cmx3600Style.Avid });
+    public static void WriteEdlFile(Timeline timeline, string path) => Cmx3600.WriteFile(timeline, path, new Cmx3600WriteOptions { Style = Cmx3600Style.Avid });
 
-    public static long WalkTimeline(Timeline timeline)
+    public static (int Count, long Checksum) WalkTimeline(Timeline timeline)
     {
         long checksum = 0;
-        foreach (var clip in timeline.FindClips())
+        var clips = timeline.FindClips();
+        foreach (var clip in clips)
         {
             checksum += clip.Name.Length;
             checksum += (long)clip.SourceRange!.Value.Duration.Value;
         }
 
-        return checksum;
+        return (clips.Count, checksum);
     }
 }

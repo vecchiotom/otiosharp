@@ -10,6 +10,7 @@ public class TimelineBenchmarks
     private Timeline otioTimeline = null!;
     private Timeline edlTimeline = null!;
     private string writePath = null!;
+    private string edlWritePath = null!;
 
     public static IEnumerable<int> SizeValues() => Operations.Sizes;
 
@@ -22,6 +23,7 @@ public class TimelineBenchmarks
         otioTimeline = Operations.ReadTimeline(Operations.OtioPath(Size));
         edlTimeline = Operations.ReadEdlFile(Operations.EdlPath(Size));
         writePath = Path.Combine(Path.GetTempPath(), $"otiosharp_bench_{Environment.ProcessId}_{Size}.otio");
+        edlWritePath = Path.ChangeExtension(writePath, ".edl");
     }
 
     [GlobalCleanup]
@@ -30,6 +32,7 @@ public class TimelineBenchmarks
         otioTimeline.Dispose();
         edlTimeline.Dispose();
         File.Delete(writePath);
+        File.Delete(edlWritePath);
     }
 
     [Benchmark]
@@ -42,7 +45,7 @@ public class TimelineBenchmarks
     public void WriteOtio() => Operations.WriteTimeline(otioTimeline, writePath);
 
     [Benchmark]
-    public long WalkClips() => Operations.WalkTimeline(otioTimeline);
+    public (int Count, long Checksum) WalkClips() => Operations.WalkTimeline(otioTimeline);
 
     [Benchmark]
     public void ReadEdl()
@@ -51,5 +54,5 @@ public class TimelineBenchmarks
     }
 
     [Benchmark]
-    public string WriteEdl() => Operations.WriteEdlText(edlTimeline);
+    public void WriteEdl() => Operations.WriteEdlFile(edlTimeline, edlWritePath);
 }
