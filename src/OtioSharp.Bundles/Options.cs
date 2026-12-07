@@ -119,12 +119,15 @@ public sealed record BundleWriteOptions
     /// <summary>The directory that relative media paths are resolved against. Default: the current directory, as upstream.</summary>
     public string? MediaBaseDirectory { get; init; }
 
-    /// <summary>When set, only media files below one of these directories are copied; any other file throws <see cref="BundleMediaOutsideRootException"/>. Links below a root are never followed. Default null (no restriction).</summary>
+    /// <summary>When set, only media files below one of these directories are copied; any other file throws <see cref="BundleMediaOutsideRootException"/>. Links below a root are never followed. Roots are resolved once when the write is planned. Must be set for untrusted timelines. Default null, which requires <see cref="AllowAnyLocalFile"/>.</summary>
     public IReadOnlyList<string>? MediaRoots
     {
         get => mediaRoots;
         init => mediaRoots = value is null ? null : Array.AsReadOnly(value.ToArray());
     }
+
+    /// <summary>When <see cref="MediaRoots"/> is null, a write throws <see cref="BundleMediaOutsideRootException"/> unless this is true, because a timeline can name any readable file. Set <see cref="MediaRoots"/> for every timeline you did not write yourself. Hard links inside a root are accepted on purpose. Default false.</summary>
+    public bool AllowAnyLocalFile { get; init; }
 
     /// <summary>The archive limits applied to the media set. Default <see cref="BundleLimits.Default"/>.</summary>
     public BundleLimits Limits { get; init; } = BundleLimits.Default;

@@ -12,7 +12,8 @@ internal static class ZipInspector
     private const uint EndOfCentralDirectory = 0x06054b50;
     private const uint Zip64Locator = 0x07064b50;
     private const uint Zip64EndOfCentralDirectory = 0x06064b50;
-    private const long RatioCheckThreshold = 1024 * 1024;
+    private const long RatioFloor = 16 * 1024;
+    private const long AggregateRatioFloor = 1024 * 1024;
 
     internal static CentralDirectory CheckCentralDirectory(Stream stream, BundleLimits limits)
     {
@@ -97,7 +98,7 @@ internal static class ZipInspector
         return checksums;
     }
 
-    internal static List<BundleEntry> Inspect(ZipArchive archive, BundleReadOptions options, uint[] checksums)
+    internal static List<BundleEntry> Inspect(ZipArchive archive, BundleReadOptions options, uint[] checksums, long archiveLength)
     {
         var limits = options.Limits;
         var entries = archive.Entries;
@@ -133,6 +134,11 @@ internal static class ZipInspector
 
             (isDirectory ? directories : files).Add(key);
             result.Add(new BundleEntry(entry, segments, isDirectory, name, checksums[position++]));
+        }
+
+        if (total >= AggregateRatioFloor && total / Math.Max(1, archiveLength) > limits.MaxCompressionRatio)
+        {
+            throw new BundleLimitException(nameof(BundleLimits.MaxCompressionRatio), $"The archive expands more than {limits.MaxCompressionRatio} to 1 in total.");
         }
 
         if (files.Overlaps(directories))
@@ -182,7 +188,7 @@ internal static class ZipInspector
             throw new BundleLimitException(nameof(BundleLimits.MaxEntryBytes), $"The entry '{EntryNames.Printable(name)}' is {entry.Length} bytes; the limit is {limits.MaxEntryBytes}.");
         }
 
-        if (entry.Length >= RatioCheckThreshold && entry.Length / Math.Max(1, entry.CompressedLength) > limits.MaxCompressionRatio)
+        if (entry.Length >= RatioFloor && entry.Length / Math.Max(1, entry.CompressedLength) > limits.MaxCompressionRatio)
         {
             throw new BundleLimitException(nameof(BundleLimits.MaxCompressionRatio), $"The entry '{EntryNames.Printable(name)}' compresses more than {limits.MaxCompressionRatio} to 1.");
         }

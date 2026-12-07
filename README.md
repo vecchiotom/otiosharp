@@ -142,7 +142,7 @@ timeline.Tracks.Children.Add(track);
 track.Children.Add(new Clip { Name = "shot 1", MediaReference = new ExternalReference { TargetUrl = "shot1.mov" } });
 
 var bundle = Path.Combine(work.FullName, "hand-off.otioz");
-OtioBundle.WriteOtioz(timeline, bundle, new BundleWriteOptions { MediaBaseDirectory = work.FullName });
+OtioBundle.WriteOtioz(timeline, bundle, new BundleWriteOptions { MediaBaseDirectory = work.FullName, MediaRoots = [work.FullName] });
 
 using var packed = (Timeline)OtioBundle.ReadOtioz(bundle);
 var reference = (ExternalReference)packed.FindClips()[0].MediaReference!;

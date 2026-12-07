@@ -18,7 +18,7 @@ timeline.Tracks.Children.Add(track);
 track.Children.Add(new Clip { Name = "shot 1", MediaReference = new ExternalReference { TargetUrl = "shot1.mov" } });
 
 var bundle = Path.Combine(work.FullName, "hand-off.otioz");
-OtioBundle.WriteOtioz(timeline, bundle, new BundleWriteOptions { MediaBaseDirectory = work.FullName });
+OtioBundle.WriteOtioz(timeline, bundle, new BundleWriteOptions { MediaBaseDirectory = work.FullName, MediaRoots = [work.FullName] });
 
 using var packed = (Timeline)OtioBundle.ReadOtioz(bundle);
 var reference = (ExternalReference)packed.FindClips()[0].MediaReference!;
@@ -41,6 +41,8 @@ work.Delete(true);
 - `AllMissing`: every reference becomes a missing reference and no media is copied.
 
 Only `file:` URLs and relative paths are copied. A relative path is resolved against `MediaBaseDirectory` (default: the current directory). Nothing is fetched from the network.
+
+Set `MediaRoots` for every timeline you did not write yourself: a timeline can name any readable file, and without roots a write refuses unless `AllowAnyLocalFile` is set. Roots are resolved once when the write is planned. Hard links inside a root are accepted on purpose.
 
 ## Names, duplicates and collisions
 

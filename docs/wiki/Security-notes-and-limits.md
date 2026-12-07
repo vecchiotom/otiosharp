@@ -29,7 +29,7 @@ catch (OtioException error) when (error.Code == OtioReadOptions.DocumentTooLarge
 - `BundleLimits` (immutable; `BundleLimits.Default` is shared and read only) caps the entry count (100,000), the size of one entry (64 GiB), the total (256 GiB) and the compression ratio (100 for entries of 1 MiB or more). The central directory is checked against the entry limit before it is parsed, zip64 included. Declared sizes and checksums are verified while reading, so a header that lies is refused.
 - `content.otio` is read with `OtioReadOptions`, so the size and depth limits of the core apply.
 - Writes and extractions go through a temporary name beside the destination and are moved into place; an existing destination is never overwritten unless `BundleWriteOptions.Overwrite` is set for an `.otioz` file.
-- `BundleWriteOptions.MediaRoots` confines which local files may be copied into a bundle.
+- `BundleWriteOptions.MediaRoots` confines which local files may be copied into a bundle and must be set for untrusted timelines; without it a write refuses unless `AllowAnyLocalFile` is set.
 
 ## Native library location
 

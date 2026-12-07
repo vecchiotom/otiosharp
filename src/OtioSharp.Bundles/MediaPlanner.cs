@@ -88,6 +88,11 @@ internal static class MediaPlanner
 
                 if (!references.ContainsKey(target) && !invalid.Contains(target))
                 {
+                    if (roots is null && !options.AllowAnyLocalFile)
+                    {
+                        throw new BundleMediaOutsideRootException($"MediaRoots is not set, so '{EntryNames.Printable(target)}' is not copied. Set MediaRoots, or AllowAnyLocalFile for timelines you trust.");
+                    }
+
                     CheckSource(target, roots);
                     using var probe = NoFollowFile.OpenRead(target, canonicalRoots, options.BeforeOpen, null, out var identity);
                     if (probe is null)

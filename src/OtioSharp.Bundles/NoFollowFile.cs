@@ -224,6 +224,11 @@ internal static class NoFollowFile
     private static FileStream? OpenWindows(string path, string[]? roots, FileIdentity? expected, out FileIdentity? identity)
     {
         identity = null;
+        if (EntryNames.IsReservedDeviceName(Path.GetFileName(path)))
+        {
+            throw new BundleUnsafePathException($"Unsafe media path '{EntryNames.Printable(path)}': it names a Windows device.");
+        }
+
         var raw = CreateFileW(path, 0x80000000, 1, IntPtr.Zero, 3, 0x00200000, IntPtr.Zero);
         var handle = new SafeFileHandle(raw, true);
         if (handle.IsInvalid)
@@ -295,12 +300,15 @@ internal static class NoFollowFile
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct ByHandleFileInformation
+    internal struct ByHandleFileInformation
     {
         public uint FileAttributes;
-        public long CreationTime;
-        public long LastAccessTime;
-        public long LastWriteTime;
+        public uint CreationTimeLow;
+        public uint CreationTimeHigh;
+        public uint LastAccessTimeLow;
+        public uint LastAccessTimeHigh;
+        public uint LastWriteTimeLow;
+        public uint LastWriteTimeHigh;
         public uint VolumeSerialNumber;
         public uint FileSizeHigh;
         public uint FileSizeLow;

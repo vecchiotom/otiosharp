@@ -523,6 +523,84 @@ public class SecurityTests
     }
 
     [Fact]
+    public void ManyEntriesJustUnderOneMebibyteThatCompressHeavilyAreRefused()
+    {
+        using var sandbox = new Sandbox();
+        var chunk = new byte[1000 * 1024];
+        var bundle = ZipFixture.Save(sandbox, ZipFixture.WithContent(archive =>
+        {
+            for (var index = 0; index < 300; index++)
+            {
+                ZipFixture.Add(archive, "media/f" + index + ".bin", chunk, CompressionLevel.SmallestSize);
+            }
+        }));
+        var error = Bounded.Run(() => Assert.Throws<BundleLimitException>(() => OtioBundle.ReadOtioz(bundle)));
+        Assert.Equal("MaxCompressionRatio", error.Limit);
+    }
+
+    [Fact]
+    public void WritingWithoutMediaRootsNeedsAnExplicitOptIn()
+    {
+        using var sandbox = new Sandbox();
+        var strict = Fixtures.Options() with { AllowAnyLocalFile = false };
+        Assert.Throws<BundleMediaOutsideRootException>(() => OtioBundle.WriteOtioz(Fixtures.MixedTimeline(), sandbox.Combine("a.otioz"), strict));
+        Assert.False(File.Exists(sandbox.Combine("a.otioz")));
+        OtioBundle.WriteOtioz(Fixtures.MixedTimeline(), sandbox.Combine("b.otioz"), strict with { MediaRoots = [Fixtures.Directory_] });
+    }
+
+    [Theory]
+    [InlineData("COM1")]
+    [InlineData("com\u00B9.txt")]
+    [InlineData("LPT\u00B3")]
+    [InlineData("NUL.mov")]
+    public void ReservedDeviceNamesIncludingSuperscriptDigitsAreRecognized(string name)
+    {
+        Assert.True(EntryNames.IsReservedDeviceName(name));
+        Assert.Throws<BundleUnsafePathException>(() => EntryNames.ValidateFileName(name));
+    }
+
+    [Fact]
+    public void TheWindowsFileInformationLayoutMatchesTheDocumentedStructure()
+    {
+        var type = typeof(NoFollowFile.ByHandleFileInformation);
+        Assert.Equal(52, System.Runtime.InteropServices.Marshal.SizeOf(type));
+        var expected = new Dictionary<string, int>
+        {
+            ["FileAttributes"] = 0, ["CreationTimeLow"] = 4, ["LastAccessTimeLow"] = 12, ["LastWriteTimeLow"] = 20,
+            ["VolumeSerialNumber"] = 28, ["FileSizeHigh"] = 32, ["FileSizeLow"] = 36, ["NumberOfLinks"] = 40,
+            ["FileIndexHigh"] = 44, ["FileIndexLow"] = 48,
+        };
+        foreach (var (field, offset) in expected)
+        {
+            Assert.Equal(offset, (int)System.Runtime.InteropServices.Marshal.OffsetOf(type, field));
+        }
+    }
+
+    [Fact]
+    public void AFileDeletedAndRecreatedHasAnotherIdentityOnWindows()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var sandbox = new Sandbox();
+        var path = sandbox.Combine("a.bin");
+        File.WriteAllBytes(path, [1]);
+        File.WriteAllBytes(path + ".b", [2]);
+        using (var first = NoFollowFile.OpenRead(path, null, null, null, out var before))
+        {
+            Assert.NotNull(first);
+            Assert.NotNull(before);
+            Assert.NotEqual(0, before!.Value.Volume);
+            first!.Dispose();
+            File.Move(path + ".b", path, true);
+            using var second = NoFollowFile.OpenRead(path, null, null, null, out var after);
+            Assert.NotEqual(before, after);
+        }
+    }
+
+    [Fact]
     public void ARootThatIsALinkIsResolvedOnceAndRetargetingItRefusesTheMedia()
     {
         using var sandbox = new Sandbox();

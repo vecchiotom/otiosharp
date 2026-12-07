@@ -35,7 +35,7 @@ try
     var cutTrack = new Track { Name = "V1" };
     cut.Tracks.Children.Add(cutTrack);
     cutTrack.Children.Add(new Clip { Name = "shot", MediaReference = new ExternalReference { TargetUrl = "shot.mov" } });
-    var bundleOptions = new BundleWriteOptions { MediaBaseDirectory = work.FullName };
+    var bundleOptions = new BundleWriteOptions { MediaBaseDirectory = work.FullName, MediaRoots = [work.FullName] };
     var zipPath = Path.Combine(work.FullName, "cut.otioz");
     var dirPath = Path.Combine(work.FullName, "cut.otiod");
     OtioBundle.WriteOtioz(cut, zipPath, bundleOptions);

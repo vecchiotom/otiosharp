@@ -180,7 +180,7 @@ public static class OtioBundle
             var directory = ZipInspector.CheckCentralDirectory(stream, options.Limits);
             using var archive = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
             var checksums = ZipInspector.ReadChecksums(stream, directory, archive.Entries);
-            var entries = ZipInspector.Inspect(archive, options, checksums);
+            var entries = ZipInspector.Inspect(archive, options, checksums, stream.Length);
             var content = entries.FirstOrDefault(entry => !entry.IsDirectory && entry.Segments is [ContentFileName])
                 ?? throw new BundleFormatException($"The archive has no {ContentFileName}.");
             CheckVersion(entries.FirstOrDefault(entry => !entry.IsDirectory && entry.Segments is [VersionFileName]));

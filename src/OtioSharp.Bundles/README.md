@@ -11,7 +11,7 @@ native install.
 using OtioSharp;
 using OtioSharp.Bundles;
 
-OtioBundle.WriteOtioz(timeline, "hand-off.otioz", new BundleWriteOptions { MediaBaseDirectory = "media-source" });
+OtioBundle.WriteOtioz(timeline, "hand-off.otioz", new BundleWriteOptions { MediaBaseDirectory = "media-source", MediaRoots = ["media-source"] });
 using var packed = (Timeline)OtioBundle.ReadOtioz("hand-off.otioz");
 ```
 
@@ -35,8 +35,12 @@ Names inside the bundle use `/` on every platform. Media in an `.otioz` is store
 | `absolute_media_reference_paths` | `BundleReadOptions.AbsoluteMediaReferencePaths` |
 | (cwd for relative media) | `BundleWriteOptions.MediaBaseDirectory` |
 
+`MediaRoots` MUST be set for any timeline you did not write yourself: without it a timeline can pull any
+readable file into the bundle, so a write refuses (`BundleMediaOutsideRootException`) unless
+`AllowAnyLocalFile` is set. Hard links inside a root are accepted on purpose.
+
 Added here: `NameCollisions`, `DeduplicateIdenticalFiles`, `Overwrite` (OTIOZ files only),
-`MediaRoots`, `Limits` and `AllowUnexpectedEntries`. All option types are immutable; derive a variant
+`MediaRoots`, `AllowAnyLocalFile`, `Limits` and `AllowUnexpectedEntries`. All option types are immutable; derive a variant
 with `with`. The shared `Default` instances are read only and there is no process-wide setting.
 
 ## Errors

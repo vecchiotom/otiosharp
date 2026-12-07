@@ -59,7 +59,7 @@ internal static class Fixtures
     internal static Timeline MixedTimeline() => (Timeline)Load("inputs/mixed_paths.otio");
 
     internal static BundleWriteOptions Options(MediaReferencePolicy policy = MediaReferencePolicy.ErrorIfNotFile) =>
-        new() { MediaBaseDirectory = Directory_, MediaPolicy = policy };
+        new() { MediaBaseDirectory = Directory_, MediaPolicy = policy, AllowAnyLocalFile = true };
 
     internal static Timeline TimelineWith(params string[] urls)
     {
