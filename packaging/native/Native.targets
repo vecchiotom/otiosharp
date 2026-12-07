@@ -1,0 +1,24 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <PackageId>OtioSharp.Native.$(NativeRid)</PackageId>
+    <AssemblyName>$(PackageId)</AssemblyName>
+    <Description>Native OpenTimelineIO library for OtioSharp on $(NativeRid). Install the OtioSharp package instead of referencing this one directly.</Description>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <IncludeSymbols>false</IncludeSymbols>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+    <NativeSourceDirectory>$(MSBuildThisFileDirectory)..\..\runtimes\$(NativeRid)\native\</NativeSourceDirectory>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="" Visible="false" />
+    <None Include="$(NativeSourceDirectory)*" Pack="true" PackagePath="runtimes/$(NativeRid)/native" Visible="false" />
+  </ItemGroup>
+  <Target Name="RequireNativeLibrary" BeforeTargets="GenerateNuspec;_GetPackageFiles">
+    <ItemGroup>
+      <NativeLibraryFile Include="$(NativeSourceDirectory)*" />
+    </ItemGroup>
+    <Error Condition="'@(NativeLibraryFile)' == ''" Text="No native library found in $(NativeSourceDirectory). Build otiosharp_native for $(NativeRid) first." />
+  </Target>
+</Project>

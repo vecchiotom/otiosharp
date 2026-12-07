@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <NativeRid>linux-musl-x64</NativeRid>
+  </PropertyGroup>
+  <Import Project="..\..\Packaging.props" />
+  <Import Project="..\Native.targets" />
+</Project>

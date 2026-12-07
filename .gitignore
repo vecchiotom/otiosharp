@@ -8,3 +8,5 @@ runtimes/
 *.user
 *.swp
 TestResults/
+artifacts/
+docs/api/
