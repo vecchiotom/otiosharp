@@ -1,7 +1,10 @@
 {
   "metadata": [
     {
-      "src": [{ "src": "src/OtioSharp", "files": ["OtioSharp.csproj"] }],
+      "src": [
+        { "src": "src/OtioSharp", "files": ["OtioSharp.csproj"] },
+        { "src": "src/OtioSharp.Adapters.Cmx3600", "files": ["OtioSharp.Adapters.Cmx3600.csproj"] }
+      ],
       "dest": "docs/api",
       "properties": { "TargetFramework": "net10.0" }
     }

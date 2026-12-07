@@ -1,0 +1,9 @@
+TITLE: Drop Frame
+FCM: DROP FRAME
+
+001  AX       V     C        01:00:00;00 01:00:10;00 01:00:00;00 01:00:10;00
+* FROM CLIP NAME:  df_one
+002  AX       V     C        01:00:59;28 01:01:00;02 01:00:10;00 01:00:10;02
+* FROM CLIP NAME:  df_minute_boundary
+003  AX       V     C        01:09:59;28 01:10:00;00 01:00:10;02 01:00:10;04
+* FROM CLIP NAME:  df_tenth_minute

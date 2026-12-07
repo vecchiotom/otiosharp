@@ -1,0 +1,13 @@
+TITLE: markers_and_cdl
+
+001  marked   V     C        00:00:00:00 00:00:05:00 00:00:00:00 00:00:05:00
+* FROM CLIP NAME:  marked clip
+* FROM CLIP: /var/tmp/marked.mov
+* OTIO TRUNCATED REEL NAME FROM: marked.mov
+*ASC_SOP (0.1 0.2 0.3) (0.4 0.5 0.6) (0.7 0.8 0.9)
+*ASC_SAT 0.9
+* LOC: 00:00:01:00 RED     FIRST NOTE
+* LOC: 00:00:02:00 GREEN   SECOND NOTE
+* LOC: 00:00:02:12 BLUE    NO COLOR
+* free text one
+* free text two

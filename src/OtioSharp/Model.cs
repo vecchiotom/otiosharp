@@ -321,6 +321,7 @@ public sealed class Marker : MetadataObject
     }
 }
 
+/// <summary>An effect applied to an item.</summary>
 public class Effect : MetadataObject
 {
     public Effect()
@@ -338,12 +339,14 @@ public class Effect : MetadataObject
     {
     }
 
+    /// <summary>The name of the effect.</summary>
     public string EffectName
     {
         get => GetString("effect_name");
         set => SetString("effect_name", value);
     }
 
+    /// <summary>Whether the object takes part in playback and rendering.</summary>
     public bool Enabled
     {
         get => GetBool("enabled");
@@ -351,7 +354,22 @@ public class Effect : MetadataObject
     }
 }
 
-public class LinearTimeWarp : Effect
+/// <summary>The base schema of effects that change timing. It cannot be created from managed code; it appears when a document that contains one is read.</summary>
+public class TimeEffect : Effect
+{
+    internal TimeEffect(IntPtr existingHandle)
+        : base(existingHandle)
+    {
+    }
+
+    private protected TimeEffect(string schemaName)
+        : base(schemaName)
+    {
+    }
+}
+
+/// <summary>A constant speed change.</summary>
+public class LinearTimeWarp : TimeEffect
 {
     public LinearTimeWarp()
         : base("LinearTimeWarp")
@@ -368,6 +386,7 @@ public class LinearTimeWarp : Effect
     {
     }
 
+    /// <summary>The speed factor; 2 plays twice as fast.</summary>
     public double TimeScalar
     {
         get => GetDouble("time_scalar");
@@ -375,6 +394,7 @@ public class LinearTimeWarp : Effect
     }
 }
 
+/// <summary>Holds a single frame.</summary>
 public sealed class FreezeFrame : LinearTimeWarp
 {
     public FreezeFrame()
@@ -600,6 +620,7 @@ internal static class SchemaRegistry
         "Transition" => new Transition(native),
         "Marker" => new Marker(native),
         "Effect" => new Effect(native),
+        "TimeEffect" => new TimeEffect(native),
         "LinearTimeWarp" => new LinearTimeWarp(native),
         "FreezeFrame" => new FreezeFrame(native),
         "ExternalReference" => new ExternalReference(native),

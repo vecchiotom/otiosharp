@@ -73,8 +73,8 @@ public static class PageWriter
 
         Members(page, "Constructors", type.GetConstructors(BindingFlags.Public | BindingFlags.Instance).OrderBy(Signatures.Member, StringComparer.Ordinal).Cast<MemberInfo>().ToList(), docs);
         Members(page, "Properties", type.GetProperties(Declared).OrderBy(property => property.Name, StringComparer.Ordinal).Cast<MemberInfo>().ToList(), docs);
-        Members(page, "Methods", type.GetMethods(Declared).Where(method => !method.IsSpecialName).OrderBy(Signatures.Member, StringComparer.Ordinal).Cast<MemberInfo>().ToList(), docs);
-        Members(page, "Operators", type.GetMethods(Declared).Where(method => method.IsSpecialName && method.Name.StartsWith("op_", StringComparison.Ordinal)).OrderBy(Signatures.Member, StringComparer.Ordinal).Cast<MemberInfo>().ToList(), docs);
+        Members(page, "Methods", type.GetMethods(Declared).Where(method => !method.IsSpecialName && !IsGenerated(method)).OrderBy(Signatures.Member, StringComparer.Ordinal).Cast<MemberInfo>().ToList(), docs);
+        Members(page, "Operators", type.GetMethods(Declared).Where(method => method.IsSpecialName && !IsGenerated(method) && method.Name.StartsWith("op_", StringComparison.Ordinal)).OrderBy(Signatures.Member, StringComparer.Ordinal).Cast<MemberInfo>().ToList(), docs);
         Members(page, "Fields", type.GetFields(Declared).OrderBy(field => field.Name, StringComparer.Ordinal).Cast<MemberInfo>().ToList(), docs);
     }
 
@@ -95,6 +95,9 @@ public static class PageWriter
 
         page.AppendLine();
     }
+
+    private static bool IsGenerated(MethodInfo method) =>
+        method.Name.Contains('<') || method.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), false);
 
     private static string Kind(Type type) =>
         type.IsEnum ? "enum" : type.IsInterface ? "interface" : type.IsValueType ? "struct" : type.IsAbstract && type.IsSealed ? "static class" : type.IsAbstract ? "abstract class" : type.IsSealed ? "sealed class" : "class";

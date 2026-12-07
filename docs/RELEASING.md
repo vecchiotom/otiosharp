@@ -9,6 +9,8 @@ Versions come from git tags through MinVer (`v` prefix). A commit without a tag 
   carries `runtimes/<rid>/native/`.
 - `OtioSharp`: the managed library (`net8.0`, `net10.0`) depending on all five native packages,
   with a `.snupkg` symbol package and SourceLink.
+- `OtioSharp.Adapters.Cmx3600`: the CMX 3600 EDL adapter (`net8.0`, `net10.0`) depending on
+  `OtioSharp`, versioned from the same tag, with a `.snupkg` symbol package and SourceLink.
 
 ## Cutting a preview
 
@@ -61,6 +63,7 @@ nuget.org account name that owns the policy.
 Place the native libraries under `runtimes/<rid>/native/`, then:
 
     dotnet pack src/OtioSharp/OtioSharp.csproj -c Release
+    dotnet pack src/OtioSharp.Adapters.Cmx3600/OtioSharp.Adapters.Cmx3600.csproj -c Release
     dotnet build smoke/Consumer -p:OtioSharpVersion=<version>
 
 Packages land in `artifacts/packages`.

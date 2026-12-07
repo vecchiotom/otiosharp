@@ -1,0 +1,147 @@
+# Namespace OtioSharp.Adapters.Cmx3600
+
+| Type | Kind | Summary |
+| --- | --- | --- |
+| [`Cmx3600`](#cmx3600) | static class | Reads and writes CMX 3600 edit decision lists as OtioSharp timelines. A port of the OpenTimelineIO cmx_3600 adapter. |
+| [`Cmx3600ReadOptions`](#cmx3600readoptions) | sealed class | Options for reading an EDL. Names follow the upstream adapter arguments. |
+| [`Cmx3600Style`](#cmx3600style) | enum | The comment style written for media references. It mirrors the upstream `style` argument. |
+| [`Cmx3600Styles`](#cmx3600styles) | static class | Maps between `Cmx3600Style` and the upstream style names. |
+| [`Cmx3600WriteOptions`](#cmx3600writeoptions) | sealed class | Options for writing an EDL. Names follow the upstream adapter arguments. |
+| [`EdlException`](#edlexception) | abstract class | The base type of every error the CMX 3600 adapter raises for its own reasons. |
+| [`EdlNotSupportedException`](#edlnotsupportedexception) | sealed class | The timeline or the options cannot be expressed as a CMX 3600 EDL (upstream NotSupportedError). |
+| [`EdlParseException`](#edlparseexception) | sealed class | The EDL text is malformed or inconsistent (upstream EDLParseError). |
+| [`EdlTimecodeException`](#edltimecodeexception) | sealed class | A timecode or frame number in the EDL is invalid for the rate in use (upstream raises ValueError from opentime). |
+
+## `Cmx3600`
+
+```csharp
+public static class Cmx3600
+```
+
+Reads and writes CMX 3600 edit decision lists as OtioSharp timelines. A port of the OpenTimelineIO cmx_3600 adapter.
+
+### Methods
+
+- `static Timeline Read(TextReader reader, Cmx3600ReadOptions options = null)` - Reads EDL text from a reader, refusing more than `MaxBytes` characters.
+- `static Timeline ReadFile(string path, Cmx3600ReadOptions options = null)` - Reads an EDL file, decoded as UTF-8 (a byte order mark selects the matching encoding). The size is checked against `MaxBytes` while reading, never loading more than the limit.
+- `static Timeline ReadStream(Stream stream, Cmx3600ReadOptions options = null)` - Reads EDL text from a stream, decoded as UTF-8, reading at most `MaxBytes` bytes.
+- `static Timeline ReadString(string edl, Cmx3600ReadOptions options = null)` - Reads EDL text. An `EdlParseException`, `EdlTimecodeException` or `OtioException` is thrown when the text cannot be read; nothing is skipped silently. Text larger than `MaxBytes` is refused before it is split.
+- `static string Write(Timeline timeline, Cmx3600WriteOptions options = null)` - Writes the first track of the timeline as EDL text. The timeline passed in is not modified.
+- `static void WriteFile(Timeline timeline, string path, Cmx3600WriteOptions options = null)` - Writes the timeline as EDL text to a file, encoded as UTF-8 without a byte order mark.
+
+
+## `Cmx3600ReadOptions`
+
+```csharp
+public sealed class Cmx3600ReadOptions : IEquatable<Cmx3600ReadOptions>
+```
+
+Options for reading an EDL. Names follow the upstream adapter arguments.
+
+### Constructors
+
+- `Cmx3600ReadOptions()`
+
+### Properties
+
+- `bool IgnoreTimecodeMismatch { get; init; }` - When true, record timecode that overlaps or disagrees with the source duration is repaired instead of raising `EdlParseException`.
+- `long MaxBytes { get; init; }` - The largest input accepted, in bytes of UTF-8. Larger input throws `EdlParseException` before it is split into lines. Default 64 MiB.
+- `int MaxEvents { get; init; }` - The largest number of event lines accepted. More events throw `EdlParseException`. Default 1,000,000.
+- `double Rate { get; init; }` - The frame rate of the EDL, which carries none itself. Default 24.
+
+
+## `Cmx3600Style`
+
+```csharp
+public enum Cmx3600Style
+```
+
+The comment style written for media references. It mirrors the upstream `style` argument.
+
+### Values
+
+- `Avid = 0` - "* FROM CLIP:" comments (upstream "avid", the default).
+- `Nucoda = 1` - "* FROM FILE:" comments (upstream "nucoda").
+- `Premiere = 2` - No FROM comment; the reel is AX and the clip is named after the media file (upstream "premiere").
+
+
+## `Cmx3600Styles`
+
+```csharp
+public static class Cmx3600Styles
+```
+
+Maps between `Cmx3600Style` and the upstream style names.
+
+### Methods
+
+- `static Cmx3600Style Parse(string name)` - Parses "avid", "nucoda" or "premiere"; any other name throws `EdlNotSupportedException`.
+- `static string Name(Cmx3600Style style)` - The upstream name of a style; an undefined value throws `EdlNotSupportedException`.
+
+
+## `Cmx3600WriteOptions`
+
+```csharp
+public sealed class Cmx3600WriteOptions : IEquatable<Cmx3600WriteOptions>
+```
+
+Options for writing an EDL. Names follow the upstream adapter arguments.
+
+### Constructors
+
+- `Cmx3600WriteOptions()`
+
+### Properties
+
+- `double? Rate { get; init; }` - The frame rate of the timecode written. When null, the rate of the timeline duration is used.
+- `int? ReelNameLength { get; init; }` - The reel name width, truncating and padding names. Null or 0 keeps full names (upstream reelname_len). Default 8.
+- `Cmx3600Style Style { get; init; }` - The comment style. Default `Avid`.
+
+
+## `EdlException`
+
+```csharp
+public abstract class EdlException : Exception
+```
+
+The base type of every error the CMX 3600 adapter raises for its own reasons.
+
+
+## `EdlNotSupportedException`
+
+```csharp
+public sealed class EdlNotSupportedException : EdlException
+```
+
+The timeline or the options cannot be expressed as a CMX 3600 EDL (upstream NotSupportedError).
+
+### Constructors
+
+- `EdlNotSupportedException(string message, Exception inner = null)`
+
+
+## `EdlParseException`
+
+```csharp
+public sealed class EdlParseException : EdlException
+```
+
+The EDL text is malformed or inconsistent (upstream EDLParseError).
+
+### Constructors
+
+- `EdlParseException(string message, Exception inner = null)`
+
+
+## `EdlTimecodeException`
+
+```csharp
+public sealed class EdlTimecodeException : EdlException
+```
+
+A timecode or frame number in the EDL is invalid for the rate in use (upstream raises ValueError from opentime).
+
+### Constructors
+
+- `EdlTimecodeException(string message, Exception inner = null)`
+

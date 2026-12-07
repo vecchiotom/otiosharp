@@ -174,11 +174,12 @@ jobs:
             dotnet pack "packaging/native/$rid/OtioSharp.Native.$rid.csproj" --configuration Release
           done
           dotnet pack src/OtioSharp/OtioSharp.csproj --configuration Release
+          dotnet pack src/OtioSharp.Adapters.Cmx3600/OtioSharp.Adapters.Cmx3600.csproj --configuration Release
           ls -l artifacts/packages
       - name: Check package contents
         run: |
-          test "$(ls artifacts/packages/*.nupkg | wc -l)" = 6
-          test "$(ls artifacts/packages/*.snupkg | wc -l)" = 1
+          test "$(ls artifacts/packages/*.nupkg | wc -l)" = 7
+          test "$(ls artifacts/packages/*.snupkg | wc -l)" = 2
           for rid in win-x64 linux-x64 linux-musl-x64 linux-arm64 osx-arm64; do
             unzip -l artifacts/packages/OtioSharp.Native.$rid.*.nupkg | grep -q "runtimes/$rid/native/"
           done
@@ -187,6 +188,9 @@ jobs:
             grep -q "OtioSharp.Native.$rid" artifacts/OtioSharp.nuspec
           done
           grep -E 'license|repository|readme|<version>' artifacts/OtioSharp.nuspec
+          unzip -p artifacts/packages/OtioSharp.Adapters.Cmx3600.[0-9]*.nupkg OtioSharp.Adapters.Cmx3600.nuspec > artifacts/OtioSharp.Adapters.Cmx3600.nuspec
+          grep -q '<dependency id="OtioSharp" ' artifacts/OtioSharp.Adapters.Cmx3600.nuspec
+          grep -E 'license|repository|readme|<version>' artifacts/OtioSharp.Adapters.Cmx3600.nuspec
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: packages
@@ -226,22 +230,22 @@ jobs:
           dotnet-version: |
             8.0.x
             10.0.x
-      - name: Read the sample from the packed feed
+      - name: Read the samples from the packed feed
         if: ${{ !matrix.alpine }}
         shell: bash
         run: |
           file="$(ls artifacts/packages/OtioSharp.[0-9]*.nupkg | grep -v '\.symbols\.')"
           version="$(basename "$file" .nupkg)"
           version="${version#OtioSharp.}"
-          dotnet run --project smoke/Consumer --configuration Release -p:OtioSharpVersion="$version" -- smoke/simple_cut.otio
-      - name: Read the sample from the packed feed (Alpine container)
+          dotnet run --project smoke/Consumer --configuration Release -p:OtioSharpVersion="$version" -- smoke/simple_cut.otio smoke/simple_cut.edl
+      - name: Read the samples from the packed feed (Alpine container)
         if: matrix.alpine
         run: |
           docker run --rm -v "$PWD:/w" -w /w "$DOTNET_ALPINE_IMAGE" sh -ec '
             file="$(ls artifacts/packages/OtioSharp.[0-9]*.nupkg)"
             version="$(basename "$file" .nupkg)"
             version="${version#OtioSharp.}"
-            dotnet run --project smoke/Consumer --configuration Release -p:OtioSharpVersion="$version" -- smoke/simple_cut.otio
+            dotnet run --project smoke/Consumer --configuration Release -p:OtioSharpVersion="$version" -- smoke/simple_cut.otio smoke/simple_cut.edl
           '
 
   docs:

@@ -1,0 +1,14 @@
+TITLE: Example CrossDissolve
+
+001  AX       V     C        00:00:05:11 00:00:07:08 00:00:00:00 00:00:01:21
+* FROM CLIP NAME:  clip1.001.exr
+* OTIO REFERENCE FROM: /var/tmp/clip1.001.exr
+002  AX       V     C        00:00:07:08 00:00:07:08 00:00:01:21 00:00:01:21
+002  Clip2    V     D 100    00:00:09:07 00:00:17:15 00:00:01:21 00:00:10:05
+* FROM CLIP NAME:  clip1.001.exr
+* OTIO REFERENCE FROM: /var/tmp/clip1.001.exr
+* TO CLIP NAME:  clip2.001.exr
+* OTIO REFERENCE TO: /var/tmp/clip2.001.exr
+003  AX       V     C        00:00:00:00 00:00:01:00 00:00:10:05 00:00:11:05
+* FROM CLIP NAME:  clip3.001.exr
+* OTIO REFERENCE FROM: /var/tmp/clip3.001.exr

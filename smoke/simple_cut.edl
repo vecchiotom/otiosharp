@@ -1,0 +1,6 @@
+TITLE: Simple Cut
+
+001  AX       V     C        00:00:00:00 00:00:02:00 00:00:00:00 00:00:02:00
+* FROM CLIP NAME:  first
+002  AX       V     C        00:00:02:00 00:00:03:12 00:00:02:00 00:00:03:12
+* FROM CLIP NAME:  second

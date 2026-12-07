@@ -60,7 +60,6 @@ public class SnippetTests
         Assert.Single(again.FindClips());
     }
 
-#if HAS_EDL_ADAPTER
     [Fact]
     public void Edl_round_trip_keeps_the_clips()
     {
@@ -68,7 +67,6 @@ public class SnippetTests
 
         Assert.Contains("1 clip, 2 s", output);
     }
-#endif
 
     [Fact]
     public void Readme_fences_match_the_sample_source()

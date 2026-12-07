@@ -3,10 +3,6 @@
     <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
     <IsPackable>false</IsPackable>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
-    <HasEdlAdapter Condition="Exists('..\..\src\OtioSharp.Adapters.Cmx3600\OtioSharp.Adapters.Cmx3600.csproj')">true</HasEdlAdapter>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(HasEdlAdapter)' == 'true'">
-    <DefineConstants>$(DefineConstants);HAS_EDL_ADAPTER</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.*" />
@@ -15,7 +11,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\OtioSharp\OtioSharp.csproj" />
-    <ProjectReference Include="..\..\src\OtioSharp.Adapters.Cmx3600\OtioSharp.Adapters.Cmx3600.csproj" Condition="'$(HasEdlAdapter)' == 'true'" />
+    <ProjectReference Include="..\..\src\OtioSharp.Adapters.Cmx3600\OtioSharp.Adapters.Cmx3600.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="simple_cut.otio" CopyToOutputDirectory="PreserveNewest" />

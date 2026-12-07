@@ -6,14 +6,14 @@
 | [`Composable`](#composable) | abstract class | Anything that can be a child of a composition. |
 | [`Composition`](#composition) | abstract class | A composition of children laid out in time. |
 | [`DropFrameMode`](#dropframemode) | enum | Controls drop-frame handling when formatting timecode. |
-| [`Effect`](#effect) | class |  |
+| [`Effect`](#effect) | class | An effect applied to an item. |
 | [`ExternalReference`](#externalreference) | sealed class | Media that lives at a URL. |
-| [`FreezeFrame`](#freezeframe) | sealed class |  |
+| [`FreezeFrame`](#freezeframe) | sealed class | Holds a single frame. |
 | [`Gap`](#gap) | sealed class | Empty time in a track. |
 | [`GeneratorReference`](#generatorreference) | sealed class | Media made by a generator, such as color bars. |
 | [`ImageSequenceReference`](#imagesequencereference) | sealed class | A numbered sequence of image files. |
 | [`Item`](#item) | abstract class | A composable with a source range, effects and markers. |
-| [`LinearTimeWarp`](#lineartimewarp) | class |  |
+| [`LinearTimeWarp`](#lineartimewarp) | class | A constant speed change. |
 | [`Marker`](#marker) | sealed class | A named range with a color and comment. |
 | [`MediaReference`](#mediareference) | abstract class | A reference to the media a clip plays. |
 | [`MetadataObject`](#metadataobject) | abstract class | An object with a name and a metadata dictionary. |
@@ -28,6 +28,7 @@
 | [`RationalTime`](#rationaltime) | struct | A point in time as a value counted at a rate, matching opentime's RationalTime. |
 | [`SerializableCollection`](#serializablecollection) | sealed class | A plain collection of objects. |
 | [`Stack`](#stack) | sealed class | A composition whose children play at the same time. |
+| [`TimeEffect`](#timeeffect) | class | The base schema of effects that change timing. It cannot be created from managed code; it appears when a document that contains one is read. |
 | [`TimeRange`](#timerange) | struct | A span of time: a start and a duration, matching opentime's TimeRange. |
 | [`TimeTransform`](#timetransform) | struct | An offset and scale applied to times, matching opentime's TimeTransform. |
 | [`Timeline`](#timeline) | sealed class | The root of an edit: a stack of tracks with an optional global start time. |
@@ -110,14 +111,16 @@ Controls drop-frame handling when formatting timecode.
 public class Effect : MetadataObject
 ```
 
+An effect applied to an item.
+
 ### Constructors
 
 - `Effect()`
 
 ### Properties
 
-- `string EffectName { get; set; }`
-- `bool Enabled { get; set; }`
+- `string EffectName { get; set; }` - The name of the effect.
+- `bool Enabled { get; set; }` - Whether the object takes part in playback and rendering.
 
 
 ## `ExternalReference`
@@ -142,6 +145,8 @@ Media that lives at a URL.
 ```csharp
 public sealed class FreezeFrame : LinearTimeWarp
 ```
+
+Holds a single frame.
 
 ### Constructors
 
@@ -225,8 +230,10 @@ A composable with a source range, effects and markers.
 ## `LinearTimeWarp`
 
 ```csharp
-public class LinearTimeWarp : Effect
+public class LinearTimeWarp : TimeEffect
 ```
+
+A constant speed change.
 
 ### Constructors
 
@@ -234,7 +241,7 @@ public class LinearTimeWarp : Effect
 
 ### Properties
 
-- `double TimeScalar { get; set; }`
+- `double TimeScalar { get; set; }` - The speed factor; 2 plays twice as fast.
 
 
 ## `Marker`
@@ -461,25 +468,13 @@ Limits applied to untrusted text before it reaches the native parser.
 
 ### Properties
 
-- `static OtioReadOptions Default { get; set; }` - The options used when a read call does not pass its own. Defaults to 256 levels and 64 MiB.
+- `static OtioReadOptions Default { get; }` - The options used when a read call does not pass its own: 256 levels and 64 MiB. It is an immutable shared instance; pass a different `OtioReadOptions` to a call, or derive one with `Default with { MaxDepth = 64 }`.
 - `long MaxBytes { get; init; }` - The largest document accepted, in bytes.
 - `int MaxDepth { get; init; }` - The deepest object and array nesting accepted.
 
-### Methods
-
-- `OtioReadOptions <Clone>$()`
-- `bool Equals(OtioReadOptions other)`
-- `bool Equals(object obj)`
-- `int GetHashCode()`
-- `string ToString()`
-
-### Operators
-
-- `static bool op_Equality(OtioReadOptions left, OtioReadOptions right)`
-- `static bool op_Inequality(OtioReadOptions left, OtioReadOptions right)`
-
 ### Fields
 
+- `const int DefaultMaxDepth = 256` - The nesting depth accepted by `Default`, and by metadata conversion.
 - `const int DocumentTooLargeCode = 8` - The error code raised when the size limit is exceeded.
 - `const int FileOpenFailedCode = 1007` - The error code raised when a file cannot be opened.
 - `const int MaxSupportedDepth = 1024` - The largest nesting depth that can be configured.
@@ -510,7 +505,6 @@ A point in time as a value counted at a rate, matching opentime's RationalTime.
 - `RationalTime RescaledTo(double newRate)` - This time expressed at another rate.
 - `bool AlmostEqual(RationalTime other, double delta = 0)` - Whether the two times differ by no more than `delta` seconds.
 - `bool Equals(RationalTime other)` - Equality as in opentime: this time rescaled to the other's rate has the other's value, so 1/24 equals 2/48.
-- `bool Equals(object obj)`
 - `double ToSeconds()` - The time in seconds.
 - `double ValueRescaledTo(double newRate)` - The value expressed at `newRate`.
 - `int CompareTo(RationalTime other)`
@@ -520,18 +514,14 @@ A point in time as a value counted at a rate, matching opentime's RationalTime.
 - `static RationalTime FromFrames(double frame, double rate)` - Creates a time from a frame number at a rate.
 - `static RationalTime FromSeconds(double seconds)` - Creates a time from seconds.
 - `static RationalTime FromTimecode(string timecode, double rate)` - Parses a SMPTE timecode string at `rate`.
-- `string ToString()`
 - `string ToTimecode(double rate, DropFrameMode dropFrame = InferFromRate)` - Formats the time as a SMPTE timecode string at `rate`.
-- `void Deconstruct(out double Value, out double Rate)`
 
 ### Operators
 
 - `static RationalTime op_Addition(RationalTime left, RationalTime right)`
 - `static RationalTime op_Subtraction(RationalTime left, RationalTime right)`
-- `static bool op_Equality(RationalTime left, RationalTime right)`
 - `static bool op_GreaterThan(RationalTime left, RationalTime right)`
 - `static bool op_GreaterThanOrEqual(RationalTime left, RationalTime right)`
-- `static bool op_Inequality(RationalTime left, RationalTime right)`
 - `static bool op_LessThan(RationalTime left, RationalTime right)`
 - `static bool op_LessThanOrEqual(RationalTime left, RationalTime right)`
 
@@ -571,6 +561,15 @@ A composition whose children play at the same time.
 - `Stack()`
 
 
+## `TimeEffect`
+
+```csharp
+public class TimeEffect : Effect
+```
+
+The base schema of effects that change timing. It cannot be created from managed code; it appears when a document that contains one is read.
+
+
 ## `TimeRange`
 
 ```csharp
@@ -596,18 +595,10 @@ A span of time: a start and a duration, matching opentime's TimeRange.
 - `bool Contains(RationalTime time)` - Whether the time or range lies inside this range.
 - `bool Contains(TimeRange other, double epsilonSeconds = 2.6041666666666666E-06)` - Whether the time or range lies inside this range.
 - `bool Equals(TimeRange other)` - Equality as in opentime: start and duration each differ by less than `DefaultEpsilonSeconds`.
-- `bool Equals(object obj)`
 - `bool Intersects(TimeRange other, double epsilonSeconds = 2.6041666666666666E-06)` - Whether the range intersects `other`.
 - `bool Overlaps(TimeRange other, double epsilonSeconds = 2.6041666666666666E-06)` - Whether the range overlaps `other`.
 - `int GetHashCode()` - A constant: the tolerant equality cannot be paired with a finer hash.
 - `static TimeRange FromStartEndTime(RationalTime start, RationalTime endExclusive)` - Creates a range from a start and an exclusive end time.
-- `string ToString()`
-- `void Deconstruct(out RationalTime StartTime, out RationalTime Duration)`
-
-### Operators
-
-- `static bool op_Equality(TimeRange left, TimeRange right)`
-- `static bool op_Inequality(TimeRange left, TimeRange right)`
 
 ### Fields
 
@@ -635,16 +626,6 @@ An offset and scale applied to times, matching opentime's TimeTransform.
 ### Methods
 
 - `RationalTime AppliedTo(RationalTime time)` - Applies the offset and scale to a time.
-- `bool Equals(TimeTransform other)`
-- `bool Equals(object obj)`
-- `int GetHashCode()`
-- `string ToString()`
-- `void Deconstruct(out RationalTime Offset, out double Scale, out double Rate)`
-
-### Operators
-
-- `static bool op_Equality(TimeTransform left, TimeTransform right)`
-- `static bool op_Inequality(TimeTransform left, TimeTransform right)`
 
 
 ## `Timeline`

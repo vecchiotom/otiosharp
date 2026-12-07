@@ -65,7 +65,7 @@ Console.WriteLine($"duration: {timeline.Duration.ToSeconds()} s");
 
 ## Limits on read
 
-Reads are bounded by `OtioReadOptions`: 256 nesting levels and 64 MiB by default. Pass your own options per call, or set `OtioReadOptions.Default`. A refused document raises an `OtioException` whose `Code` is `OtioReadOptions.NestingTooDeepCode` or `OtioReadOptions.DocumentTooLargeCode`; a file that cannot be opened raises `OtioReadOptions.FileOpenFailedCode`.
+Reads are bounded by `OtioReadOptions`: 256 nesting levels and 64 MiB by default. Pass your own options per call. `OtioReadOptions.Default` is an immutable shared instance; derive a variant with `OtioReadOptions.Default with { MaxDepth = 64 }`. A refused document raises an `OtioException` whose `Code` is `OtioReadOptions.NestingTooDeepCode` or `OtioReadOptions.DocumentTooLargeCode`; a file that cannot be opened raises `OtioReadOptions.FileOpenFailedCode`.
 
 ```csharp readme:read-limits
 var limits = new OtioReadOptions { MaxDepth = 64, MaxBytes = 16 };

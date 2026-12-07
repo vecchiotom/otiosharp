@@ -1,0 +1,17 @@
+001  fast     V     C        01:00:00:00 01:00:00:12 00:00:00:00 00:00:01:00
+M2   fast		48.0			01:00:00:00
+* FROM CLIP NAME:  fast
+* OTIO TRUNCATED REEL NAME FROM: fast
+002  slow     V     C        01:00:02:00 01:00:06:00 00:00:01:00 00:00:03:00
+M2   slow		12.0			01:00:02:00
+* FROM CLIP NAME:  slow
+* OTIO TRUNCATED REEL NAME FROM: slow
+003  hold     V     C        01:00:03:00 01:00:03:01 00:00:03:00 00:00:04:00
+M2   hold		0.0			01:00:03:00
+* FROM CLIP NAME:  hold FF
+* * FREEZE FRAME
+* OTIO TRUNCATED REEL NAME FROM: hold
+004  reverse  V     C        01:00:04:00 01:00:01:18 00:00:04:00 00:00:05:12
+M2   reverse		-16.0			01:00:04:00
+* FROM CLIP NAME:  reverse
+* OTIO TRUNCATED REEL NAME FROM: reverse

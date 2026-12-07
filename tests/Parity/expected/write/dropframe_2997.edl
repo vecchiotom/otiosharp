@@ -1,0 +1,10 @@
+TITLE: ntsc
+
+001  df       V     C        01:00:00;00 01:00:10;00 00:00:00;00 00:00:10;00
+* FROM CLIP NAME:  df one
+* FROM CLIP: /var/tmp/df.mov
+* OTIO TRUNCATED REEL NAME FROM: df.mov
+002  df       V     C        01:00:10;00 01:00:20;00 00:00:10;00 00:00:20;00
+* FROM CLIP NAME:  df two
+* FROM CLIP: /var/tmp/df.mov
+* OTIO TRUNCATED REEL NAME FROM: df.mov

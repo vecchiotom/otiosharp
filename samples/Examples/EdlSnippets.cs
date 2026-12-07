@@ -1,4 +1,3 @@
-#if HAS_EDL_ADAPTER
 using OtioSharp;
 using OtioSharp.Adapters.Cmx3600;
 
@@ -26,4 +25,3 @@ public static class EdlSnippets
         #endregion
     }
 }
-#endif
