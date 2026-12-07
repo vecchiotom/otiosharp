@@ -1,0 +1,10 @@
+bin/
+obj/
+build/
+out/
+runtimes/
+.vs/
+.idea/
+*.user
+*.swp
+TestResults/
