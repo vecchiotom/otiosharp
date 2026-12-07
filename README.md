@@ -29,6 +29,22 @@ using var copy = OtioObject.ReadString(json);
 Console.WriteLine(OtioObject.NativeVersion);
 ```
 
+## EDL adapter
+
+`OtioSharp.Adapters.Cmx3600` is a C# port of the OpenTimelineIO `cmx_3600` adapter: it reads and
+writes CMX 3600 EDL text as OtioSharp timelines, with no Python.
+
+    dotnet add package OtioSharp.Adapters.Cmx3600
+
+```csharp
+using OtioSharp.Adapters.Cmx3600;
+
+var timeline = Cmx3600.ReadFile("cut.edl", new Cmx3600ReadOptions { Rate = 25 });
+string edl = Cmx3600.Write(timeline, new Cmx3600WriteOptions { Style = Cmx3600Style.Nucoda });
+```
+
+Its behavior is checked against the Python adapter as a test oracle, see `tests/Parity/README.md`.
+
 ## Platforms
 
 | RID | Built on | Minimum OS |

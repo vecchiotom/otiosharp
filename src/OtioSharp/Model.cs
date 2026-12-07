@@ -313,7 +313,21 @@ public class Effect : MetadataObject
     }
 }
 
-public class LinearTimeWarp : Effect
+/// <summary>The base schema of effects that change timing. It cannot be created from managed code; it appears when a document that contains one is read.</summary>
+public class TimeEffect : Effect
+{
+    internal TimeEffect(IntPtr existingHandle)
+        : base(existingHandle)
+    {
+    }
+
+    private protected TimeEffect(string schemaName)
+        : base(schemaName)
+    {
+    }
+}
+
+public class LinearTimeWarp : TimeEffect
 {
     public LinearTimeWarp()
         : base("LinearTimeWarp")
@@ -535,6 +549,7 @@ internal static class SchemaRegistry
         "Transition" => new Transition(native),
         "Marker" => new Marker(native),
         "Effect" => new Effect(native),
+        "TimeEffect" => new TimeEffect(native),
         "LinearTimeWarp" => new LinearTimeWarp(native),
         "FreezeFrame" => new FreezeFrame(native),
         "ExternalReference" => new ExternalReference(native),

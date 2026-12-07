@@ -1,0 +1,6 @@
+TITLE: Image Sequence Write
+
+001  myimages V     C        01:00:01:00 01:00:02:12 00:00:00:00 00:00:01:12
+* FROM CLIP NAME:  my_image_sequence
+* FROM FILE: /media/path/my_image_file.1025.ext
+* OTIO TRUNCATED REEL NAME FROM: my_image_file.1025.ext

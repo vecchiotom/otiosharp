@@ -1,0 +1,9 @@
+TITLE: Example Fade Out
+
+001  My_Clip  V     C        00:00:01:00 00:00:01:12 00:00:00:00 00:00:00:12
+* FROM CLIP NAME:  My Clip
+* FROM FILE: /var/tmp/clip.001.exr
+002  My_Clip  V     C        00:00:01:12 00:00:01:12 00:00:00:12 00:00:00:12
+002  BL       V     D 012    00:00:00:00 00:00:00:12 00:00:00:12 00:00:01:00
+* FROM CLIP NAME:  My Clip
+* FROM FILE: /var/tmp/clip.001.exr

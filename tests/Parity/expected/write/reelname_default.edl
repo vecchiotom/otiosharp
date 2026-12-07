@@ -1,0 +1,6 @@
+TITLE: test_timeline
+
+001  testarea V     C        00:00:00:00 00:00:00:05 00:00:00:00 00:00:00:05
+* FROM CLIP NAME:  test clip1
+* FROM CLIP: /var/tmp/test_a_really_really_long_filename.mov
+* OTIO TRUNCATED REEL NAME FROM: test_a_really_really_long_filename.mov

@@ -1,0 +1,3702 @@
+{
+  "cases": [
+    {
+      "expect": {
+        "file": "expected/read/screening_example.otio",
+        "type": "otio"
+      },
+      "id": "read.screening_example",
+      "input": "fixtures/screening_example.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/avid_example.otio",
+        "type": "otio"
+      },
+      "id": "read.avid_example",
+      "input": "fixtures/avid_example.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/nucoda_example.otio",
+        "type": "otio"
+      },
+      "id": "read.nucoda_example",
+      "input": "fixtures/nucoda_example.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/premiere_example.otio",
+        "type": "otio"
+      },
+      "id": "read.premiere_example",
+      "input": "fixtures/premiere_example.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/25fps.otio",
+        "type": "otio"
+      },
+      "id": "read.25fps",
+      "input": "fixtures/25fps.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 25
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/no_spaces_test.otio",
+        "type": "otio"
+      },
+      "id": "read.no_spaces_test",
+      "input": "fixtures/no_spaces_test.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/dissolve_test.otio",
+        "type": "otio"
+      },
+      "id": "read.dissolve_test",
+      "input": "fixtures/dissolve_test.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/dissolve_test_2.otio",
+        "type": "otio"
+      },
+      "id": "read.dissolve_test_2",
+      "input": "fixtures/dissolve_test_2.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/dissolve_test_3.otio",
+        "type": "otio"
+      },
+      "id": "read.dissolve_test_3",
+      "input": "fixtures/dissolve_test_3.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/dissolve_test_4.otio",
+        "type": "otio"
+      },
+      "id": "read.dissolve_test_4",
+      "input": "fixtures/dissolve_test_4.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/gap_test.otio",
+        "type": "otio"
+      },
+      "id": "read.gap_test",
+      "input": "fixtures/gap_test.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/wipe_test.otio",
+        "type": "otio"
+      },
+      "id": "read.wipe_test",
+      "input": "fixtures/wipe_test.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/multi_audio.otio",
+        "type": "otio"
+      },
+      "id": "read.multi_audio",
+      "input": "fixtures/multi_audio.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/speed_effects.otio",
+        "type": "otio"
+      },
+      "id": "read.speed_effects",
+      "input": "fixtures/speed_effects.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/speed_effects_small.otio",
+        "type": "otio"
+      },
+      "id": "read.speed_effects_small",
+      "input": "fixtures/speed_effects_small.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/transition_duration.otio",
+        "type": "otio"
+      },
+      "id": "read.transition_duration",
+      "input": "fixtures/transition_duration.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/cdl.otio",
+        "type": "otio"
+      },
+      "id": "read.cdl",
+      "input": "fixtures/cdl.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "message": "Frame rate mismatch.  Timecode '01:00:01:24' has frames beyond 23",
+        "python": "ValueError",
+        "type": "error"
+      },
+      "id": "read.timecode_mismatch_rate24",
+      "input": "fixtures/timecode_mismatch.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "message": "Source and record duration don't match: RationalTime(49, 25) != RationalTime(47, 25) for clip sq001_s004",
+        "python": "EDLParseError",
+        "type": "error"
+      },
+      "id": "read.timecode_mismatch_rate25",
+      "input": "fixtures/timecode_mismatch.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 25
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/timecode_mismatch_rate25_ignored.otio",
+        "type": "otio"
+      },
+      "id": "read.timecode_mismatch_rate25_ignored",
+      "input": "fixtures/timecode_mismatch.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": true,
+        "rate": 25
+      }
+    },
+    {
+      "expect": {
+        "message": "Invalid ASC_SOP found: (1.0 1.0) (0.0 0.0 0.0)",
+        "python": "EDLParseError",
+        "type": "error"
+      },
+      "id": "read.inline_cdl_invalid_sop",
+      "input": "fixtures/inline/cdl_invalid_sop.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/inline_cdl_premiere_commas.otio",
+        "type": "otio"
+      },
+      "id": "read.inline_cdl_premiere_commas",
+      "input": "fixtures/inline/cdl_premiere_commas.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/inline_cdl_round_trip.otio",
+        "type": "otio"
+      },
+      "id": "read.inline_cdl_round_trip",
+      "input": "fixtures/inline/cdl_round_trip.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/inline_cdl_variants.otio",
+        "type": "otio"
+      },
+      "id": "read.inline_cdl_variants",
+      "input": "fixtures/inline/cdl_variants.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/inline_channels.otio",
+        "type": "otio"
+      },
+      "id": "read.inline_channels",
+      "input": "fixtures/inline/channels.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/inline_channels_with_dissolve.otio",
+        "type": "otio"
+      },
+      "id": "read.inline_channels_with_dissolve",
+      "input": "fixtures/inline/channels_with_dissolve.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/inline_dissolve_odd_frame_count.otio",
+        "type": "otio"
+      },
+      "id": "read.inline_dissolve_odd_frame_count",
+      "input": "fixtures/inline/dissolve_odd_frame_count.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/inline_dropframe_2997.otio",
+        "type": "otio"
+      },
+      "id": "read.inline_dropframe_2997",
+      "input": "fixtures/inline/dropframe_2997.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 29.97002997002997
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/inline_dropframe_5994.otio",
+        "type": "otio"
+      },
+      "id": "read.inline_dropframe_5994",
+      "input": "fixtures/inline/dropframe_5994.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 59.94005994005994
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/inline_dropframe_mixed_separators.otio",
+        "type": "otio"
+      },
+      "id": "read.inline_dropframe_mixed_separators",
+      "input": "fixtures/inline/dropframe_mixed_separators.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 29.97002997002997
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/inline_duration_mismatch_ignored.otio",
+        "type": "otio"
+      },
+      "id": "read.inline_duration_mismatch_ignored",
+      "input": "fixtures/inline/duration_mismatch_ignored.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": true,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "message": "incorrect edit type K in form statement: 001  AX       V     K        00:00:00:00 00:00:02:00 00:00:00:00 00:00:02:00",
+        "python": "EDLParseError",
+        "type": "error"
+      },
+      "id": "read.inline_error_bad_edit_type",
+      "input": "fixtures/inline/error_bad_edit_type.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "message": "invalid literal for int() with base 10: 'abc'",
+        "python": "ValueError",
+        "type": "error"
+      },
+      "id": "read.inline_error_bad_frame_number",
+      "input": "fixtures/inline/error_bad_frame_number.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "message": "Frame rate mismatch.  Timecode '00:00:00:99' has frames beyond 23",
+        "python": "ValueError",
+        "type": "error"
+      },
+      "id": "read.inline_error_bad_timecode",
+      "input": "fixtures/inline/error_bad_timecode.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "message": "Invalid transition 002  AX       V     D 012    00:00:00:00 00:00:01:00 00:00:01:00 00:00:02:00",
+        "python": "EDLParseError",
+        "type": "error"
+      },
+      "id": "read.inline_error_double_transition",
+      "input": "fixtures/inline/error_double_transition.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "message": "Source and record duration don't match: RationalTime(48, 24) != RationalTime(120, 24) for clip 001",
+        "python": "EDLParseError",
+        "type": "error"
+      },
+      "id": "read.inline_error_duration_mismatch",
+      "input": "fixtures/inline/error_duration_mismatch.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "message": "incorrect number of fields [7] in form statement: 001  AX       V     C        00:00:00:00 00:00:02:00 00:00:00:00",
+        "python": "EDLParseError",
+        "type": "error"
+      },
+      "id": "read.inline_error_field_count",
+      "input": "fixtures/inline/error_field_count.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "message": "Overlapping record in value: 00:00:01:00 for clip 002",
+        "python": "EDLParseError",
+        "type": "error"
+      },
+      "id": "read.inline_error_overlap",
+      "input": "fixtures/inline/error_overlap.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "message": "pop from empty list",
+        "python": "IndexError",
+        "type": "error"
+      },
+      "id": "read.inline_error_split_truncated",
+      "input": "fixtures/inline/error_split_truncated.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "message": "Transitions can't be at the very beginning of a track",
+        "python": "EDLParseError",
+        "type": "error"
+      },
+      "id": "read.inline_error_transition_first",
+      "input": "fixtures/inline/error_transition_first.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "message": "Unknown event type",
+        "python": "EDLParseError",
+        "type": "error"
+      },
+      "id": "read.inline_error_unknown_event",
+      "input": "fixtures/inline/error_unknown_event.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "message": "Transition type 'KB' not supported by the CMX EDL reader currently.",
+        "python": "EDLParseError",
+        "type": "error"
+      },
+      "id": "read.inline_error_unsupported_transition",
+      "input": "fixtures/inline/error_unsupported_transition.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/inline_fade_to_black.otio",
+        "type": "otio"
+      },
+      "id": "read.inline_fade_to_black",
+      "input": "fixtures/inline/fade_to_black.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/inline_frame_cut_points.otio",
+        "type": "otio"
+      },
+      "id": "read.inline_frame_cut_points",
+      "input": "fixtures/inline/frame_cut_points.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/inline_generators.otio",
+        "type": "otio"
+      },
+      "id": "read.inline_generators",
+      "input": "fixtures/inline/generators.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/inline_imagesequence_sequence.otio",
+        "type": "otio"
+      },
+      "id": "read.inline_imagesequence_sequence",
+      "input": "fixtures/inline/imagesequence_sequence.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/inline_imagesequence_single_bracket.otio",
+        "type": "otio"
+      },
+      "id": "read.inline_imagesequence_single_bracket",
+      "input": "fixtures/inline/imagesequence_single_bracket.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/inline_imagesequence_single_frame_name.otio",
+        "type": "otio"
+      },
+      "id": "read.inline_imagesequence_single_frame_name",
+      "input": "fixtures/inline/imagesequence_single_frame_name.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/inline_imagesequence_unnamed.otio",
+        "type": "otio"
+      },
+      "id": "read.inline_imagesequence_unnamed",
+      "input": "fixtures/inline/imagesequence_unnamed.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/inline_locators.otio",
+        "type": "otio"
+      },
+      "id": "read.inline_locators",
+      "input": "fixtures/inline/locators.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "message": "could not convert string to float: '1.2.3'",
+        "python": "ValueError",
+        "type": "error"
+      },
+      "id": "read.inline_m2_bad_speed",
+      "input": "fixtures/inline/m2_bad_speed.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/inline_m2_variants.otio",
+        "type": "otio"
+      },
+      "id": "read.inline_m2_variants",
+      "input": "fixtures/inline/m2_variants.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/inline_nondrop_2997_frames.otio",
+        "type": "otio"
+      },
+      "id": "read.inline_nondrop_2997_frames",
+      "input": "fixtures/inline/nondrop_2997_frames.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 29.97002997002997
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/inline_ntsc_nondrop_2398.otio",
+        "type": "otio"
+      },
+      "id": "read.inline_ntsc_nondrop_2398",
+      "input": "fixtures/inline/ntsc_nondrop_2398.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 23.976023976023978
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/inline_otio_reference_comment.otio",
+        "type": "otio"
+      },
+      "id": "read.inline_otio_reference_comment",
+      "input": "fixtures/inline/otio_reference_comment.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/inline_overlap_ignored.otio",
+        "type": "otio"
+      },
+      "id": "read.inline_overlap_ignored",
+      "input": "fixtures/inline/overlap_ignored.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": true,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/inline_reel_names.otio",
+        "type": "otio"
+      },
+      "id": "read.inline_reel_names",
+      "input": "fixtures/inline/reel_names.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/inline_reels_round_trip.otio",
+        "type": "otio"
+      },
+      "id": "read.inline_reels_round_trip",
+      "input": "fixtures/inline/reels_round_trip.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/inline_split_audio_delay.otio",
+        "type": "otio"
+      },
+      "id": "read.inline_split_audio_delay",
+      "input": "fixtures/inline/split_audio_delay.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "message": "both audio and video delay declared after SPLIT.",
+        "python": "EDLParseError",
+        "type": "error"
+      },
+      "id": "read.inline_split_both_delays",
+      "input": "fixtures/inline/split_both_delays.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "message": "either audio or video delay declared after SPLIT.",
+        "python": "EDLParseError",
+        "type": "error"
+      },
+      "id": "read.inline_split_no_delay",
+      "input": "fixtures/inline/split_no_delay.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/inline_style_check_input.otio",
+        "type": "otio"
+      },
+      "id": "read.inline_style_check_input",
+      "input": "fixtures/inline/style_check_input.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/inline_tab_and_space_delimiters.otio",
+        "type": "otio"
+      },
+      "id": "read.inline_tab_and_space_delimiters",
+      "input": "fixtures/inline/tab_and_space_delimiters.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/inline_unhandled_comments.otio",
+        "type": "otio"
+      },
+      "id": "read.inline_unhandled_comments",
+      "input": "fixtures/inline/unhandled_comments.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/read/inline_wipe_codes.otio",
+        "type": "otio"
+      },
+      "id": "read.inline_wipe_codes",
+      "input": "fixtures/inline/wipe_codes.edl",
+      "kind": "read",
+      "options": {
+        "ignore_timecode_mismatch": false,
+        "rate": 24
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_screening_example_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_screening_example_avid",
+      "input": "expected/read/screening_example.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_screening_example_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_screening_example_nucoda",
+      "input": "expected/read/screening_example.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_screening_example_premiere",
+      "input": "expected/read/screening_example.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_avid_example_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_avid_example_avid",
+      "input": "expected/read/avid_example.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_avid_example_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_avid_example_nucoda",
+      "input": "expected/read/avid_example.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_avid_example_premiere.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_avid_example_premiere",
+      "input": "expected/read/avid_example.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_nucoda_example_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_nucoda_example_avid",
+      "input": "expected/read/nucoda_example.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_nucoda_example_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_nucoda_example_nucoda",
+      "input": "expected/read/nucoda_example.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_nucoda_example_premiere.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_nucoda_example_premiere",
+      "input": "expected/read/nucoda_example.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_premiere_example_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_premiere_example_avid",
+      "input": "expected/read/premiere_example.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_premiere_example_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_premiere_example_nucoda",
+      "input": "expected/read/premiere_example.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_premiere_example_premiere",
+      "input": "expected/read/premiere_example.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_25fps_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_25fps_avid",
+      "input": "expected/read/25fps.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_25fps_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_25fps_nucoda",
+      "input": "expected/read/25fps.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_25fps_premiere",
+      "input": "expected/read/25fps.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_25fps_rate.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_25fps_rate",
+      "input": "expected/read/25fps.otio",
+      "kind": "write",
+      "options": {
+        "rate": 25,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_no_spaces_test_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_no_spaces_test_avid",
+      "input": "expected/read/no_spaces_test.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_no_spaces_test_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_no_spaces_test_nucoda",
+      "input": "expected/read/no_spaces_test.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_no_spaces_test_premiere",
+      "input": "expected/read/no_spaces_test.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_dissolve_test_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_dissolve_test_avid",
+      "input": "expected/read/dissolve_test.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_dissolve_test_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_dissolve_test_nucoda",
+      "input": "expected/read/dissolve_test.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_dissolve_test_premiere",
+      "input": "expected/read/dissolve_test.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_dissolve_test_2_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_dissolve_test_2_avid",
+      "input": "expected/read/dissolve_test_2.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_dissolve_test_2_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_dissolve_test_2_nucoda",
+      "input": "expected/read/dissolve_test_2.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_dissolve_test_2_premiere",
+      "input": "expected/read/dissolve_test_2.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_dissolve_test_3_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_dissolve_test_3_avid",
+      "input": "expected/read/dissolve_test_3.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_dissolve_test_3_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_dissolve_test_3_nucoda",
+      "input": "expected/read/dissolve_test_3.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_dissolve_test_3_premiere",
+      "input": "expected/read/dissolve_test_3.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_dissolve_test_4_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_dissolve_test_4_avid",
+      "input": "expected/read/dissolve_test_4.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_dissolve_test_4_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_dissolve_test_4_nucoda",
+      "input": "expected/read/dissolve_test_4.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_dissolve_test_4_premiere",
+      "input": "expected/read/dissolve_test_4.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_gap_test_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_gap_test_avid",
+      "input": "expected/read/gap_test.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_gap_test_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_gap_test_nucoda",
+      "input": "expected/read/gap_test.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_gap_test_premiere",
+      "input": "expected/read/gap_test.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_wipe_test_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_wipe_test_avid",
+      "input": "expected/read/wipe_test.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_wipe_test_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_wipe_test_nucoda",
+      "input": "expected/read/wipe_test.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_wipe_test_premiere",
+      "input": "expected/read/wipe_test.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "message": "Only a single video track is supported, got: 0",
+        "python": "NotSupportedError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_multi_audio_avid",
+      "input": "expected/read/multi_audio.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "message": "Only a single video track is supported, got: 0",
+        "python": "NotSupportedError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_multi_audio_nucoda",
+      "input": "expected/read/multi_audio.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "Only a single video track is supported, got: 0",
+        "python": "NotSupportedError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_multi_audio_premiere",
+      "input": "expected/read/multi_audio.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_speed_effects_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_speed_effects_avid",
+      "input": "expected/read/speed_effects.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_speed_effects_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_speed_effects_nucoda",
+      "input": "expected/read/speed_effects.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_speed_effects_premiere",
+      "input": "expected/read/speed_effects.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_speed_effects_small_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_speed_effects_small_avid",
+      "input": "expected/read/speed_effects_small.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_speed_effects_small_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_speed_effects_small_nucoda",
+      "input": "expected/read/speed_effects_small.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_speed_effects_small_premiere",
+      "input": "expected/read/speed_effects_small.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_transition_duration_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_transition_duration_avid",
+      "input": "expected/read/transition_duration.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_transition_duration_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_transition_duration_nucoda",
+      "input": "expected/read/transition_duration.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_transition_duration_premiere",
+      "input": "expected/read/transition_duration.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_cdl_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_cdl_avid",
+      "input": "expected/read/cdl.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_cdl_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_cdl_nucoda",
+      "input": "expected/read/cdl.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_cdl_premiere",
+      "input": "expected/read/cdl.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_timecode_mismatch_rate25_ignored_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_timecode_mismatch_rate25_ignored_avid",
+      "input": "expected/read/timecode_mismatch_rate25_ignored.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_timecode_mismatch_rate25_ignored_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_timecode_mismatch_rate25_ignored_nucoda",
+      "input": "expected/read/timecode_mismatch_rate25_ignored.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_timecode_mismatch_rate25_ignored_premiere",
+      "input": "expected/read/timecode_mismatch_rate25_ignored.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_timecode_mismatch_rate25_ignored_rate.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_timecode_mismatch_rate25_ignored_rate",
+      "input": "expected/read/timecode_mismatch_rate25_ignored.otio",
+      "kind": "write",
+      "options": {
+        "rate": 25,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_cdl_premiere_commas_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_cdl_premiere_commas_avid",
+      "input": "expected/read/inline_cdl_premiere_commas.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_cdl_premiere_commas_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_cdl_premiere_commas_nucoda",
+      "input": "expected/read/inline_cdl_premiere_commas.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_inline_cdl_premiere_commas_premiere",
+      "input": "expected/read/inline_cdl_premiere_commas.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_cdl_round_trip_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_cdl_round_trip_avid",
+      "input": "expected/read/inline_cdl_round_trip.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_cdl_round_trip_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_cdl_round_trip_nucoda",
+      "input": "expected/read/inline_cdl_round_trip.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_inline_cdl_round_trip_premiere",
+      "input": "expected/read/inline_cdl_round_trip.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_cdl_variants_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_cdl_variants_avid",
+      "input": "expected/read/inline_cdl_variants.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_cdl_variants_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_cdl_variants_nucoda",
+      "input": "expected/read/inline_cdl_variants.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_inline_cdl_variants_premiere",
+      "input": "expected/read/inline_cdl_variants.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "message": "Only a single video track is supported, got: 2",
+        "python": "NotSupportedError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_inline_channels_avid",
+      "input": "expected/read/inline_channels.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "message": "Only a single video track is supported, got: 2",
+        "python": "NotSupportedError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_inline_channels_nucoda",
+      "input": "expected/read/inline_channels.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "Only a single video track is supported, got: 2",
+        "python": "NotSupportedError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_inline_channels_premiere",
+      "input": "expected/read/inline_channels.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_channels_with_dissolve_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_channels_with_dissolve_avid",
+      "input": "expected/read/inline_channels_with_dissolve.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_channels_with_dissolve_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_channels_with_dissolve_nucoda",
+      "input": "expected/read/inline_channels_with_dissolve.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_inline_channels_with_dissolve_premiere",
+      "input": "expected/read/inline_channels_with_dissolve.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_dissolve_odd_frame_count_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_dissolve_odd_frame_count_avid",
+      "input": "expected/read/inline_dissolve_odd_frame_count.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_dissolve_odd_frame_count_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_dissolve_odd_frame_count_nucoda",
+      "input": "expected/read/inline_dissolve_odd_frame_count.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_inline_dissolve_odd_frame_count_premiere",
+      "input": "expected/read/inline_dissolve_odd_frame_count.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_dropframe_2997_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_dropframe_2997_avid",
+      "input": "expected/read/inline_dropframe_2997.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_dropframe_2997_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_dropframe_2997_nucoda",
+      "input": "expected/read/inline_dropframe_2997.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_inline_dropframe_2997_premiere",
+      "input": "expected/read/inline_dropframe_2997.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_dropframe_2997_rate.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_dropframe_2997_rate",
+      "input": "expected/read/inline_dropframe_2997.otio",
+      "kind": "write",
+      "options": {
+        "rate": 29.97002997002997,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_dropframe_5994_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_dropframe_5994_avid",
+      "input": "expected/read/inline_dropframe_5994.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_dropframe_5994_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_dropframe_5994_nucoda",
+      "input": "expected/read/inline_dropframe_5994.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_inline_dropframe_5994_premiere",
+      "input": "expected/read/inline_dropframe_5994.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_dropframe_5994_rate.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_dropframe_5994_rate",
+      "input": "expected/read/inline_dropframe_5994.otio",
+      "kind": "write",
+      "options": {
+        "rate": 59.94005994005994,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_dropframe_mixed_separators_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_dropframe_mixed_separators_avid",
+      "input": "expected/read/inline_dropframe_mixed_separators.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_dropframe_mixed_separators_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_dropframe_mixed_separators_nucoda",
+      "input": "expected/read/inline_dropframe_mixed_separators.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_inline_dropframe_mixed_separators_premiere",
+      "input": "expected/read/inline_dropframe_mixed_separators.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_dropframe_mixed_separators_rate.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_dropframe_mixed_separators_rate",
+      "input": "expected/read/inline_dropframe_mixed_separators.otio",
+      "kind": "write",
+      "options": {
+        "rate": 29.97002997002997,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_duration_mismatch_ignored_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_duration_mismatch_ignored_avid",
+      "input": "expected/read/inline_duration_mismatch_ignored.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_duration_mismatch_ignored_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_duration_mismatch_ignored_nucoda",
+      "input": "expected/read/inline_duration_mismatch_ignored.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_inline_duration_mismatch_ignored_premiere",
+      "input": "expected/read/inline_duration_mismatch_ignored.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_fade_to_black_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_fade_to_black_avid",
+      "input": "expected/read/inline_fade_to_black.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_fade_to_black_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_fade_to_black_nucoda",
+      "input": "expected/read/inline_fade_to_black.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_inline_fade_to_black_premiere",
+      "input": "expected/read/inline_fade_to_black.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_frame_cut_points_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_frame_cut_points_avid",
+      "input": "expected/read/inline_frame_cut_points.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_frame_cut_points_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_frame_cut_points_nucoda",
+      "input": "expected/read/inline_frame_cut_points.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_inline_frame_cut_points_premiere",
+      "input": "expected/read/inline_frame_cut_points.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_generators_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_generators_avid",
+      "input": "expected/read/inline_generators.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_generators_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_generators_nucoda",
+      "input": "expected/read/inline_generators.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_inline_generators_premiere",
+      "input": "expected/read/inline_generators.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_imagesequence_sequence_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_imagesequence_sequence_avid",
+      "input": "expected/read/inline_imagesequence_sequence.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_imagesequence_sequence_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_imagesequence_sequence_nucoda",
+      "input": "expected/read/inline_imagesequence_sequence.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "'opentimelineio._otio.ImageSequenceReference' object has no attribute 'target_url'",
+        "python": "AttributeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_inline_imagesequence_sequence_premiere",
+      "input": "expected/read/inline_imagesequence_sequence.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_imagesequence_single_bracket_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_imagesequence_single_bracket_avid",
+      "input": "expected/read/inline_imagesequence_single_bracket.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_imagesequence_single_bracket_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_imagesequence_single_bracket_nucoda",
+      "input": "expected/read/inline_imagesequence_single_bracket.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_imagesequence_single_bracket_premiere.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_imagesequence_single_bracket_premiere",
+      "input": "expected/read/inline_imagesequence_single_bracket.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_imagesequence_single_frame_name_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_imagesequence_single_frame_name_avid",
+      "input": "expected/read/inline_imagesequence_single_frame_name.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_imagesequence_single_frame_name_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_imagesequence_single_frame_name_nucoda",
+      "input": "expected/read/inline_imagesequence_single_frame_name.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_imagesequence_single_frame_name_premiere.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_imagesequence_single_frame_name_premiere",
+      "input": "expected/read/inline_imagesequence_single_frame_name.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_imagesequence_unnamed_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_imagesequence_unnamed_avid",
+      "input": "expected/read/inline_imagesequence_unnamed.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_imagesequence_unnamed_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_imagesequence_unnamed_nucoda",
+      "input": "expected/read/inline_imagesequence_unnamed.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "'opentimelineio._otio.ImageSequenceReference' object has no attribute 'target_url'",
+        "python": "AttributeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_inline_imagesequence_unnamed_premiere",
+      "input": "expected/read/inline_imagesequence_unnamed.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_locators_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_locators_avid",
+      "input": "expected/read/inline_locators.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_locators_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_locators_nucoda",
+      "input": "expected/read/inline_locators.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_inline_locators_premiere",
+      "input": "expected/read/inline_locators.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_m2_variants_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_m2_variants_avid",
+      "input": "expected/read/inline_m2_variants.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_m2_variants_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_m2_variants_nucoda",
+      "input": "expected/read/inline_m2_variants.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_inline_m2_variants_premiere",
+      "input": "expected/read/inline_m2_variants.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_nondrop_2997_frames_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_nondrop_2997_frames_avid",
+      "input": "expected/read/inline_nondrop_2997_frames.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_nondrop_2997_frames_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_nondrop_2997_frames_nucoda",
+      "input": "expected/read/inline_nondrop_2997_frames.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_inline_nondrop_2997_frames_premiere",
+      "input": "expected/read/inline_nondrop_2997_frames.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_nondrop_2997_frames_rate.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_nondrop_2997_frames_rate",
+      "input": "expected/read/inline_nondrop_2997_frames.otio",
+      "kind": "write",
+      "options": {
+        "rate": 29.97002997002997,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_ntsc_nondrop_2398_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_ntsc_nondrop_2398_avid",
+      "input": "expected/read/inline_ntsc_nondrop_2398.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_ntsc_nondrop_2398_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_ntsc_nondrop_2398_nucoda",
+      "input": "expected/read/inline_ntsc_nondrop_2398.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_inline_ntsc_nondrop_2398_premiere",
+      "input": "expected/read/inline_ntsc_nondrop_2398.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_ntsc_nondrop_2398_rate.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_ntsc_nondrop_2398_rate",
+      "input": "expected/read/inline_ntsc_nondrop_2398.otio",
+      "kind": "write",
+      "options": {
+        "rate": 23.976023976023978,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_otio_reference_comment_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_otio_reference_comment_avid",
+      "input": "expected/read/inline_otio_reference_comment.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_otio_reference_comment_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_otio_reference_comment_nucoda",
+      "input": "expected/read/inline_otio_reference_comment.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_otio_reference_comment_premiere.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_otio_reference_comment_premiere",
+      "input": "expected/read/inline_otio_reference_comment.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_overlap_ignored_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_overlap_ignored_avid",
+      "input": "expected/read/inline_overlap_ignored.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_overlap_ignored_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_overlap_ignored_nucoda",
+      "input": "expected/read/inline_overlap_ignored.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_inline_overlap_ignored_premiere",
+      "input": "expected/read/inline_overlap_ignored.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_reel_names_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_reel_names_avid",
+      "input": "expected/read/inline_reel_names.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_reel_names_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_reel_names_nucoda",
+      "input": "expected/read/inline_reel_names.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_inline_reel_names_premiere",
+      "input": "expected/read/inline_reel_names.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_reels_round_trip_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_reels_round_trip_avid",
+      "input": "expected/read/inline_reels_round_trip.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_reels_round_trip_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_reels_round_trip_nucoda",
+      "input": "expected/read/inline_reels_round_trip.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_reels_round_trip_premiere.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_reels_round_trip_premiere",
+      "input": "expected/read/inline_reels_round_trip.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_split_audio_delay_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_split_audio_delay_avid",
+      "input": "expected/read/inline_split_audio_delay.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_split_audio_delay_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_split_audio_delay_nucoda",
+      "input": "expected/read/inline_split_audio_delay.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_inline_split_audio_delay_premiere",
+      "input": "expected/read/inline_split_audio_delay.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_style_check_input_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_style_check_input_avid",
+      "input": "expected/read/inline_style_check_input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_style_check_input_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_style_check_input_nucoda",
+      "input": "expected/read/inline_style_check_input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_inline_style_check_input_premiere",
+      "input": "expected/read/inline_style_check_input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_tab_and_space_delimiters_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_tab_and_space_delimiters_avid",
+      "input": "expected/read/inline_tab_and_space_delimiters.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_tab_and_space_delimiters_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_tab_and_space_delimiters_nucoda",
+      "input": "expected/read/inline_tab_and_space_delimiters.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_inline_tab_and_space_delimiters_premiere",
+      "input": "expected/read/inline_tab_and_space_delimiters.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_unhandled_comments_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_unhandled_comments_avid",
+      "input": "expected/read/inline_unhandled_comments.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_unhandled_comments_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_unhandled_comments_nucoda",
+      "input": "expected/read/inline_unhandled_comments.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_inline_unhandled_comments_premiere",
+      "input": "expected/read/inline_unhandled_comments.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_wipe_codes_avid.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_wipe_codes_avid",
+      "input": "expected/read/inline_wipe_codes.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/roundtrip_inline_wipe_codes_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.roundtrip_inline_wipe_codes_nucoda",
+      "input": "expected/read/inline_wipe_codes.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.roundtrip_inline_wipe_codes_premiere",
+      "input": "expected/read/inline_wipe_codes.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/reelname_default.edl",
+        "type": "text"
+      },
+      "id": "write.reelname_default",
+      "input": "expected/write/reelname.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/reelname_none.edl",
+        "type": "text"
+      },
+      "id": "write.reelname_none",
+      "input": "expected/write/reelname.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": null,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/reelname_12.edl",
+        "type": "text"
+      },
+      "id": "write.reelname_12",
+      "input": "expected/write/reelname.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 12,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/reelname_zero.edl",
+        "type": "text"
+      },
+      "id": "write.reelname_zero",
+      "input": "expected/write/reelname.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 0,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/mem2disk2mem.edl",
+        "type": "text"
+      },
+      "id": "write.mem2disk2mem",
+      "input": "expected/write/mem2disk2mem.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "message": "EDL Adapter only allows one timing effect / clip.",
+        "python": "NotSupportedError",
+        "type": "error"
+      },
+      "id": "write.two_timing_effects",
+      "input": "expected/write/two_timing_effects.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/plain_effect.edl",
+        "type": "text"
+      },
+      "id": "write.plain_effect",
+      "input": "expected/write/plain_effect.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "message": "Clip contains timing effects not supported by the EDL adapter.\nClip: Clip(\"test clip5 (speed)\", ExternalReference(\"/var/tmp/test.mov\"), TimeRange(RationalTime(0, 24), RationalTime(5, 24)), {'cmx_3600': {'comments': ['OTIO TRUNCATED REEL NAME FROM: test.mov'], 'reel': 'test'}}, [otio.schema.Effect(name='', effect_name='', metadata={}, enabled=True)], [])",
+        "python": "NotSupportedError",
+        "type": "error"
+      },
+      "id": "write.time_effect",
+      "input": "expected/write/time_effect.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "message": "float division by zero",
+        "python": "ZeroDivisionError",
+        "type": "error"
+      },
+      "id": "write.zero_time_scalar",
+      "input": "expected/write/zero_time_scalar.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/half_speed.edl",
+        "type": "text"
+      },
+      "id": "write.half_speed",
+      "input": "expected/write/half_speed.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/half_speed_premiere.edl",
+        "type": "text"
+      },
+      "id": "write.half_speed_premiere",
+      "input": "expected/write/half_speed.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/imagesequence_default.edl",
+        "type": "text"
+      },
+      "id": "write.imagesequence_default",
+      "input": "expected/write/imagesequence.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": 24,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/imagesequence_full_reel.edl",
+        "type": "text"
+      },
+      "id": "write.imagesequence_full_reel",
+      "input": "expected/write/imagesequence.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": 24,
+        "reelname_len": null,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "message": "'opentimelineio._otio.ImageSequenceReference' object has no attribute 'target_url'",
+        "python": "AttributeError",
+        "type": "error"
+      },
+      "id": "write.imagesequence_premiere",
+      "input": "expected/write/imagesequence.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": 24,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/imagesequence_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.imagesequence_nucoda",
+      "input": "expected/write/imagesequence.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": 24,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "computed time range would be invalid",
+        "python": "ValueError",
+        "type": "error"
+      },
+      "id": "write.imagesequence_outside_range",
+      "input": "expected/write/imagesequence_outside.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/styles_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.styles_nucoda",
+      "input": "expected/write/styles.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/styles_avid.edl",
+        "type": "text"
+      },
+      "id": "write.styles_avid",
+      "input": "expected/write/styles.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/styles_premiere.edl",
+        "type": "text"
+      },
+      "id": "write.styles_premiere",
+      "input": "expected/write/styles.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "message": "The EDL style 'bogus' is not supported.",
+        "python": "NotSupportedError",
+        "type": "error"
+      },
+      "id": "write.styles_bogus",
+      "input": "expected/write/styles.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "bogus"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/transition_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.transition_nucoda",
+      "input": "expected/write/transition_nucoda.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/transition_avid.edl",
+        "type": "text"
+      },
+      "id": "write.transition_avid",
+      "input": "expected/write/transition_nucoda.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/transition_premiere.edl",
+        "type": "text"
+      },
+      "id": "write.transition_premiere",
+      "input": "expected/write/transition_nucoda.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/fade_in.edl",
+        "type": "text"
+      },
+      "id": "write.fade_in",
+      "input": "expected/write/fade_in.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/fade_out.edl",
+        "type": "text"
+      },
+      "id": "write.fade_out",
+      "input": "expected/write/fade_out.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/double_transition.edl",
+        "type": "text"
+      },
+      "id": "write.double_transition",
+      "input": "expected/write/double_transition.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "'opentimelineio._otio.Transition' object has no attribute 'source_range'",
+        "python": "AttributeError",
+        "type": "error"
+      },
+      "id": "write.adjacent_transitions",
+      "input": "expected/write/adjacent_transitions.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "value cannot be negative here",
+        "python": "ValueError",
+        "type": "error"
+      },
+      "id": "write.transition_before_gap",
+      "input": "expected/write/transition_before_gap.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "",
+        "python": "IndexError",
+        "type": "error"
+      },
+      "id": "write.empty_track",
+      "input": "expected/write/empty_track.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/custom_reel_names.edl",
+        "type": "text"
+      },
+      "id": "write.custom_reel_names",
+      "input": "expected/write/custom_reel_names.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/markers_and_cdl_avid.edl",
+        "type": "text"
+      },
+      "id": "write.markers_and_cdl_avid",
+      "input": "expected/write/markers_and_cdl.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/markers_and_cdl_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.markers_and_cdl_nucoda",
+      "input": "expected/write/markers_and_cdl.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/markers_and_cdl_premiere.edl",
+        "type": "text"
+      },
+      "id": "write.markers_and_cdl_premiere",
+      "input": "expected/write/markers_and_cdl.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/references_avid.edl",
+        "type": "text"
+      },
+      "id": "write.references_avid",
+      "input": "expected/write/references.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/references_nucoda.edl",
+        "type": "text"
+      },
+      "id": "write.references_nucoda",
+      "input": "expected/write/references.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "nucoda"
+      }
+    },
+    {
+      "expect": {
+        "message": "expected str, bytes or os.PathLike object, not NoneType",
+        "python": "TypeError",
+        "type": "error"
+      },
+      "id": "write.references_premiere",
+      "input": "expected/write/references.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "premiere"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/windows_path.edl",
+        "type": "text"
+      },
+      "id": "write.windows_path",
+      "input": "expected/write/windows_path.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/rate_default_from_track.edl",
+        "type": "text"
+      },
+      "id": "write.rate_default_from_track",
+      "input": "expected/write/rate_30.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/rate_override.edl",
+        "type": "text"
+      },
+      "id": "write.rate_override",
+      "input": "expected/write/rate_30.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": 25.0,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/dropframe_2997.edl",
+        "type": "text"
+      },
+      "id": "write.dropframe_2997",
+      "input": "expected/write/ntsc.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": 29.97002997002997,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/dropframe_2997_track_rate.edl",
+        "type": "text"
+      },
+      "id": "write.dropframe_2997_track_rate",
+      "input": "expected/write/ntsc.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "message": "Only a single video track is supported, got: 2",
+        "python": "NotSupportedError",
+        "type": "error"
+      },
+      "id": "write.enabled_two_tracks",
+      "input": "fixtures/enabled.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/enabled_one_disabled.edl",
+        "type": "text"
+      },
+      "id": "write.enabled_one_disabled",
+      "input": "expected/write/enabled_one_disabled.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "file": "expected/write/enabled_first_clip_disabled.edl",
+        "type": "text"
+      },
+      "id": "write.enabled_first_clip_disabled",
+      "input": "expected/write/enabled_first_clip_disabled.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "message": "Only a single video track is supported, got: 0",
+        "python": "NotSupportedError",
+        "type": "error"
+      },
+      "id": "write.enabled_track_disabled",
+      "input": "expected/write/enabled_track_disabled.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "message": "Only a single video track is supported, got: 0",
+        "python": "NotSupportedError",
+        "type": "error"
+      },
+      "id": "write.audio_only",
+      "input": "expected/write/audio_only.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    },
+    {
+      "expect": {
+        "message": "No more than 2 audio tracks are supported.",
+        "python": "NotSupportedError",
+        "type": "error"
+      },
+      "id": "write.three_audio_tracks",
+      "input": "expected/write/three_audio_tracks.input.otio",
+      "kind": "write",
+      "options": {
+        "rate": null,
+        "reelname_len": 8,
+        "style": "avid"
+      }
+    }
+  ],
+  "oracle": {
+    "opentimelineio": "0.18.1",
+    "otio-cmx3600-adapter": "1.0.0"
+  }
+}

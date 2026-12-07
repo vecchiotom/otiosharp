@@ -1,0 +1,10 @@
+TITLE: references
+
+001  bars     V     C        00:00:00:00 00:00:02:00 00:00:00:00 00:00:02:00
+* FROM CLIP NAME:  bars
+* OTIO TRUNCATED REEL NAME FROM: bars
+002  missing  V     C        00:00:04:04 00:00:05:04 00:00:02:00 00:00:03:00
+* FROM CLIP NAME:  missing media
+* OTIO TRUNCATED REEL NAME FROM: missing media
+003  AX       V     C        00:00:00:00 00:00:01:00 00:00:03:00 00:00:04:00
+* OTIO TRUNCATED REEL NAME FROM: 
