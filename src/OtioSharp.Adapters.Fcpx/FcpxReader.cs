@@ -13,6 +13,8 @@ internal sealed class FcpxReader
         "video", "audio", "marker", "keyword", "note", "metadata", "md", "library", "event", "project",
     ];
 
+    private const int MaxDroppedNames = 1000;
+
     private readonly XElem root;
     private readonly FcpxReadOptions options;
     private readonly Dictionary<string, XElem> assets = [];
@@ -75,6 +77,7 @@ internal sealed class FcpxReader
         var order = new List<string>();
         var first = new Dictionary<string, XElem>();
         var counts = new Dictionary<string, int>();
+        var overflow = 0;
         var pending = new Stack<XElem>();
         pending.Push(root);
         while (pending.Count > 0)
@@ -85,6 +88,10 @@ internal sealed class FcpxReader
                 if (counts.TryGetValue(element.Name, out var count))
                 {
                     counts[element.Name] = count + 1;
+                }
+                else if (order.Count >= MaxDroppedNames)
+                {
+                    overflow++;
                 }
                 else
                 {
@@ -107,7 +114,13 @@ internal sealed class FcpxReader
             }
         }
 
-        return order.Select(name => new FcpxDroppedElement(name, first[name].PathFromRoot(), counts[name])).ToList();
+        var result = order.Select(name => new FcpxDroppedElement(name, first[name].PathFromRoot(), counts[name])).ToList();
+        if (overflow > 0)
+        {
+            result.Add(new FcpxDroppedElement("(other names)", string.Empty, overflow));
+        }
+
+        return result;
     }
 
     internal OtioObject ToOtio()

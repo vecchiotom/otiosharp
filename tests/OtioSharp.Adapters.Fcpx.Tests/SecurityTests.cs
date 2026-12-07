@@ -510,6 +510,32 @@ public class SecurityTests
     }
 
     [Fact]
+    public void A_deep_chain_with_many_distinct_unknown_names_is_refused_cheaply_at_default_options()
+    {
+        var builder = new StringBuilder("<fcpxml>");
+        for (var level = 0; level < 250; level++)
+        {
+            builder.Append("<spine>");
+        }
+
+        for (var index = 0; index < 200_000; index++)
+        {
+            builder.Append("<u").Append(index).Append("/>");
+        }
+
+        builder.Append(string.Concat(Enumerable.Repeat("</spine>", 250))).Append("</fcpxml>");
+        var text = builder.ToString();
+        var before = GC.GetTotalAllocatedBytes(true);
+        var failure = Refused(() => Fcpx.ReadString(text));
+        Assert.True(GC.GetTotalAllocatedBytes(true) - before < 1_500_000_000L);
+        Assert.Equal("unsupported-element", failure.Code);
+        Assert.True(failure.Message.Length < 2000);
+        var dropped = FcpxReader.FindDropped(XmlLoader.LoadString(text, FcpxReadOptions.Default));
+        Assert.True(dropped.Count <= 1001);
+        Assert.All(dropped, entry => Assert.True(entry.FirstPath.Length < 3000));
+    }
+
+    [Fact]
     public void Roles_and_other_attributes_do_not_change_what_is_read()
     {
         var text = Minimal().Replace("format=\"r1\" offset", "format=\"r1\" audioRole=\"dialogue\" videoRole=\"video\" tcStart=\"0s\" offset");

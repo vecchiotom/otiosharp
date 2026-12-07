@@ -117,12 +117,19 @@ internal sealed class XElem
     internal string PathFromRoot()
     {
         var parts = new List<string>();
+        var truncated = false;
         for (var element = this; element is not null; element = element.Parent)
         {
-            parts.Add(element.Name);
+            if (parts.Count >= 32)
+            {
+                truncated = true;
+                break;
+            }
+
+            parts.Add(element.Name.Length > 64 ? element.Name[..64] : element.Name);
         }
 
         parts.Reverse();
-        return "/" + string.Join('/', parts);
+        return (truncated ? "/..." : string.Empty) + "/" + string.Join('/', parts);
     }
 }
