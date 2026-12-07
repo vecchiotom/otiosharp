@@ -4,7 +4,7 @@ A CMX 3600 EDL adapter for [OtioSharp](https://github.com/vecchiotom/otiosharp):
 C# port of the OpenTimelineIO `cmx_3600` adapter. It reads EDL text into an OtioSharp `Timeline` and
 writes a timeline back to EDL text, with no Python and no extra native install.
 
-    dotnet add package OtioSharp.Adapters.Cmx3600
+    dotnet add package OtioSharp.Adapters.Cmx3600 --prerelease
 
 ```csharp
 using OtioSharp.Adapters.Cmx3600;

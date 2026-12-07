@@ -12,6 +12,12 @@ Versions come from git tags through MinVer (`v` prefix). A commit without a tag 
 - `OtioSharp.Adapters.Cmx3600`: the CMX 3600 EDL adapter (`net8.0`, `net10.0`) depending on
   `OtioSharp`, versioned from the same tag, with a `.snupkg` symbol package and SourceLink.
 
+## Release notes
+
+Release notes live in `CHANGELOG.md`. Before tagging, move the entries for the release under a
+`## [<version>]` heading and add the compare link at the bottom. Copy that section into the GitHub
+release description by hand; the release workflow does not create a GitHub release.
+
 ## Cutting a preview
 
 1. Make sure the default branch is green.
