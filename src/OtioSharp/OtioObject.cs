@@ -71,12 +71,15 @@ public abstract class OtioObject : SafeHandle
         return Wrap(NativeMethods.ReadString(json, &error), error);
     }
 
-    /// <summary>Serializes the object to OTIO JSON.</summary>
+    /// <summary>The largest indent accepted by <see cref="ToJson(int)"/>; larger values are clamped.</summary>
+    public const int MaxIndent = 32;
+
+    /// <summary>Serializes the object to OTIO JSON. The indent is clamped to 0..<see cref="MaxIndent"/>.</summary>
     public unsafe string ToJson(int indent = 4)
     {
         using var pin = Pin();
         NativeError error = default;
-        return TakeString(NativeMethods.WriteString(pin.Handle, indent, &error), error);
+        return TakeString(NativeMethods.WriteString(pin.Handle, ClampIndent(indent), &error), error);
     }
 
     /// <summary>Serializes the object, downgrading each named schema to the given version.</summary>
@@ -86,7 +89,7 @@ public abstract class OtioObject : SafeHandle
         var manifest = string.Join(';', targetVersions.Select(entry => FormattableString.Invariant($"{entry.Key}={entry.Value}")));
         using var pin = Pin();
         NativeError error = default;
-        return TakeString(NativeMethods.WriteStringDowngraded(pin.Handle, indent, manifest, &error), error);
+        return TakeString(NativeMethods.WriteStringDowngraded(pin.Handle, ClampIndent(indent), manifest, &error), error);
     }
 
     /// <summary>Makes a deep copy.</summary>
@@ -140,6 +143,8 @@ public abstract class OtioObject : SafeHandle
         var schema = TakeString(NativeMethods.SchemaName(native), default);
         return SchemaRegistry.Create(schema, native);
     }
+
+    private static int ClampIndent(int indent) => Math.Clamp(indent, 0, MaxIndent);
 
     internal Pinned Pin() => new(this);
 

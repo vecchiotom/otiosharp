@@ -35,7 +35,22 @@ inline void set_error(otio_error* error, int32_t code, const char* message)
     if (!error)
         return;
     error->code = code;
-    std::snprintf(error->message, sizeof(error->message), "%s", message ? message : "");
+    const char* text = message ? message : "";
+    size_t length = std::strlen(text);
+    size_t limit = sizeof(error->message) - 1;
+    if (length > limit)
+    {
+        length = limit;
+        while (length > 0 && (static_cast<unsigned char>(text[length]) & 0xC0) == 0x80)
+            --length;
+    }
+    std::memcpy(error->message, text, length);
+    error->message[length] = '\0';
+}
+
+inline int32_t clamp_indent(int32_t indent)
+{
+    return indent < 0 ? 0 : (indent > OTIO_MAX_INDENT ? OTIO_MAX_INDENT : indent);
 }
 
 inline void clear_error(otio_error* error)

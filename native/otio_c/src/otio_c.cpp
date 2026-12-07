@@ -2,11 +2,16 @@
 
 using namespace otio_internal;
 
+#define OTIO_STRINGIFY_VALUE(value) #value
+#define OTIO_STRINGIFY(value) OTIO_STRINGIFY_VALUE(value)
+#define OTIO_VERSION_TEXT \
+    OTIO_STRINGIFY(OPENTIMELINEIO_VERSION_MAJOR) "." OTIO_STRINGIFY(OPENTIMELINEIO_VERSION_MINOR) "." OTIO_STRINGIFY(OPENTIMELINEIO_VERSION_PATCH)
+
 extern "C" {
 
 const char* otio_version(void)
 {
-    return "0.18.1";
+    return OTIO_VERSION_TEXT;
 }
 
 int32_t otio_abi_version(void)
@@ -67,7 +72,7 @@ char* otio_write_string(const otio_object* object, int32_t indent, otio_error* e
     try
     {
         otio::ErrorStatus status;
-        std::string json = object->core.value->to_json_string(&status, nullptr, indent);
+        std::string json = object->core.value->to_json_string(&status, nullptr, clamp_indent(indent));
         if (status.outcome != otio::ErrorStatus::OK)
         {
             set_core_error(error, status);

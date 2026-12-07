@@ -22,6 +22,7 @@ extern "C" {
 
 #define OTIO_C_ABI_VERSION 2
 #define OTIO_ERROR_MESSAGE_CAPACITY 512
+#define OTIO_MAX_INDENT 32
 
 typedef enum otio_error_code {
     OTIO_OK = 0,
