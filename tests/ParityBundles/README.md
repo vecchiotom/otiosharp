@@ -24,7 +24,7 @@ under `expected/` and the tests only read them.
 
 ## Coverage
 
-18 cases, each run by `ParityTests`:
+21 cases, each run by `ParityTests`:
 
 - Write `.otioz` and `.otiod` with the default policy, with `MissingIfNotFile` and with `AllMissing`
   (12 cases of entries, content, version file and media bytes).
@@ -32,8 +32,9 @@ under `expected/` and the tests only read them.
   formats (`NotAFileOnDisk` and `OTIOError` map to `NotAFileOnDiskException` and
   `BundleNameCollisionException`).
 - `dryrun` size.
-- Read an `.otiod` with relative and with absolute media references, and read the archive the Python
-  adapter wrote.
+- Read an `.otiod` with relative and with absolute media references, read an `.otiod` whose directory
+  name holds a space, `#`, a non-ASCII character and `%41` (`read.otiod.absolute_awkward_name`), and
+  read the archive the Python adapter wrote.
 
 ## How the tests compare
 
@@ -43,11 +44,21 @@ under `expected/` and the tests only read them.
   field is covered.
 - Errors: the Python error type must map to a named C# exception.
 
+- Absolute read URLs: the oracle's `file:` URL of the awkward directory name is recorded as
+  `bundle_url_tail`. Python writes the name raw; OtioSharp escapes only `%`, `?` and `#`. The test checks
+  that unescaping the C# tail gives the Python tail, that no raw `#` remains, and that every media URL
+  starts with the C# URL of the bundle directory. The full prefix is machine specific, so it is a
+  placeholder.
+
 ## Known deviations
 
-`deviation.*` cases record behavior where OtioSharp intentionally differs. Today there is one: two
-different paths with identical content and the same name make the Python adapter raise `OTIOError`;
-OtioSharp stores the file once. See "Differences from upstream" in `src/OtioSharp.Bundles/README.md`.
+`deviation.*` cases record behavior where OtioSharp intentionally differs. There are two. Two different
+paths with identical content and the same name make the Python adapter raise `OTIOError`; OtioSharp
+stores the file once and the test checks the stored bytes and that every reference points at it. Two
+files with identical content and different names (`identical_other_name`) are stored twice by Python
+and once by OtioSharp; the test requires the single stored entry to be one of the two Python entries,
+with the same bytes, and the written `content.otio` to be equivalent to the oracle's after both of its
+media URLs are replaced by that entry. See "Differences from upstream" in `src/OtioSharp.Bundles/README.md`.
 Replaced media references keep their name, range and metadata in C#, which the parity inputs do not
 exercise (they are plain references); `BundleTests` covers it.
 

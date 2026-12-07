@@ -233,6 +233,22 @@ def generate():
         "expect": {"type": "otio", "file": "expected/read.otiod.absolute.otio"},
     })
 
+    awkward_name = "my bundle #1 \u00e9 %41.otiod"
+    awkward = os.path.join(work, awkward_name)
+    shutil.copytree(mixed_otiod, awkward)
+    awkward_url = otio.url_utils.url_from_filepath(awkward)
+    awkward_tail = awkward_url[awkward_url.index("/", len("file://")):].split("/")[-1]
+    absolute_awkward = otio.adapters.read_from_file(awkward, absolute_media_reference_paths=True)
+    awkward_text = dump(otio, absolute_awkward)
+    if awkward_url not in awkward_text:
+        raise SystemExit("absolute read of the awkward bundle did not produce the expected urls")
+    write_text(os.path.join(EXPECTED, "read.otiod.absolute_awkward_name.otio"), awkward_text.replace(awkward_url, BUNDLE_PLACEHOLDER))
+    cases.append({
+        "id": "read.otiod.absolute_awkward_name", "kind": "read", "format": "otiod", "input": "expected/write.otiod.mixed_paths.content.otio",
+        "options": {"absolute_media_reference_paths": True, "bundle_directory": awkward_name},
+        "expect": {"type": "otio", "file": "expected/read.otiod.absolute_awkward_name.otio", "bundle_url_tail": awkward_tail},
+    })
+
     python_zip = os.path.join(EXPECTED, "write.otioz.mixed_paths.otioz")
     result = otio.adapters.read_from_file(python_zip)
     write_text(os.path.join(EXPECTED, "read.otioz.otio"), dump(otio, result))

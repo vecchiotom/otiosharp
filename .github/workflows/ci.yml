@@ -58,7 +58,7 @@ jobs:
           IMAGE: ${{ matrix.manylinux == 'MANYLINUX_X64' && env.MANYLINUX_X64 || env.MANYLINUX_ARM64 }}
         run: |
           docker run --rm -v "$PWD:/w" -w /w "$IMAGE" bash -ec '
-            /opt/python/cp312-cp312/bin/pip install --no-cache-dir cmake==3.31.6 ninja==1.13.0
+            /opt/python/cp312-cp312/bin/pip install --no-cache-dir --no-deps --require-hashes -r .github/requirements/native-build.txt
             export PATH=/opt/python/cp312-cp312/bin:$PATH
             cmake -S native/otio_c -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Release
             cmake --build build/native

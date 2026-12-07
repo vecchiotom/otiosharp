@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Text;
 using Xunit;
 using static OtioSharp.Adapters.Fcpx.Tests.TestSupport;
 
@@ -268,9 +270,46 @@ public class ExactRateTests
         Assert.Equal(["Clip", "Gap", "Clip"], truncating.Children.Select(child => child.GetType().Name).ToArray());
         Assert.Equal([2.0, 1.0, 2.0], Frames(truncating));
     }
+
+    private static string HostileExactSpine(int clips)
+    {
+        var builder = new StringBuilder(clips * 220);
+        for (var index = 0; index < clips; index++)
+        {
+            var denominator = 999_999_999_999_999_989L - (2L * index);
+            var offset = 900_000_000_000_000_000L - (7L * index);
+            var start = 899_999_999_999_999_000L + index;
+            var length = 100_000_000_000_000_001L + index;
+            builder.Append("<asset-clip name=\"c").Append(index).Append("\" ref=\"r2\" format=\"r1\" offset=\"")
+                .Append(offset).Append('/').Append(denominator).Append("s\" start=\"")
+                .Append(start).Append('/').Append(denominator).Append("s\" duration=\"")
+                .Append(length).Append('/').Append(denominator).Append("s\"/>");
+        }
+
+        return builder.ToString();
+    }
+
+    [Fact]
+    public void A_hundred_thousand_clips_with_eighteen_digit_rationals_read_in_bounded_time_and_memory_with_bounded_gaps()
+    {
+        var document = Project(HostileExactSpine(100_000), Resources("1001/30000s"));
+        var options = new FcpxReadOptions { ExactRates = true, MaxBytes = 64L * 1024 * 1024 };
+        GC.Collect();
+        var allocatedBefore = GC.GetTotalAllocatedBytes(true);
+        var clock = Stopwatch.StartNew();
+        var timeline = Fcpx.AsTimeline(Fcpx.ReadString(document, options));
+        clock.Stop();
+        var allocated = GC.GetTotalAllocatedBytes(true) - allocatedBefore;
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(120), $"took {clock.Elapsed}");
+        Assert.True(allocated < 6L * 1024 * 1024 * 1024, $"allocated {allocated} bytes");
+        var gaps = timeline.Tracks.Children.Cast<Track>().SelectMany(track => track.Children).OfType<Gap>().ToList();
+        Assert.NotEmpty(gaps);
+        Assert.All(gaps, gap => Assert.InRange(Math.Abs(gap.SourceRange!.Value.Duration.Value), 0, options.MaxFrames));
+    }
 }
 
 internal static class TimelineExtensions
 {
     internal static RationalTime Duration(this Timeline timeline) => timeline.Tracks.Duration;
+
 }

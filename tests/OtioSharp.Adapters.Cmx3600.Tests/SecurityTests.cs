@@ -98,6 +98,50 @@ public class SecurityTests
     }
 
     [Fact]
+    public void A_disposed_or_unreadable_caller_stream_or_reader_is_a_named_error()
+    {
+        var disposed = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(Header));
+        disposed.Dispose();
+        Assert.Throws<EdlParseException>(() => Cmx3600.ReadStream(disposed));
+        using var writeOnly = new WriteOnlyStream();
+        Assert.Throws<EdlParseException>(() => Cmx3600.ReadStream(writeOnly));
+        var reader = new StringReader(Header);
+        reader.Dispose();
+        Assert.Throws<EdlParseException>(() => Cmx3600.Read(reader));
+    }
+
+    private sealed class WriteOnlyStream : Stream
+    {
+        public override bool CanRead => false;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => true;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+        }
+    }
+
+    [Fact]
     public void Input_size_and_event_count_are_capped()
     {
         var text = Header + Header.Replace("001", "002").Replace("00:00:00:00 00:00:01:00 00:00:00:00 00:00:01:00", "00:00:00:00 00:00:01:00 00:00:01:00 00:00:02:00");

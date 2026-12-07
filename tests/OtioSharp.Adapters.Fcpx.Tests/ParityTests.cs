@@ -40,6 +40,16 @@ public class ParityTests
         ["write.no_source_range"] = "missing-source-range",
     };
 
+    private static readonly Dictionary<string, string> WritePythonErrors = new()
+    {
+        ["write.audio_only_timeline"] = "AttributeError",
+        ["write.connected_beyond_spine"] = "AttributeError",
+        ["write.generator_reference"] = "AttributeError",
+        ["write.name_with_apostrophe"] = "SyntaxError",
+        ["write.no_source_range"] = "AttributeError",
+        ["write.rate_mix"] = "ValueError",
+    };
+
     private static readonly HashSet<string> WriteSucceedsWhereUpstreamFails = ["write.name_with_apostrophe"];
 
     public static IEnumerable<object[]> ReadIds() => ParityManifest.ReadIds();
@@ -96,6 +106,11 @@ public class ParityTests
         var parity = ParityManifest.Get(id);
         var input = OtioObject.ReadFile(ParityManifest.PathOf(parity.Input));
 
+        if (parity.ExpectType == "error")
+        {
+            Assert.Equal(WritePythonErrors[id], parity.ExpectPython);
+        }
+
         if (WriteDeviations.TryGetValue(id, out var code))
         {
             var failure = Assert.Throws<FcpxUnsupportedException>(() => Fcpx.Write(input));
@@ -105,8 +120,7 @@ public class ParityTests
 
         if (parity.ExpectType == "error" && !WriteSucceedsWhereUpstreamFails.Contains(id))
         {
-            Assert.Throws<FcpxUnsupportedException>(() => Fcpx.Write(input));
-            return;
+            Assert.Fail($"The upstream error of {id} has no recorded expected code.");
         }
 
         var actual = Fcpx.Write(input, new FcpxWriteOptions { DefaultEventName = "unused" });

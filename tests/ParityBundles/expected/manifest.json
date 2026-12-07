@@ -302,6 +302,21 @@
     },
     {
       "expect": {
+        "bundle_url_tail": "my bundle #1 \u00e9 %41.otiod",
+        "file": "expected/read.otiod.absolute_awkward_name.otio",
+        "type": "otio"
+      },
+      "format": "otiod",
+      "id": "read.otiod.absolute_awkward_name",
+      "input": "expected/write.otiod.mixed_paths.content.otio",
+      "kind": "read",
+      "options": {
+        "absolute_media_reference_paths": true,
+        "bundle_directory": "my bundle #1 \u00e9 %41.otiod"
+      }
+    },
+    {
+      "expect": {
         "file": "expected/read.otioz.otio",
         "type": "otio"
       },

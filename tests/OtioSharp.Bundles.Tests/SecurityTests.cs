@@ -666,6 +666,50 @@ public class SecurityTests
     }
 
     [SkippableFact]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public void AMissingFileIsNullAndAnUnsearchableDirectoryIsReportedWithItsOwnErrno()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "Unix only");
+        using var sandbox = new Sandbox();
+        Assert.Null(NoFollowFile.OpenRead(sandbox.Combine("absent.png"), null, null, null, out _));
+        var locked = sandbox.NewDirectory("locked");
+        File.Copy(Path.Combine(Fixtures.Directory_, Fixtures.Dark), Path.Combine(locked, "a.png"));
+        var original = File.GetUnixFileMode(locked);
+        File.SetUnixFileMode(locked, UnixFileMode.None);
+        try
+        {
+            Skip.If(Directory.Exists(locked) && File.Exists(Path.Combine(locked, "a.png")), "permissions are not enforced for this user");
+            var error = Assert.Throws<IOException>(() => NoFollowFile.OpenRead(Path.Combine(locked, "a.png"), null, null, null, out _));
+            Assert.Contains("errno 13", error.Message);
+        }
+        finally
+        {
+            File.SetUnixFileMode(locked, original);
+        }
+    }
+
+    [SkippableFact]
+    public void ARootBehindAJunctionIsResolvedOnceAndConfinesMediaInsideIt()
+    {
+        Skip.IfNot(OperatingSystem.IsWindows(), "Windows only: junctions");
+        using var sandbox = new Sandbox();
+        var real = sandbox.NewDirectory("real");
+        var inside = Path.Combine(real, "inside.png");
+        File.Copy(Path.Combine(Fixtures.Directory_, Fixtures.Dark), inside);
+        var junction = sandbox.Combine("junction");
+        var created = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{junction}\" \"{real}\"") { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true });
+        created!.WaitForExit();
+        Skip.IfNot(created.ExitCode == 0 && Directory.Exists(junction), "junctions cannot be created here");
+        var options = Fixtures.Options() with { MediaRoots = [junction] };
+        var viaRoot = Path.Combine(junction, "inside.png");
+        var result = OtioBundle.WriteOtioz(Fixtures.TimelineWith(MediaUrls.FileUrl(viaRoot)), sandbox.Combine("ok.otioz"), options);
+        Assert.Single(result.MediaEntries);
+        var outside = sandbox.NewDirectory("outside");
+        File.Copy(Path.Combine(Fixtures.Directory_, Fixtures.Dark), Path.Combine(outside, "x.png"));
+        Assert.Throws<BundleMediaOutsideRootException>(() => OtioBundle.WriteOtioz(Fixtures.TimelineWith(MediaUrls.FileUrl(Path.Combine(outside, "x.png"))), sandbox.Combine("no.otioz"), options));
+    }
+
+    [SkippableFact]
     public void MediaRootsConfineWhichFilesAreCopied()
     {
         using var sandbox = new Sandbox();

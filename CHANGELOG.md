@@ -7,6 +7,23 @@ follow the git tags (`vX.Y.Z-preview.N`).
 
 ## [Unreleased]
 
+### Changed
+
+- `OtioSharp.Bundles`: Unix file checks read `errno` through `SetLastError`, a media root behind a
+  junction, subst drive or short name on Windows is resolved once from its own handle, and the
+  `BundleLinkException` documentation says that a special media file raises `NotAFileOnDiskException`.
+- `OtioSharp.Adapters.Fcpx` and `OtioSharp.Adapters.Cmx3600`: a disposed or unreadable caller-supplied
+  stream is reported as `FcpxParseException` (`io-error`) or `EdlParseException`.
+- Continuous integration installs `cmake` and `ninja` from a hash-pinned requirements file and the
+  glibc-floor job installs a pinned .NET SDK version.
+
+### Tests
+
+- Bundle parity cases for duplicate content and for absolute `file:` URLs of a directory with an
+  awkward name, isolated `BoundedStream` checks, an all-missing `.otiod` round trip, and expected
+  exception types for every EDL and FCPXML write error case.
+- A 100,000-clip exact-rate FCPXML document with 18-digit rationals reads within time and memory bounds.
+
 ## [0.1.0-preview.2]
 
 ### Added
