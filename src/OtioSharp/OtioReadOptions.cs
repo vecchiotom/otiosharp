@@ -25,7 +25,7 @@ public sealed record OtioReadOptions
     /// <summary>The options used when a read call does not pass its own: 256 levels and 64 MiB. It is an immutable shared instance; pass a different <see cref="OtioReadOptions"/> to a call, or derive one with <c>Default with { MaxDepth = 64 }</c>.</summary>
     public static OtioReadOptions Default => SharedDefault;
 
-    /// <summary>The deepest object and array nesting accepted.</summary>
+    /// <summary>The deepest object and array nesting accepted. Default 256 (<see cref="DefaultMaxDepth"/>); valid values are 1 to <see cref="MaxSupportedDepth"/>, otherwise the setter throws <see cref="ArgumentOutOfRangeException"/>. A document nested deeper raises <see cref="OtioException"/> with code <see cref="NestingTooDeepCode"/>.</summary>
     public int MaxDepth
     {
         get => maxDepth;
@@ -34,7 +34,7 @@ public sealed record OtioReadOptions
             : throw new ArgumentOutOfRangeException(nameof(MaxDepth), value, $"MaxDepth must be between 1 and {MaxSupportedDepth}.");
     }
 
-    /// <summary>The largest document accepted, in bytes.</summary>
+    /// <summary>The largest document accepted, in bytes; a document of exactly this size is accepted. Default 64 MiB; valid values are 1 to <see cref="int.MaxValue"/>, otherwise the setter throws <see cref="ArgumentOutOfRangeException"/>. A larger document raises <see cref="OtioException"/> with code <see cref="DocumentTooLargeCode"/>.</summary>
     public long MaxBytes
     {
         get => maxBytes;

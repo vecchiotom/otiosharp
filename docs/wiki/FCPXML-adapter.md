@@ -40,12 +40,14 @@ Resources (formats, assets and compound clips), the spine with clips, asset clip
 
 ## Limits and differences from upstream
 
-- Reading refuses what upstream ignores: transitions, filters, titles, retimes and other elements this adapter does not read raise `FcpxUnsupportedException` (`unsupported-element`). Set `FcpxReadOptions.UnsupportedElements` to `Drop` to read as upstream does and get the skipped names back. Roles are not modeled.
+- Reading refuses what upstream ignores: transitions, filters, titles, retimes and other elements this adapter does not read raise `FcpxUnsupportedException` (`unsupported-element`). Set `FcpxReadOptions.UnsupportedElements` to `Drop` to read as upstream does and get the skipped names back. Roles are not read; role attributes are ignored without an error.
 - The XML parser has DTD processing off and no resolver: a DOCTYPE with anything beyond its name raises `FcpxSecurityException`, and entities and XInclude are never processed. Input size (64 MiB), depth (256), element and attribute counts (`MaxAttributes` is 3,000,000, enough for a 64 MiB Final Cut export), distinct names (`MaxDistinctNames`, 10,000), string lengths, the number of objects built, the total work (`MaxWork`) and the characters copied per reference (`MaxCopiedChars`) are bounded by `FcpxReadOptions`.
 - Media URLs are data and are never opened; the format name is always empty because the upstream `ffprobe` call is not ported.
 - Writing refuses what upstream drops or breaks: frame rates without an FCPXML frame duration, effects, transitions, disabled items, other track kinds, other media references and connected clips with no clip underneath. Every value is written through `XmlWriter`; characters XML cannot hold are refused.
 - Upstream reads 29.97 and 23.98 content at the integer rates 29 and 23, truncating durations and mixing rates in offsets. The default read keeps that, so a timeline read from such a document cannot be written back.
+
 ## Exact NTSC rates
+
 Set `FcpxReadOptions.ExactRates` to read frame rates and times exactly, and `FcpxWriteOptions.ExactRates` to write them back:
 ```csharp
 var read = new FcpxReadOptions { ExactRates = true };
@@ -62,5 +64,7 @@ string xml = Fcpx.Write(timeline, new FcpxWriteOptions { ExactRates = true });
 - Upstream truncates, so no Python comparison exists for this mode; its tests are round trips and fixed frame counts.
 
 ## Errors
+
+See [Known differences from the Python adapters](Known-differences-from-the-Python-adapters#fcpxml) for each refusal and [Errors and exception types](Errors-and-exception-types#fcpxml) for the codes.
 
 `FcpxParseException`, `FcpxLimitException`, `FcpxSecurityException` and `FcpxUnsupportedException`, all deriving from `FcpxException`, which carries a stable `Code`.

@@ -26,6 +26,7 @@ public sealed class OtioDictionary : IDictionary<string, object?>
     /// <summary>The values.</summary>
     public ICollection<object?> Values => Load().Values;
 
+    /// <summary>The value for a key. Getting throws <see cref="KeyNotFoundException"/> for an unknown key. Every write reads the whole native dictionary, changes it and writes it back, so concurrent writers on one object can lose updates.</summary>
     public object? this[string name]
     {
         get => Load()[name];
@@ -41,6 +42,7 @@ public sealed class OtioDictionary : IDictionary<string, object?>
     /// <summary>Removes every entry.</summary>
     public void Clear() => Mutate(dictionary => dictionary.Clear());
 
+    /// <summary>Whether the dictionary holds the key with a value equal to the item's value, compared with <see cref="object.Equals(object, object)"/>.</summary>
     public bool Contains(KeyValuePair<string, object?> item) => Load().TryGetValue(item.Key, out var value) && Equals(value, item.Value);
 
     /// <summary>Whether the key exists.</summary>

@@ -6,7 +6,6 @@
     <PackageId>OtioSharp</PackageId>
     <Description>Unofficial .NET bindings for OpenTimelineIO: read, build and write OTIO timelines from C# without Python. Bundles the native library for win-x64, linux-x64, linux-musl-x64, linux-arm64 and osx-arm64.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>

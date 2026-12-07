@@ -5,7 +5,6 @@
     <PackageId>OtioSharp.Adapters.Cmx3600</PackageId>
     <Description>CMX 3600 EDL adapter for OtioSharp: a C# port of the OpenTimelineIO cmx_3600 adapter that reads and writes EDL text as OtioSharp timelines, without Python.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>

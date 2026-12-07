@@ -14,7 +14,7 @@ The C++ runtime is linked statically on Linux, so no `libstdc++` is needed on th
 
 ## Where the library is loaded from
 
-The managed library looks for the native library in `runtimes/<rid>/native` next to the application, or in the directory named by the `OTIOSHARP_NATIVE_DIR` environment variable.
+The managed library looks in this order: the directory named by the `OTIOSHARP_NATIVE_DIR` environment variable, `runtimes/<rid>/native` under the application directory, then the application directory itself.
 
 ## Version mismatch
 

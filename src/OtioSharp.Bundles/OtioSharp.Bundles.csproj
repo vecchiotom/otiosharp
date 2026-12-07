@@ -5,7 +5,6 @@
     <PackageId>OtioSharp.Bundles</PackageId>
     <Description>OTIOZ and OTIOD file bundle adapters for OtioSharp: a C# port of the OpenTimelineIO otioz and otiod adapters that packs a timeline with its local media into a zip archive or a directory, and reads it back, without Python.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>

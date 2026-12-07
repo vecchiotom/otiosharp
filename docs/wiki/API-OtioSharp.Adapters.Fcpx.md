@@ -7,7 +7,7 @@
 | [`FcpxException`](#fcpxexception) | abstract class | The base type of every error the FCPXML adapter raises for its own reasons. `Code` is a stable, machine-readable name for the reason. |
 | [`FcpxLimitException`](#fcpxlimitexception) | sealed class | A configured limit was exceeded: input size, nesting depth, element or attribute counts, string lengths, object counts or number ranges. |
 | [`FcpxParseException`](#fcpxparseexception) | sealed class | The FCPXML text is malformed, or refers to something it does not define (upstream: an uncaught Python error). |
-| [`FcpxReadOptions`](#fcpxreadoptions) | sealed class | Options for reading FCPXML. Immutable; `Default` is a shared read-only instance. Every limit is checked before the memory it protects is spent. |
+| [`FcpxReadOptions`](#fcpxreadoptions) | sealed class | Options for reading FCPXML. Immutable; `Default` is a shared read-only instance. Each limit is checked while the document is read, and the size limit is checked before the text is loaded when the size is known up front. The work and copy limits (`MaxWork`, `MaxCopiedChars`) are counted as the conversion runs, and `MaxBytes` on a stream that cannot seek is enforced while reading, so some memory is spent before they trigger. |
 | [`FcpxSecurityException`](#fcpxsecurityexception) | sealed class | The input uses an XML feature that is refused outright because it is a vector for attacks: a DOCTYPE with an internal subset or external identifier (entities, external DTDs). |
 | [`FcpxUnsupportedElements`](#fcpxunsupportedelements) | enum | What to do with FCPXML elements that the upstream adapter does not read (transitions, filters, titles, retimes, collections and so on). |
 | [`FcpxUnsupportedException`](#fcpxunsupportedexception) | sealed class | The FCPXML or the timeline contains a construct this adapter does not model; upstream drops it silently or fails, this port names it and refuses. |
@@ -27,7 +27,7 @@ Reads and writes Final Cut Pro X (FCPXML) documents as OtioSharp objects. A port
 - `static OtioObject ReadFile(string path, FcpxReadOptions options, out IReadOnlyList<FcpxDroppedElement> dropped)` - Reads an FCPXML file and reports the element names skipped in drop mode.
 - `static OtioObject ReadStream(Stream stream, FcpxReadOptions options = null)` - Reads FCPXML from a stream, at most `MaxBytes` bytes, which must be UTF-8 or UTF-16 with a byte order mark.
 - `static OtioObject ReadStream(Stream stream, FcpxReadOptions options, out IReadOnlyList<FcpxDroppedElement> dropped)` - Reads FCPXML from a stream and reports the element names skipped in drop mode.
-- `static OtioObject ReadString(string text, FcpxReadOptions options = null)` - Reads FCPXML text. A document with a library or event yields a `SerializableCollection` of timelines, one with a project yields a `Timeline`, and a document with only clips yields a `SerializableCollection` of clips and compound clips, as upstream does. Every failure is an `FcpxException`.
+- `static OtioObject ReadString(string text, FcpxReadOptions options = null)` - Reads FCPXML text. A document with a library or event yields a `SerializableCollection` of timelines, one with a project yields a `Timeline`, and a document with only clips yields a `SerializableCollection` of clips and compound clips, as upstream does. Every failure of the document or of its limits is an `FcpxException`; a null argument throws `ArgumentNullException` and an option outside its valid range throws `ArgumentOutOfRangeException`.
 - `static OtioObject ReadString(string text, FcpxReadOptions options, out IReadOnlyList<FcpxDroppedElement> dropped)` - Reads FCPXML text and reports the element names skipped when `UnsupportedElements` is `Drop`.
 - `static Timeline AsTimeline(OtioObject root)` - The single `Timeline` in the result of a read: the root itself, or the only timeline inside a collection. Throws `FcpxParseException` when there is none or several.
 - `static string Write(OtioObject root, FcpxWriteOptions options = null)` - Writes a `Timeline`, or every timeline inside a `SerializableCollection`, as FCPXML version 1.8, laid out as upstream does. Constructs the format cannot express are refused with an `FcpxUnsupportedException`, never dropped silently. The timeline is not modified and no media is opened.
@@ -76,7 +76,7 @@ A configured limit was exceeded: input size, nesting depth, element or attribute
 
 ### Constructors
 
-- `FcpxLimitException(string code, string message, Exception inner = null)`
+- `FcpxLimitException(string code, string message, Exception inner = null)` - Creates the exception.
 
 
 ## `FcpxParseException`
@@ -89,7 +89,7 @@ The FCPXML text is malformed, or refers to something it does not define (upstrea
 
 ### Constructors
 
-- `FcpxParseException(string code, string message, Exception inner = null)`
+- `FcpxParseException(string code, string message, Exception inner = null)` - Creates the exception.
 
 
 ## `FcpxReadOptions`
@@ -98,7 +98,7 @@ The FCPXML text is malformed, or refers to something it does not define (upstrea
 public sealed class FcpxReadOptions : IEquatable<FcpxReadOptions>
 ```
 
-Options for reading FCPXML. Immutable; `Default` is a shared read-only instance. Every limit is checked before the memory it protects is spent.
+Options for reading FCPXML. Immutable; `Default` is a shared read-only instance. Each limit is checked while the document is read, and the size limit is checked before the text is loaded when the size is known up front. The work and copy limits (`MaxWork`, `MaxCopiedChars`) are counted as the conversion runs, and `MaxBytes` on a stream that cannot seek is enforced while reading, so some memory is spent before they trigger.
 
 ### Constructors
 
@@ -108,21 +108,21 @@ Options for reading FCPXML. Immutable; `Default` is a shared read-only instance.
 
 - `static FcpxReadOptions Default { get; }` - The default options.
 - `bool ExactRates { get; init; }` - Read frame rates and times exactly. A frameDuration of 1001/30000s gives the rate 30000/1001 (stored as the double 30000.0/1001), times are kept as exact frame counts instead of being truncated at an integer rate, and offsets in different formats are compared in seconds, so no spurious gaps appear. Default false, which reads as upstream does (29.97 reads as 29).
-- `int MaxAttributeLength { get; init; }` - The longest attribute value accepted, in characters. Default 65,536.
-- `int MaxAttributes { get; init; }` - The most attributes accepted in the whole document. Default 3,000,000: real Final Cut exports hold about 2.1 to 2.3 million attributes per 64 MiB, so a 64 MiB export fits, and a larger count is refused before it is stored. Raise it together with `MaxBytes` only for denser documents.
-- `int MaxAttributesPerElement { get; init; }` - The most attributes accepted on one element. Default 256.
-- `long MaxBytes { get; init; }` - The largest input accepted, in bytes of UTF-8. Larger input throws `FcpxLimitException` before it is loaded. Default 64 MiB.
-- `int MaxCompoundDepth { get; init; }` - The deepest nesting of compound clips (ref-clip inside media inside ref-clip). Default 64.
-- `long MaxCopiedChars { get; init; }` - The total characters copied into OtioSharp objects (URLs, names, metadata, marker values), counted again for every reference that copies them. Default 134,217,728.
-- `int MaxDepth { get; init; }` - The deepest element nesting accepted. Default 256.
-- `int MaxDistinctNames { get; init; }` - The most distinct element and attribute names (namespace and local name pairs) accepted. Each distinct name is stored once and shared by every use. Default 10,000.
-- `int MaxElements { get; init; }` - The most elements accepted. Default 1,000,000.
-- `int MaxFrameRate { get; init; }` - The highest integer frame rate accepted from a frameDuration. Default 100,000.
-- `long MaxFrames { get; init; }` - The largest frame count accepted for any time value, in either direction. Default 1,000,000,000,000.
-- `int MaxNameLength { get; init; }` - The longest element or attribute name accepted, in characters. Default 256.
-- `int MaxObjects { get; init; }` - The most OtioSharp objects (clips, gaps, stacks, tracks, markers) built from one document. Stops compound clips that reference each other from multiplying. Default 1,000,000.
-- `int MaxTextLength { get; init; }` - The longest text content of one element accepted, in characters. Default 65,536.
-- `long MaxWork { get; init; }` - The total work allowed for one read, counted in visited elements, metadata entries and built objects, with every repeat visit charged again. Stops a small document that references one large asset or compound clip many times. Default 20,000,000.
+- `int MaxAttributeLength { get; init; }` - The longest attribute value accepted, in characters. Default 65,536. Exceeding it throws `FcpxLimitException` with code `attribute-too-long`. Must be positive, otherwise the read throws `ArgumentOutOfRangeException`.
+- `int MaxAttributes { get; init; }` - The most attributes accepted in the whole document. Default 3,000,000: real Final Cut exports hold about 2.1 to 2.3 million attributes per 64 MiB, so a 64 MiB export fits, and a larger count is refused before it is stored. Raise it together with `MaxBytes` only for denser documents. Exceeding it throws `FcpxLimitException` with code `too-many-attributes`. Must be positive, otherwise the read throws `ArgumentOutOfRangeException`.
+- `int MaxAttributesPerElement { get; init; }` - The most attributes accepted on one element. Default 256. Exceeding it throws `FcpxLimitException` with code `too-many-attributes`. Must be positive, otherwise the read throws `ArgumentOutOfRangeException`.
+- `long MaxBytes { get; init; }` - The largest input accepted, in bytes of UTF-8. Default 64 MiB. Larger input throws `FcpxLimitException` with code `input-too-large`: before it is loaded for text and for seekable streams, and while it is read for other streams. Must be between 1 and 1 GiB, otherwise the read throws `ArgumentOutOfRangeException`.
+- `int MaxCompoundDepth { get; init; }` - The deepest nesting of compound clips (ref-clip inside media inside ref-clip). Default 64. Exceeding it throws `FcpxLimitException` with code `compound-too-deep`. Must be positive, otherwise the read throws `ArgumentOutOfRangeException`.
+- `long MaxCopiedChars { get; init; }` - The total characters copied into OtioSharp objects (URLs, names, metadata, marker values), counted again for every reference that copies them. Default 134,217,728. Exceeding it throws `FcpxLimitException` with code `copy-limit-exceeded`. Must be positive, otherwise the read throws `ArgumentOutOfRangeException`.
+- `int MaxDepth { get; init; }` - The deepest element nesting accepted. Default 256. Exceeding it throws `FcpxLimitException` with code `too-deep`. Must be positive, otherwise the read throws `ArgumentOutOfRangeException`.
+- `int MaxDistinctNames { get; init; }` - The most distinct element and attribute names (namespace and local name pairs) accepted. Each distinct name is stored once and shared by every use. Default 10,000. Exceeding it throws `FcpxLimitException` with code `too-many-names`. Must be positive, otherwise the read throws `ArgumentOutOfRangeException`.
+- `int MaxElements { get; init; }` - The most elements accepted. Default 1,000,000. Exceeding it throws `FcpxLimitException` with code `too-many-elements`. Must be positive, otherwise the read throws `ArgumentOutOfRangeException`.
+- `int MaxFrameRate { get; init; }` - The highest integer frame rate accepted from a frameDuration. Default 100,000. A frameDuration giving a rate outside 1 to this value throws `FcpxParseException` with code `invalid-frame-duration`, not a limit exception. Must be positive, otherwise the read throws `ArgumentOutOfRangeException`.
+- `long MaxFrames { get; init; }` - The largest frame count accepted for any time value, in either direction. Default 1,000,000,000,000. Exceeding it throws `FcpxLimitException` with code `number-out-of-range`. Must be positive, otherwise the read throws `ArgumentOutOfRangeException`.
+- `int MaxNameLength { get; init; }` - The longest element or attribute name accepted, in characters. Default 256. Exceeding it throws `FcpxLimitException` with code `name-too-long`. Must be positive, otherwise the read throws `ArgumentOutOfRangeException`.
+- `int MaxObjects { get; init; }` - The most OtioSharp objects (clips, gaps, stacks, tracks, markers) built from one document. Stops compound clips that reference each other from multiplying. Default 1,000,000. Exceeding it throws `FcpxLimitException` with code `too-many-objects`. Must be positive, otherwise the read throws `ArgumentOutOfRangeException`.
+- `int MaxTextLength { get; init; }` - The longest text content of one element accepted, in characters. Default 65,536. Exceeding it throws `FcpxLimitException` with code `text-too-long`. Must be positive, otherwise the read throws `ArgumentOutOfRangeException`.
+- `long MaxWork { get; init; }` - The total work allowed for one read, counted in visited elements, metadata entries and built objects, with every repeat visit charged again. Stops a small document that references one large asset or compound clip many times. Default 20,000,000. Exceeding it throws `FcpxLimitException` with code `work-limit-exceeded`. Must be positive, otherwise the read throws `ArgumentOutOfRangeException`.
 - `FcpxUnsupportedElements UnsupportedElements { get; init; }` - What to do with elements upstream does not read. Default `Refuse`.
 
 
@@ -136,7 +136,7 @@ The input uses an XML feature that is refused outright because it is a vector fo
 
 ### Constructors
 
-- `FcpxSecurityException(string code, string message, Exception inner = null)`
+- `FcpxSecurityException(string code, string message, Exception inner = null)` - Creates the exception.
 
 
 ## `FcpxUnsupportedElements`
@@ -163,7 +163,7 @@ The FCPXML or the timeline contains a construct this adapter does not model; ups
 
 ### Constructors
 
-- `FcpxUnsupportedException(string code, string message, Exception inner = null)`
+- `FcpxUnsupportedException(string code, string message, Exception inner = null)` - Creates the exception.
 
 
 ## `FcpxWriteOptions`
@@ -183,8 +183,8 @@ Options for writing FCPXML. Immutable; `Default` is a shared read-only instance.
 - `static FcpxWriteOptions Default { get; }` - The default options.
 - `string DefaultEventName { get; init; }` - The event name used when several timelines are written and the container has no name. Upstream uses today's date as month-day-year; null keeps that.
 - `bool ExactRates { get; init; }` - Write the exact NTSC rates 24000/1001, 30000/1001, 60000/1001 and 120000/1001 (a rate within a relative 1e-9 of them), as the frameDuration 1001/24000s, 1001/30000s, 1001/60000s and 1001/120000s, with frame counts written as exact rationals of seconds. Default false: such rates are refused with `unsupported-frame-rate`, as before. The legacy values 23.98, 29.97 and 59.94 are accepted in both modes.
-- `long MaxFrames { get; init; }` - The largest magnitude of a time value written, in frames. Default 1,000,000,000,000.
-- `int MaxItems { get; init; }` - The most items (clips, gaps, stacks, markers) written. Default 1,000,000.
-- `int MaxNesting { get; init; }` - The deepest nesting of stacks written as compound clips. Default 64.
-- `int MaxStringLength { get; init; }` - The longest name, URL, metadata key or metadata value written, in characters. Default 1,048,576.
+- `long MaxFrames { get; init; }` - The largest magnitude of a time value written, in frames. Default 1,000,000,000,000. Exceeding it throws `FcpxLimitException` with code `number-out-of-range`. Must be positive, otherwise the write throws `ArgumentOutOfRangeException`.
+- `int MaxItems { get; init; }` - The most items (clips, gaps, stacks, markers) written. Default 1,000,000. Exceeding it throws `FcpxLimitException` with code `too-many-items`. Must be positive, otherwise the write throws `ArgumentOutOfRangeException`.
+- `int MaxNesting { get; init; }` - The deepest nesting of stacks written as compound clips. Default 64. Exceeding it throws `FcpxLimitException` with code `nesting-too-deep`. Must be positive, otherwise the write throws `ArgumentOutOfRangeException`.
+- `int MaxStringLength { get; init; }` - The longest name, URL, metadata key or metadata value written, in characters. Default 1,048,576. Exceeding it throws `FcpxLimitException` with code `value-too-long`. Must be positive, otherwise the write throws `ArgumentOutOfRangeException`.
 

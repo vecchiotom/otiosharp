@@ -1,0 +1,63 @@
+# Errors and exception types
+
+Every error this library raises for its own reasons is one of the types below. Each adapter has a base type you can catch.
+
+## Core
+
+`OtioException` reports an error from the native OpenTimelineIO core, and a refusal by a managed check of this library. Its `Code` is one of these values, or 1000 plus the core outcome for an error reported by the OpenTimelineIO core:
+
+| Code | Constant | Meaning |
+| --- | --- | --- |
+| 1 | none | Bad argument: a null or invalid input. |
+| 2 | none | Out of memory. |
+| 3 | none | Unknown native failure. |
+| 4 | none | The object does not support the key. |
+| 5 | none | The insert would create a cycle. |
+| 6 | none | A value is out of range, such as a number that does not fit 32 bits. |
+| -1 | none | The native library loaded, but its ABI version does not match the managed library. |
+| 7 | `OtioReadOptions.NestingTooDeepCode` | The document nests deeper than `MaxDepth`. Also raised for malformed metadata JSON and for cyclic or too deeply nested metadata writes. |
+| 8 | `OtioReadOptions.DocumentTooLargeCode` | The document is larger than `MaxBytes`. |
+| 1005 | none | The document is not valid UTF-8 or contains a NUL character. |
+| 1007 | `OtioReadOptions.FileOpenFailedCode` | The file cannot be opened. |
+
+Other exceptions follow .NET conventions: `ArgumentNullException` for a null argument, `ArgumentOutOfRangeException` for an option outside its range, and `KeyNotFoundException` when a dictionary indexer finds no key.
+
+## EDL
+
+All derive from `EdlException`.
+
+| Type | When |
+| --- | --- |
+| `EdlParseException` | The EDL text is malformed or inconsistent, or exceeds `MaxBytes` or `MaxEvents`. |
+| `EdlTimecodeException` | A timecode or frame number is invalid at the rate in use. |
+| `EdlNotSupportedException` | The timeline or options cannot be written as an EDL. |
+
+## FCPXML
+
+All derive from `FcpxException`, whose `Code` is a stable kebab-case string. Test the code, not the message. The lists are complete for this version; the codes are checked against the source.
+
+| Type | Codes |
+| --- | --- |
+| `FcpxParseException` | `malformed-xml`, `not-fcpxml`, `no-timeline-content`, `not-one-timeline`, `missing-element`, `missing-attribute`, `missing-resource`, `orphan-element`, `invalid-time`, `invalid-frame-duration`, `invalid-number`, `invalid-marker-completed`, `division-by-zero`, `invalid-encoding`, `unsupported-encoding`, `io-error`, `otio-error` |
+| `FcpxLimitException` | `input-too-large`, `too-deep`, `nesting-too-deep`, `compound-too-deep`, `too-many-elements`, `too-many-attributes`, `too-many-names`, `too-many-objects`, `too-many-items`, `attribute-too-long`, `text-too-long`, `name-too-long`, `value-too-long`, `number-out-of-range`, `copy-limit-exceeded`, `work-limit-exceeded` |
+| `FcpxSecurityException` | `dtd-refused` |
+| `FcpxUnsupportedException` | `unsupported-element` (read); `unsupported-input`, `otio-error`; on write `connected-clip-without-parent`, `internal-structure`, `invalid-metadata`, `invalid-xml-character`, `invalid-xml-name`, `missing-available-range`, `missing-source-range`, `unsupported-disabled`, `unsupported-effect`, `unsupported-frame-rate`, `unsupported-media-reference`, `unsupported-nesting`, `unsupported-track-kind`, `unsupported-transition`. What to do about each is in [Known differences](Known-differences-from-the-Python-adapters#fcpxml). |
+
+## Bundles
+
+All derive from `BundleException`.
+
+| Type | When |
+| --- | --- |
+| `BundleFormatException` | Not a zip file, no `content.otio`, a size that disagrees with its header, a duplicate or unexpected entry, or an unsupported version. |
+| `BundleUnsafePathException` | An entry name or media path is absolute, has `..`, a drive letter, a backslash, a control character or a reserved Windows name. |
+| `BundleLimitException` | A `BundleLimits` value was exceeded. `Limit` names the property. |
+| `BundleLinkException` | An archive entry is a symbolic link or special file, a media file is a symbolic link, or the platform cannot check files safely. A media file that is a device or FIFO raises `NotAFileOnDiskException` or becomes a missing reference. |
+| `BundleDestinationException` | The destination exists, or its parent directory is missing. |
+| `NotAFileOnDiskException` | A media reference is not a readable local file, or the file changed while it was copied. |
+| `BundleNameCollisionException` | Two different media files get the same name. |
+| `BundleMediaOutsideRootException` | A media file lies outside every `MediaRoots` directory, a root cannot be resolved, or no roots are set and `AllowAnyLocalFile` is false. |
+
+## Native loading
+
+A native library that cannot be found surfaces as a `TypeInitializationException` whose inner exception is a `DllNotFoundException`. A library whose ABI version does not match surfaces as a `TypeInitializationException` wrapping an `OtioException` with `Code` -1. See [Native packages and platforms](Native-packages-and-platforms#version-mismatch).

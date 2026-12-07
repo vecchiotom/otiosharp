@@ -20,7 +20,7 @@
 | [`MissingFramePolicy`](#missingframepolicy) | enum | What to do when a frame of an image sequence is missing. |
 | [`MissingReference`](#missingreference) | sealed class | Media that is not available. |
 | [`OtioDictionary`](#otiodictionary) | sealed class | A live IDictionary view over a native any-dictionary (metadata or generator parameters). |
-| [`OtioException`](#otioexception) | sealed class | Raised when the native OpenTimelineIO core reports an error. |
+| [`OtioException`](#otioexception) | sealed class | Raised when the native OpenTimelineIO core reports an error, and when a managed check of this library refuses its input before or after the native call. |
 | [`OtioList<T>`](#otiolistt) | sealed class | A live list over a native child, effect or marker collection. |
 | [`OtioMediaReferences`](#otiomediareferences) | sealed class | A live dictionary view over the named media references of a clip. |
 | [`OtioObject`](#otioobject) | abstract class | A retained handle to an OpenTimelineIO serializable object. Every wrapper owns one native reference. |
@@ -46,7 +46,7 @@ A segment of media in a track.
 
 ### Constructors
 
-- `Clip()`
+- `Clip()` - Creates a clip with no media reference.
 
 ### Properties
 
@@ -115,7 +115,7 @@ An effect applied to an item.
 
 ### Constructors
 
-- `Effect()`
+- `Effect()` - Creates an effect.
 
 ### Properties
 
@@ -133,7 +133,7 @@ Media that lives at a URL.
 
 ### Constructors
 
-- `ExternalReference()`
+- `ExternalReference()` - Creates a reference with no target URL and no available range.
 
 ### Properties
 
@@ -150,7 +150,7 @@ Holds a single frame.
 
 ### Constructors
 
-- `FreezeFrame()`
+- `FreezeFrame()` - Creates a freeze frame.
 
 
 ## `Gap`
@@ -163,7 +163,7 @@ Empty time in a track.
 
 ### Constructors
 
-- `Gap()`
+- `Gap()` - Creates an empty gap.
 
 
 ## `GeneratorReference`
@@ -176,7 +176,7 @@ Media made by a generator, such as color bars.
 
 ### Constructors
 
-- `GeneratorReference()`
+- `GeneratorReference()` - Creates a generator reference.
 
 ### Properties
 
@@ -194,7 +194,7 @@ A numbered sequence of image files.
 
 ### Constructors
 
-- `ImageSequenceReference()`
+- `ImageSequenceReference()` - Creates an image sequence reference.
 
 ### Properties
 
@@ -237,7 +237,7 @@ A constant speed change.
 
 ### Constructors
 
-- `LinearTimeWarp()`
+- `LinearTimeWarp()` - Creates a time warp.
 
 ### Properties
 
@@ -254,7 +254,7 @@ A named range with a color and comment.
 
 ### Constructors
 
-- `Marker()`
+- `Marker()` - Creates a marker.
 
 ### Properties
 
@@ -315,7 +315,7 @@ Media that is not available.
 
 ### Constructors
 
-- `MissingReference()`
+- `MissingReference()` - Creates a missing reference.
 
 
 ## `OtioDictionary`
@@ -337,7 +337,7 @@ A live IDictionary view over a native any-dictionary (metadata or generator para
 ### Methods
 
 - `IEnumerator<KeyValuePair<string, object>> GetEnumerator()` - Enumerates the entries.
-- `bool Contains(KeyValuePair<string, object> item)`
+- `bool Contains(KeyValuePair<string, object> item)` - Whether the dictionary holds the key with a value equal to the item's value, compared with `Equals`.
 - `bool ContainsKey(string name)` - Whether the key exists.
 - `bool Remove(KeyValuePair<string, object> item)` - Removes an entry.
 - `bool Remove(string name)` - Removes an entry.
@@ -354,15 +354,15 @@ A live IDictionary view over a native any-dictionary (metadata or generator para
 public sealed class OtioException : Exception
 ```
 
-Raised when the native OpenTimelineIO core reports an error.
+Raised when the native OpenTimelineIO core reports an error, and when a managed check of this library refuses its input before or after the native call.
 
 ### Constructors
 
-- `OtioException(int code, string message)`
+- `OtioException(int code, string message)` - Creates the exception.
 
 ### Properties
 
-- `int Code { get; }` - The native error code. Core errors are 1000 plus the core outcome.
+- `int Code { get; }` - The error code. 1 is a bad argument (a null or invalid input), 2 out of memory, 3 an unknown native failure, 4 a key the object does not support, 5 an insert that would create a cycle, 6 a value out of range (for example a number that does not fit 32 bits). 1000 plus the core outcome is an error reported by the OpenTimelineIO core. 7 is nesting too deep (also malformed metadata JSON, and cyclic or too deeply nested metadata writes). 8 is a document that is too large. 1005 is text that is not valid UTF-8 or holds a NUL character. 1007 is a file that cannot be opened. -1 is a native library whose ABI version does not match.
 
 
 ## `OtioList<T>`
@@ -382,7 +382,7 @@ A live list over a native child, effect or marker collection.
 ### Methods
 
 - `IEnumerator<T> GetEnumerator()` - Enumerates the entries.
-- `bool Contains(T item)` - Whether the time or range lies inside this range.
+- `bool Contains(T item)` - Whether the list holds the same native object as `item` (`IsSameObject`); an equal but separate object does not match.
 - `bool Remove(T item)` - Removes an entry.
 - `int IndexOf(T item)` - The index of an entry, or -1.
 - `void Add(T item)` - Adds an entry.
@@ -411,14 +411,14 @@ A live dictionary view over the named media references of a clip.
 ### Methods
 
 - `IEnumerator<KeyValuePair<string, MediaReference>> GetEnumerator()` - Enumerates the entries.
-- `bool Contains(KeyValuePair<string, MediaReference> item)` - Whether the time or range lies inside this range.
+- `bool Contains(KeyValuePair<string, MediaReference> item)` - Whether the key exists and its value is the same native object as the item's value (`IsSameObject`); equal but separate references do not match.
 - `bool ContainsKey(string key)` - Whether the key exists.
 - `bool Remove(KeyValuePair<string, MediaReference> item)` - Removes an entry.
 - `bool Remove(string key)` - Removes an entry.
 - `bool TryGetValue(string key, out MediaReference value)` - Gets the value for a key if it exists.
 - `void Add(KeyValuePair<string, MediaReference> item)` - Adds an entry.
 - `void Add(string key, MediaReference value)` - Adds an entry.
-- `void Clear()` - Removes every entry.
+- `void Clear()` - Removes every entry except the one stored under the clip's `ActiveMediaReferenceKey`, which stays. The count after the call is therefore at least 1 when an active reference exists.
 - `void CopyTo(KeyValuePair<string, MediaReference>[] array, int arrayIndex)` - Copies the entries to an array.
 
 
@@ -430,12 +430,14 @@ public abstract class OtioObject : SafeHandle
 
 A retained handle to an OpenTimelineIO serializable object. Every wrapper owns one native reference.
 
+Ownership: a wrapper holds one reference to a reference-counted native object. Dispose it, or let the finalizer run, to release that reference; a child that a parent still holds stays alive. Two wrappers can refer to the same native object, so compare with `IsSameObject` (same native object) or `IsEquivalentTo` (deep structural equality), not with reference equality.Thread safety: the object graph is not thread-safe. The native library serializes every entry point, including release on the finalizer thread, with one process-wide lock, so independent objects can be used from several threads. A graph shared between threads needs your own synchronization.
+
 ### Properties
 
-- `bool IsInvalid { get; }`
+- `bool IsInvalid { get; }` - Whether the wrapper holds no native pointer. It stays false after `Dispose`, because the pointer is not cleared; use `IsClosed` to detect a disposed wrapper. Using a disposed wrapper throws `ObjectDisposedException`.
 - `static string NativeVersion { get; }` - The OpenTimelineIO core version the native library was built against.
 - `string SchemaName { get; }` - The schema name without the version, for example "Clip".
-- `int SchemaVersion { get; }`
+- `int SchemaVersion { get; }` - The version of this object's schema in the native core, as reported by the native library.
 - `static IReadOnlyDictionary<string, int> SchemaVersions { get; }` - The current schema version of every registered schema, keyed by schema name.
 
 ### Methods
@@ -469,8 +471,8 @@ Limits applied to untrusted text before it reaches the native parser.
 ### Properties
 
 - `static OtioReadOptions Default { get; }` - The options used when a read call does not pass its own: 256 levels and 64 MiB. It is an immutable shared instance; pass a different `OtioReadOptions` to a call, or derive one with `Default with { MaxDepth = 64 }`.
-- `long MaxBytes { get; init; }` - The largest document accepted, in bytes.
-- `int MaxDepth { get; init; }` - The deepest object and array nesting accepted.
+- `long MaxBytes { get; init; }` - The largest document accepted, in bytes; a document of exactly this size is accepted. Default 64 MiB; valid values are 1 to `MaxValue`, otherwise the setter throws `ArgumentOutOfRangeException`. A larger document raises `OtioException` with code `DocumentTooLargeCode`.
+- `int MaxDepth { get; init; }` - The deepest object and array nesting accepted. Default 256 (`DefaultMaxDepth`); valid values are 1 to `MaxSupportedDepth`, otherwise the setter throws `ArgumentOutOfRangeException`. A document nested deeper raises `OtioException` with code `NestingTooDeepCode`.
 
 ### Fields
 
@@ -489,6 +491,8 @@ public struct RationalTime : IComparable<RationalTime>, IEquatable<RationalTime>
 
 A point in time as a value counted at a rate, matching opentime's RationalTime.
 
+Equality follows opentime and ignores the representation: `new RationalTime(1, 24)` equals `new RationalTime(2, 48)`, because one time rescaled to the other's rate has the same value. The comparison is exact on doubles, so times computed by different routes can differ in the last bit; use `AlmostEqual` for those, remembering that its delta is in units of the other time's rate. The hash code is computed from the time in seconds rounded to microseconds.
+
 ### Constructors
 
 - `RationalTime(double Value, double Rate)` - A point in time as a value counted at a rate, matching opentime's RationalTime.
@@ -503,11 +507,11 @@ A point in time as a value counted at a rate, matching opentime's RationalTime.
 
 - `RationalTime RescaledTo(RationalTime other)` - This time expressed at another rate.
 - `RationalTime RescaledTo(double newRate)` - This time expressed at another rate.
-- `bool AlmostEqual(RationalTime other, double delta = 0)` - Whether the two times differ by no more than `delta` seconds.
+- `bool AlmostEqual(RationalTime other, double delta = 0)` - Whether this time, rescaled to the rate of `other`, differs from `other`'s value by no more than `delta`. The delta is in units of the other time's rate (frames at 24 means 1/24 s), not in seconds, as in opentime.
 - `bool Equals(RationalTime other)` - Equality as in opentime: this time rescaled to the other's rate has the other's value, so 1/24 equals 2/48.
 - `double ToSeconds()` - The time in seconds.
 - `double ValueRescaledTo(double newRate)` - The value expressed at `newRate`.
-- `int CompareTo(RationalTime other)`
+- `int CompareTo(RationalTime other)` - Orders two times by their value in seconds, regardless of rate; consistent with the comparison operators, not with `Equals`, which also compares exact rescaled values.
 - `int GetHashCode()` - Hash of the time in seconds rounded to microseconds; values that compare equal hash alike except at rounding boundaries.
 - `int ToFrames()` - The value truncated to a whole frame number.
 - `static RationalTime DurationFromStartEndTime(RationalTime start, RationalTime endExclusive)` - The duration between a start and an exclusive end time.
@@ -518,12 +522,12 @@ A point in time as a value counted at a rate, matching opentime's RationalTime.
 
 ### Operators
 
-- `static RationalTime op_Addition(RationalTime left, RationalTime right)`
-- `static RationalTime op_Subtraction(RationalTime left, RationalTime right)`
-- `static bool op_GreaterThan(RationalTime left, RationalTime right)`
-- `static bool op_GreaterThanOrEqual(RationalTime left, RationalTime right)`
-- `static bool op_LessThan(RationalTime left, RationalTime right)`
-- `static bool op_LessThanOrEqual(RationalTime left, RationalTime right)`
+- `static RationalTime op_Addition(RationalTime left, RationalTime right)` - The sum of two times, expressed at the higher of the two rates.
+- `static RationalTime op_Subtraction(RationalTime left, RationalTime right)` - The difference of two times, expressed at the higher of the two rates.
+- `static bool op_GreaterThan(RationalTime left, RationalTime right)` - Whether `left` is later than `right`, compared in seconds regardless of rate.
+- `static bool op_GreaterThanOrEqual(RationalTime left, RationalTime right)` - Whether `left` is later than or the same as `right`, compared in seconds regardless of rate.
+- `static bool op_LessThan(RationalTime left, RationalTime right)` - Whether `left` is earlier than `right`, compared in seconds regardless of rate.
+- `static bool op_LessThanOrEqual(RationalTime left, RationalTime right)` - Whether `left` is earlier than or the same as `right`, compared in seconds regardless of rate.
 
 
 ## `SerializableCollection`
@@ -536,7 +540,7 @@ A plain collection of objects.
 
 ### Constructors
 
-- `SerializableCollection()`
+- `SerializableCollection()` - Creates an empty collection.
 
 ### Properties
 
@@ -558,7 +562,7 @@ A composition whose children play at the same time.
 
 ### Constructors
 
-- `Stack()`
+- `Stack()` - Creates an empty stack.
 
 
 ## `TimeEffect`
@@ -578,6 +582,8 @@ public struct TimeRange : IEquatable<TimeRange>
 
 A span of time: a start and a duration, matching opentime's TimeRange.
 
+Equality is tolerant, as in opentime: two ranges are equal when their starts and their durations each differ by less than `DefaultEpsilonSeconds`. A tolerant equality cannot have a matching hash, so `GetHashCode` is constant and a `TimeRange` is a poor dictionary key or set member.
+
 ### Constructors
 
 - `TimeRange(RationalTime StartTime, RationalTime Duration)` - A span of time: a start and a duration, matching opentime's TimeRange.
@@ -593,10 +599,10 @@ A span of time: a start and a duration, matching opentime's TimeRange.
 
 - `TimeRange ExtendedBy(TimeRange other)` - The smallest range that contains this range and `other`.
 - `bool Contains(RationalTime time)` - Whether the time or range lies inside this range.
-- `bool Contains(TimeRange other, double epsilonSeconds = 2.6041666666666666E-06)` - Whether the time or range lies inside this range.
+- `bool Contains(TimeRange other, double epsilonSeconds = 2.6041666666666666E-06)` - Whether `other` lies strictly inside this range: it must start at least `epsilonSeconds` after this range starts and end at least that much before this range ends, so with the default epsilon a range does not contain itself or a range that shares an edge with it. With an epsilon of 0 a range contains itself.
 - `bool Equals(TimeRange other)` - Equality as in opentime: start and duration each differ by less than `DefaultEpsilonSeconds`.
 - `bool Intersects(TimeRange other, double epsilonSeconds = 2.6041666666666666E-06)` - Whether the range intersects `other`.
-- `bool Overlaps(TimeRange other, double epsilonSeconds = 2.6041666666666666E-06)` - Whether the range overlaps `other`.
+- `bool Overlaps(TimeRange other, double epsilonSeconds = 2.6041666666666666E-06)` - Whether `other` starts inside this range and ends after it ends, each by at least `epsilonSeconds`. It is one-sided: it is false when `other` ends before or at this range's end, so use `Intersects` for a symmetric test.
 - `int GetHashCode()` - A constant: the tolerant equality cannot be paired with a finer hash.
 - `static TimeRange FromStartEndTime(RationalTime start, RationalTime endExclusive)` - Creates a range from a start and an exclusive end time.
 
@@ -638,7 +644,7 @@ The root of an edit: a stack of tracks with an optional global start time.
 
 ### Constructors
 
-- `Timeline()`
+- `Timeline()` - Creates an empty timeline.
 
 ### Properties
 
@@ -662,7 +668,7 @@ A composition whose children play one after another.
 
 ### Constructors
 
-- `Track()`
+- `Track()` - Creates an empty track.
 
 ### Properties
 
@@ -679,7 +685,7 @@ A transition between two neighbouring items.
 
 ### Constructors
 
-- `Transition()`
+- `Transition()` - Creates a transition with zero in and out offsets.
 
 ### Properties
 

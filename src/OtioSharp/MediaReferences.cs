@@ -34,6 +34,7 @@ public sealed class OtioMediaReferences : IDictionary<string, MediaReference>
     /// <summary>The values.</summary>
     public ICollection<MediaReference> Values => KeyList().Select(key => this[key]).ToList();
 
+    /// <summary>Gets or replaces the media reference stored under a key. Getting throws <see cref="KeyNotFoundException"/> when the native core returns no reference for the key, whatever the reason. Setting throws <see cref="ArgumentNullException"/> for a null key or value, and <see cref="OtioException"/> when the native core refuses.</summary>
     public unsafe MediaReference this[string key]
     {
         get
@@ -75,7 +76,7 @@ public sealed class OtioMediaReferences : IDictionary<string, MediaReference>
     /// <summary>Adds an entry.</summary>
     public void Add(KeyValuePair<string, MediaReference> item) => Add(item.Key, item.Value);
 
-    /// <summary>Removes every entry.</summary>
+    /// <summary>Removes every entry except the one stored under the clip's <see cref="Clip.ActiveMediaReferenceKey"/>, which stays. The count after the call is therefore at least 1 when an active reference exists.</summary>
     public void Clear()
     {
         foreach (var key in KeyList().Where(key => key != clip.ActiveMediaReferenceKey))
@@ -84,7 +85,7 @@ public sealed class OtioMediaReferences : IDictionary<string, MediaReference>
         }
     }
 
-    /// <summary>Whether the time or range lies inside this range.</summary>
+    /// <summary>Whether the key exists and its value is the same native object as the item's value (<see cref="OtioObject.IsSameObject(OtioObject?)"/>); equal but separate references do not match.</summary>
     public bool Contains(KeyValuePair<string, MediaReference> item) =>
         TryGetValue(item.Key, out var value) && value.IsSameObject(item.Value);
 

@@ -5,7 +5,6 @@
     <PackageId>OtioSharp.Adapters.Fcpx</PackageId>
     <Description>Final Cut Pro X (FCPXML) adapter for OtioSharp: a C# port of the OpenTimelineIO fcpx_xml adapter that reads and writes FCPXML as OtioSharp timelines, without Python.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>
