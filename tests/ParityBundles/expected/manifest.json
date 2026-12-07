@@ -221,6 +221,47 @@
       }
     },
     {
+      "deviation": "OtioSharp stores files with identical content once, even under different names; the Python adapter stores each",
+      "expect": {
+        "content": "expected/deviation.otioz.identical_other_name.content.otio",
+        "entries": [
+          "version.txt",
+          "content.otio",
+          "media/OpenTimelineIO@3xDark.png",
+          "media/OpenTimelineIO@3xCopy.png"
+        ],
+        "type": "bundle",
+        "version": "1.0.0"
+      },
+      "format": "otioz",
+      "id": "deviation.otioz.identical_other_name",
+      "input": "inputs/identical_other_name.otio",
+      "kind": "write",
+      "options": {
+        "media_policy": "ErrorIfNotFile"
+      }
+    },
+    {
+      "deviation": "OtioSharp stores files with identical content once, even under different names; the Python adapter stores each",
+      "expect": {
+        "content": "expected/deviation.otiod.identical_other_name.content.otio",
+        "entries": [
+          "content.otio",
+          "media/OpenTimelineIO@3xCopy.png",
+          "media/OpenTimelineIO@3xDark.png"
+        ],
+        "type": "bundle",
+        "version": null
+      },
+      "format": "otiod",
+      "id": "deviation.otiod.identical_other_name",
+      "input": "inputs/identical_other_name.otio",
+      "kind": "write",
+      "options": {
+        "media_policy": "ErrorIfNotFile"
+      }
+    },
+    {
       "expect": {
         "size": 21513,
         "type": "size"

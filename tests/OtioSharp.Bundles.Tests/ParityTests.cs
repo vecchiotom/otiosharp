@@ -11,7 +11,7 @@ public class ParityTests
     public void ManifestCoversEveryKindOfBundleOperation()
     {
         var cases = Manifest();
-        Assert.True(cases.Count >= 18);
+        Assert.True(cases.Count >= 20);
         foreach (var kind in new[] { "write.otioz", "write.otiod", "dryrun.otioz", "read.otioz", "read.otiod" })
         {
             Assert.Contains(cases, entry => Kind(entry) == kind);
@@ -62,6 +62,15 @@ public class ParityTests
 
         Write(format, input, target, options);
         Assert.Equal(before, input.ToJson());
+        if (entry.TryGetProperty("deviation", out _))
+        {
+            var oracle = expect.GetProperty("entries").EnumerateArray().Select(item => item.GetString()!).Count(name => name.StartsWith("media/", StringComparison.Ordinal));
+            var ours = (format == "otioz" ? ZipEntries(target) : DirectoryEntries(target)).Count(name => name.StartsWith("media/", StringComparison.Ordinal));
+            Assert.Equal(2, oracle);
+            Assert.Equal(1, ours);
+            return;
+        }
+
         var expectedEntries = expect.GetProperty("entries").EnumerateArray().Select(item => item.GetString()!).ToList();
         var actual = format == "otioz" ? ZipEntries(target) : DirectoryEntries(target);
         Assert.Equal(format == "otioz" ? expectedEntries : expectedEntries.Order().ToList(), format == "otioz" ? actual : actual.Order().ToList());

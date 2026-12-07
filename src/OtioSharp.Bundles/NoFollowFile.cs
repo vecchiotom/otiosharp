@@ -28,6 +28,29 @@ internal static class NoFollowFile
     {
         identity = null;
         var layout = StatLayout.Value;
+        var pathStat = new byte[512];
+        if (Lstat(path, pathStat) != 0)
+        {
+            var missing = Marshal.GetLastSystemError();
+            if (missing == ErrnoNoEntry)
+            {
+                return null;
+            }
+
+            throw new IOException($"The media file '{EntryNames.Printable(path)}' could not be inspected (errno {missing}).");
+        }
+
+        var pathType = layout.ReadMode(pathStat) & 0xF000;
+        if (pathType == 0xA000)
+        {
+            throw new BundleLinkException($"The media file '{EntryNames.Printable(path)}' is a symbolic link, which is never followed.");
+        }
+
+        if (pathType != 0x8000)
+        {
+            return null;
+        }
+
         var descriptor = UnixOpen(path, UnixNoFollowFlag.Value | layout.BaseFlags);
         if (descriptor < 0)
         {
@@ -231,6 +254,27 @@ internal static class NoFollowFile
     });
 
     private static int Fstat(int descriptor, byte[] buffer) => FstatImport.Value(descriptor, buffer);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int LstatFunction([MarshalAs(UnmanagedType.LPUTF8Str)] string path, [Out] byte[] buffer);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int VersionedLstatFunction(int version, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, [Out] byte[] buffer);
+
+    private static readonly Lazy<Func<string, byte[], int>> LstatImport = new(() =>
+    {
+        if (NativeLibrary.TryGetExport(NativeLibrary.GetMainProgramHandle(), "lstat", out var plain))
+        {
+            var direct = Marshal.GetDelegateForFunctionPointer<LstatFunction>(plain);
+            return (path, buffer) => direct(path, buffer);
+        }
+
+        var versioned = Import<VersionedLstatFunction>("__lxstat");
+        var version = RuntimeInformation.ProcessArchitecture == Architecture.X64 ? 1 : 0;
+        return (path, buffer) => versioned(version, path, buffer);
+    });
+
+    private static int Lstat(string path, byte[] buffer) => LstatImport.Value(path, buffer);
     private static readonly Lazy<FcntlFunction> FcntlImport = new(() => Import<FcntlFunction>("fcntl"));
 
     private static int UnixOpen(string path, int flags) => OpenImport.Value(path, flags);

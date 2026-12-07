@@ -188,7 +188,7 @@ public static class OtioBundle
 
             if (extractTo is not null)
             {
-                Extract(entries, extractTo);
+                Extract(entries, extractTo, stream.Length, options.Limits);
             }
 
             return result;
@@ -250,7 +250,7 @@ public static class OtioBundle
         }
     }
 
-    private static void Extract(List<BundleEntry> entries, string destination)
+    private static void Extract(List<BundleEntry> entries, string destination, long archiveLength, BundleLimits limits)
     {
         foreach (var name in entries.Select(entry => entry.Segments[0]).Distinct(StringComparer.Ordinal))
         {
@@ -263,6 +263,7 @@ public static class OtioBundle
         var temporary = Path.Combine(destination, ".otioz-extract-" + Guid.NewGuid().ToString("N") + ".tmp");
         var guard = Path.GetFullPath(temporary) + Path.DirectorySeparatorChar;
         Directory.CreateDirectory(temporary);
+        long written = 0;
         try
         {
             foreach (var entry in entries)
@@ -285,6 +286,8 @@ public static class OtioBundle
                 using var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None);
                 bounded.CopyTo(output);
                 bounded.EnsureComplete();
+                written += bounded.Count;
+                ZipInspector.CheckRunningRatio(written, archiveLength, limits);
             }
 
             foreach (var name in entries.Select(entry => entry.Segments[0]).Distinct(StringComparer.Ordinal))

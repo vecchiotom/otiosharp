@@ -5,7 +5,7 @@ namespace OtioSharp.Bundles.Tests;
 
 public class BundleTests
 {
-    [Fact]
+    [SkippableFact]
     public void DryRunReportsTheTotalMediaSizeWithoutWriting()
     {
         using var sandbox = new Sandbox();
@@ -17,7 +17,7 @@ public class BundleTests
         Assert.False(File.Exists(target));
     }
 
-    [Fact]
+    [SkippableFact]
     public void NonFileUrlsAndMissingFilesThrowUnderTheDefaultPolicy()
     {
         using var sandbox = new Sandbox();
@@ -28,7 +28,7 @@ public class BundleTests
         Assert.False(File.Exists(target));
     }
 
-    [Fact]
+    [SkippableFact]
     public void CollidingBasenamesThrowUnlessTheyAreIdenticalOrRenamed()
     {
         using var sandbox = new Sandbox();
@@ -45,7 +45,7 @@ public class BundleTests
         Assert.Equal(["media/OpenTimelineIO@3xDark.png", "media/OpenTimelineIO@3xDark-2.png"], Fixtures.TargetUrls(read).Distinct());
     }
 
-    [Fact]
+    [SkippableFact]
     public void IdenticalFilesAreStoredOnceUnlessDeduplicationIsOff()
     {
         using var sandbox = new Sandbox();
@@ -62,7 +62,7 @@ public class BundleTests
         Assert.Throws<BundleNameCollisionException>(() => OtioBundle.WriteOtioz(Fixtures.TimelineWith(Fixtures.Dark, "identical/" + Fixtures.Dark), sandbox.Combine("c.otioz"), Fixtures.Options() with { DeduplicateIdenticalFiles = false }));
     }
 
-    [Fact]
+    [SkippableFact]
     public void OtiozRoundTripRewritesReferencesAndKeepsEverythingElse()
     {
         using var sandbox = new Sandbox();
@@ -86,7 +86,7 @@ public class BundleTests
         Assert.True(conformed.IsEquivalentTo(result));
     }
 
-    [Fact]
+    [SkippableFact]
     public void ExtractionWritesContentVersionAndMedia()
     {
         using var sandbox = new Sandbox();
@@ -105,7 +105,7 @@ public class BundleTests
         Assert.Throws<BundleDestinationException>(() => OtioBundle.ExtractOtioz(target, sandbox.Combine("missing")));
     }
 
-    [Fact]
+    [SkippableFact]
     public void AllMissingWritesNoMediaAndRecordsTheOriginalUrl()
     {
         using var sandbox = new Sandbox();
@@ -122,7 +122,7 @@ public class BundleTests
         }
     }
 
-    [Fact]
+    [SkippableFact]
     public void MissingReferencesKeepTheNameRangeAndMetadataOfTheReplacedReference()
     {
         using var sandbox = new Sandbox();
@@ -149,7 +149,7 @@ public class BundleTests
         }
     }
 
-    [Fact]
+    [SkippableFact]
     public void EveryNamedMediaReferenceOfAClipIsBundled()
     {
         using var sandbox = new Sandbox();
@@ -163,7 +163,7 @@ public class BundleTests
         Assert.True(File.Exists(sandbox.Combine("out.otiod", "media", Fixtures.Light)));
     }
 
-    [Fact]
+    [SkippableFact]
     public void OtiodRoundTripAndAbsolutePaths()
     {
         using var sandbox = new Sandbox();
@@ -189,7 +189,7 @@ public class BundleTests
         Assert.True(conformed.IsEquivalentTo(absolute));
     }
 
-    [Fact]
+    [SkippableFact]
     public void FileNamesWithUrlSpecialCharactersSurviveTheRoundTrip()
     {
         using var sandbox = new Sandbox();
@@ -203,7 +203,7 @@ public class BundleTests
         Assert.Equal("100% #1 shot.png", Path.GetFileName(resolved));
     }
 
-    [Fact]
+    [SkippableFact]
     public void DestinationsAreNeverOverwrittenUnlessAskedForOtioz()
     {
         using var sandbox = new Sandbox();
@@ -220,7 +220,7 @@ public class BundleTests
         Assert.Throws<BundleDestinationException>(() => OtioBundle.WriteOtiod(Fixtures.MixedTimeline(), sandbox.Combine("no", "parent.otiod"), Fixtures.Options()));
     }
 
-    [Fact]
+    [SkippableFact]
     public void AFailedWriteLeavesNoPartialFiles()
     {
         using var sandbox = new Sandbox();
@@ -230,7 +230,7 @@ public class BundleTests
         Assert.Empty(Directory.EnumerateFileSystemEntries(sandbox.Path));
     }
 
-    [Fact]
+    [SkippableFact]
     public void EntryCountLimitAppliesToWrites()
     {
         using var sandbox = new Sandbox();
@@ -245,7 +245,7 @@ public class BundleTests
         Assert.Empty(Directory.EnumerateFileSystemEntries(sandbox.Path));
     }
 
-    [Fact]
+    [SkippableFact]
     public void ArchiveStoresMediaUncompressedAndWritesVersionFirst()
     {
         using var sandbox = new Sandbox();
@@ -258,7 +258,7 @@ public class BundleTests
         Assert.Equal(new FileInfo(Path.Combine(Fixtures.Directory_, Fixtures.Dark)).Length, archive.GetEntry("media/" + Fixtures.Dark)!.CompressedLength);
     }
 
-    [Fact]
+    [SkippableFact]
     public void ABundleOfAClipOrStackAlsoWorks()
     {
         using var sandbox = new Sandbox();

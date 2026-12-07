@@ -58,7 +58,7 @@ public class SecurityTests
         Assert.Equal(["bundle.otioz", "dest"], Directory.EnumerateFileSystemEntries(sandbox.Path).Select(Path.GetFileName).Order());
     }
 
-    [Fact]
+    [SkippableFact]
     public void ZipSlipCannotEscapeTheDestinationOrItsSiblings()
     {
         using var sandbox = new Sandbox();
@@ -71,7 +71,7 @@ public class SecurityTests
         Assert.False(File.Exists(sandbox.Combine("evil.txt")));
     }
 
-    [Fact]
+    [SkippableFact]
     public void AValidNestedMediaPathExtractsInsideTheDestination()
     {
         using var sandbox = new Sandbox();
@@ -81,7 +81,7 @@ public class SecurityTests
         Assert.Equal([9, 9], File.ReadAllBytes(Path.Combine(destination, "media", "sub", "clip.mov")));
     }
 
-    [Fact]
+    [SkippableFact]
     public void ADeflateBombIsRefusedByTheCompressionRatioBeforeAnythingIsInflated()
     {
         using var sandbox = new Sandbox();
@@ -94,7 +94,7 @@ public class SecurityTests
         Assert.Empty(Directory.EnumerateFileSystemEntries(destination));
     }
 
-    [Fact]
+    [SkippableFact]
     public void LargeEntriesAndTotalsAreRefusedByTheirLimits()
     {
         using var sandbox = new Sandbox();
@@ -112,7 +112,7 @@ public class SecurityTests
         Assert.NotNull(OtioBundle.ReadOtioz(bundle));
     }
 
-    [Fact]
+    [SkippableFact]
     public void AHugeNumberOfEntriesIsRefusedByTheCount()
     {
         using var sandbox = new Sandbox();
@@ -129,7 +129,7 @@ public class SecurityTests
         Assert.NotNull(OtioBundle.ReadOtioz(bundle));
     }
 
-    [Fact]
+    [SkippableFact]
     public void AZip64EntryCountBeyondTheLimitIsRefusedWithoutReadingTheDirectory()
     {
         using var sandbox = new Sandbox();
@@ -163,7 +163,7 @@ public class SecurityTests
         Assert.Contains("declares", error.Message, StringComparison.Ordinal);
     }
 
-    [Fact]
+    [SkippableFact]
     public void AnEntryThatInflatesBeyondItsDeclaredSizeIsRefused()
     {
         using var sandbox = new Sandbox();
@@ -175,7 +175,7 @@ public class SecurityTests
         Assert.Empty(Directory.EnumerateFileSystemEntries(destination));
     }
 
-    [Fact]
+    [SkippableFact]
     public void ContentThatInflatesBeyondItsDeclaredSizeIsRefused()
     {
         using var sandbox = new Sandbox();
@@ -185,7 +185,7 @@ public class SecurityTests
         Bounded.Run(() => Assert.Throws<BundleFormatException>(() => OtioBundle.ReadOtioz(ZipFixture.Save(sandbox, bytes))));
     }
 
-    [Fact]
+    [SkippableFact]
     public void ContentIsReadWithTheConfiguredOtioReadOptions()
     {
         using var sandbox = new Sandbox();
@@ -218,7 +218,7 @@ public class SecurityTests
         Assert.Empty(Directory.EnumerateFileSystemEntries(destination));
     }
 
-    [Fact]
+    [SkippableFact]
     public void WindowsReparsePointAttributesAreRefused()
     {
         using var sandbox = new Sandbox();
@@ -226,7 +226,7 @@ public class SecurityTests
         Assert.Throws<BundleLinkException>(() => OtioBundle.ReadOtioz(bundle));
     }
 
-    [Fact]
+    [SkippableFact]
     public void DuplicateAndCaseOrNormalizationCollidingNamesAreRefused()
     {
         using var sandbox = new Sandbox();
@@ -256,7 +256,7 @@ public class SecurityTests
         Assert.Throws<BundleFormatException>(() => OtioBundle.ReadOtioz(twoContents));
     }
 
-    [Fact]
+    [SkippableFact]
     public void AFileCannotAlsoBeADirectory()
     {
         using var sandbox = new Sandbox();
@@ -268,7 +268,7 @@ public class SecurityTests
         Assert.Throws<BundleFormatException>(() => OtioBundle.ReadOtioz(bundle));
     }
 
-    [Fact]
+    [SkippableFact]
     public void UnexpectedEntriesAreRefusedUnlessAllowed()
     {
         using var sandbox = new Sandbox();
@@ -284,7 +284,7 @@ public class SecurityTests
         Assert.True(File.Exists(Path.Combine(destination, "notes", "readme.txt")));
     }
 
-    [Fact]
+    [SkippableFact]
     public void MalformedArchivesRaiseFormatExceptions()
     {
         using var sandbox = new Sandbox();
@@ -312,18 +312,14 @@ public class SecurityTests
         Assert.Throws<FileNotFoundException>(() => OtioBundle.ReadOtioz(sandbox.Combine("missing.otioz")));
     }
 
-    [Fact]
+    [SkippableFact]
     public void ExtractionNeverOverwritesOrFollowsExistingEntries()
     {
         using var sandbox = new Sandbox();
         var bundle = ZipFixture.Save(sandbox, ZipFixture.WithContent(archive => ZipFixture.Add(archive, "media/a.mov", [1])));
         var elsewhere = sandbox.NewDirectory("elsewhere");
         var destination = sandbox.NewDirectory("dest");
-        if (!TryLink(Path.Combine(destination, "media"), elsewhere))
-        {
-            return;
-        }
-
+        Skip.IfNot(TryLink(Path.Combine(destination, "media"), elsewhere), "links cannot be created here");
         Assert.Throws<BundleDestinationException>(() => OtioBundle.ExtractOtioz(bundle, destination));
         Assert.Empty(Directory.EnumerateFileSystemEntries(elsewhere));
 
@@ -334,18 +330,14 @@ public class SecurityTests
         Assert.Equal(["content.otio"], Directory.EnumerateFileSystemEntries(second).Select(Path.GetFileName));
     }
 
-    [Fact]
+    [SkippableFact]
     public void ReadingAnOtiodNeverFollowsALinkedContentFile()
     {
         using var sandbox = new Sandbox();
         var outside = sandbox.Combine("outside.otio");
         File.WriteAllBytes(outside, ZipFixture.MinimalContent);
         var directory = sandbox.NewDirectory("b.otiod");
-        if (!TryLinkFile(Path.Combine(directory, "content.otio"), outside))
-        {
-            return;
-        }
-
+        Skip.IfNot(TryLinkFile(Path.Combine(directory, "content.otio"), outside), "links cannot be created here");
         Assert.Throws<BundleLinkException>(() => OtioBundle.ReadOtiod(directory));
         Assert.Throws<BundleFormatException>(() => OtioBundle.ReadOtiod(sandbox.NewDirectory("empty.otiod")));
         Assert.Throws<BundleFormatException>(() => OtioBundle.ReadOtiod(sandbox.Combine("nope")));
@@ -372,22 +364,18 @@ public class SecurityTests
         Assert.Throws<BundleUnsafePathException>(() => OtioBundle.ReadOtiod(directory, new BundleReadOptions { AbsoluteMediaReferencePaths = true }));
     }
 
-    [Fact]
+    [SkippableFact]
     public void AMediaDirectoryThatIsALinkIsRefusedWhenMakingPathsAbsolute()
     {
         using var sandbox = new Sandbox();
         var directory = sandbox.NewDirectory("b.otiod");
         var elsewhere = sandbox.NewDirectory("elsewhere");
         File.WriteAllText(Path.Combine(directory, "content.otio"), Fixtures.TimelineWith("media/a.mov").ToJson());
-        if (!TryLink(Path.Combine(directory, "media"), elsewhere))
-        {
-            return;
-        }
-
+        Skip.IfNot(TryLink(Path.Combine(directory, "media"), elsewhere), "links cannot be created here");
         Assert.Throws<BundleLinkException>(() => OtioBundle.ReadOtiod(directory, new BundleReadOptions { AbsoluteMediaReferencePaths = true }));
     }
 
-    [Fact]
+    [SkippableFact]
     public void OtiodContentIsReadWithTheConfiguredOtioReadOptions()
     {
         using var sandbox = new Sandbox();
@@ -397,18 +385,14 @@ public class SecurityTests
         Assert.Equal(OtioReadOptions.DocumentTooLargeCode, Assert.Throws<OtioException>(() => OtioBundle.ReadOtiod(directory, small)).Code);
     }
 
-    [Fact]
+    [SkippableFact]
     public void MediaThatIsASymbolicLinkIsNeverCopied()
     {
         using var sandbox = new Sandbox();
         var secret = sandbox.Combine("secret.txt");
         File.WriteAllText(secret, "secret");
         var link = sandbox.Combine("shot.mov");
-        if (!TryLinkFile(link, secret))
-        {
-            return;
-        }
-
+        Skip.IfNot(TryLinkFile(link, secret), "links cannot be created here");
         var timeline = Fixtures.TimelineWith(MediaUrls.FileUrl(link));
         var policies = new[] { MediaReferencePolicy.ErrorIfNotFile, MediaReferencePolicy.MissingIfNotFile };
         foreach (var policy in policies)
@@ -419,7 +403,7 @@ public class SecurityTests
         Assert.False(File.Exists(sandbox.Combine("out.otioz")));
     }
 
-    [Fact]
+    [SkippableFact]
     public void AFileSwappedForALinkBetweenPlanAndCopyIsRefusedAndNothingIsCopied()
     {
         using var sandbox = new Sandbox();
@@ -439,17 +423,13 @@ public class SecurityTests
                 }
             },
         };
-        if (!TryLinkFile(sandbox.Combine("probe"), secret))
-        {
-            return;
-        }
-
+        Skip.IfNot(TryLinkFile(sandbox.Combine("probe"), secret), "links cannot be created here");
         Assert.Throws<BundleLinkException>(() => OtioBundle.WriteOtioz(Fixtures.TimelineWith(MediaUrls.FileUrl(media)), sandbox.Combine("out.otioz"), options));
         Assert.False(File.Exists(sandbox.Combine("out.otioz")));
         Assert.Equal(2, opens);
     }
 
-    [Fact]
+    [SkippableFact]
     public void AFileSwappedForAnotherFileBetweenPlanAndCopyIsRefused()
     {
         using var sandbox = new Sandbox();
@@ -471,14 +451,10 @@ public class SecurityTests
         Assert.False(File.Exists(sandbox.Combine("out.otioz")));
     }
 
-    [Fact]
+    [SkippableFact]
     public void ANamedPipeIsRefusedWithoutBlocking()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
+        Skip.If(OperatingSystem.IsWindows(), "not applicable on Windows");
         using var sandbox = new Sandbox();
         var pipe = sandbox.Combine("pipe.mov");
         var export = System.Runtime.InteropServices.NativeLibrary.GetExport(System.Runtime.InteropServices.NativeLibrary.GetMainProgramHandle(), "mkfifo");
@@ -489,7 +465,7 @@ public class SecurityTests
         Assert.Empty(written.MediaEntries);
     }
 
-    [Fact]
+    [SkippableFact]
     public void AParentDirectoryReplacedByALinkBetweenPlanAndCopyEscapesNothing()
     {
         using var sandbox = new Sandbox();
@@ -514,16 +490,12 @@ public class SecurityTests
             },
         };
         Counter.Value = 0;
-        if (!TryLink(sandbox.Combine("probe"), outside))
-        {
-            return;
-        }
-
+        Skip.IfNot(TryLink(sandbox.Combine("probe"), outside), "links cannot be created here");
         Assert.Throws<BundleMediaOutsideRootException>(() => OtioBundle.WriteOtioz(Fixtures.TimelineWith(MediaUrls.FileUrl(media)), sandbox.Combine("out.otioz"), options));
         Assert.False(File.Exists(sandbox.Combine("out.otioz")));
     }
 
-    [Fact]
+    [SkippableFact]
     public void ManyEntriesJustUnderOneMebibyteThatCompressHeavilyAreRefused()
     {
         using var sandbox = new Sandbox();
@@ -539,7 +511,7 @@ public class SecurityTests
         Assert.Equal("MaxCompressionRatio", error.Limit);
     }
 
-    [Fact]
+    [SkippableFact]
     public void WritingWithoutMediaRootsNeedsAnExplicitOptIn()
     {
         using var sandbox = new Sandbox();
@@ -560,7 +532,7 @@ public class SecurityTests
         Assert.Throws<BundleUnsafePathException>(() => EntryNames.ValidateFileName(name));
     }
 
-    [Fact]
+    [SkippableFact]
     public void TheWindowsFileInformationLayoutMatchesTheDocumentedStructure()
     {
         var type = typeof(NoFollowFile.ByHandleFileInformation);
@@ -584,14 +556,10 @@ public class SecurityTests
         }
     }
 
-    [Fact]
+    [SkippableFact]
     public void AFileDeletedAndRecreatedHasAnotherIdentityOnWindows()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
+        Skip.If(OperatingSystem.IsWindows(), "not applicable on Windows");
         using var sandbox = new Sandbox();
         var path = sandbox.Combine("a.bin");
         File.WriteAllBytes(path, [1]);
@@ -608,7 +576,7 @@ public class SecurityTests
         }
     }
 
-    [Fact]
+    [SkippableFact]
     public void ARootThatIsALinkIsResolvedOnceAndRetargetingItRefusesTheMedia()
     {
         using var sandbox = new Sandbox();
@@ -617,11 +585,7 @@ public class SecurityTests
         File.Copy(Path.Combine(Fixtures.Directory_, Fixtures.Dark), Path.Combine(first, Fixtures.Dark));
         File.Copy(Path.Combine(Fixtures.Directory_, Fixtures.Dark), Path.Combine(second, Fixtures.Dark));
         var root = sandbox.Combine("root");
-        if (!TryLink(root, first))
-        {
-            return;
-        }
-
+        Skip.IfNot(TryLink(root, first), "links cannot be created here");
         var media = Path.Combine(root, Fixtures.Dark);
         var opens = 0;
         var options = Fixtures.Options() with
@@ -649,23 +613,19 @@ public class SecurityTests
     [System.Runtime.InteropServices.UnmanagedFunctionPointer(System.Runtime.InteropServices.CallingConvention.Cdecl)]
     private delegate int MakeFifoFunction([System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.LPUTF8Str)] string path, int mode);
 
-    [Fact]
+    [SkippableFact]
     public void HardLinkedAndRegularMediaAreAccepted()
     {
         using var sandbox = new Sandbox();
         var original = sandbox.Combine("original.png");
         File.Copy(Path.Combine(Fixtures.Directory_, Fixtures.Dark), original);
         var hard = sandbox.Combine("hard.png");
-        if (!TryHardLink(hard, original))
-        {
-            return;
-        }
-
+        Skip.IfNot(TryHardLink(hard, original), "links cannot be created here");
         var result = OtioBundle.WriteOtioz(Fixtures.TimelineWith(MediaUrls.FileUrl(hard)), sandbox.Combine("out.otioz"), Fixtures.Options());
         Assert.Equal(["media/hard.png"], result.MediaEntries);
     }
 
-    [Fact]
+    [SkippableFact]
     public void MediaRootsConfineWhichFilesAreCopied()
     {
         using var sandbox = new Sandbox();
@@ -687,14 +647,10 @@ public class SecurityTests
         }
     }
 
-    [Fact]
+    [SkippableFact]
     public void UnsafeMediaFileNamesAreRefusedOnWrite()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
+        Skip.If(OperatingSystem.IsWindows(), "not applicable on Windows");
         using var sandbox = new Sandbox();
         foreach (var name in new[] { "CON.png", "back\\slash.png", "ends.", "bad:name.png" })
         {
@@ -706,7 +662,7 @@ public class SecurityTests
         Assert.False(Directory.Exists(sandbox.Combine("out.otiod")));
     }
 
-    [Fact]
+    [SkippableFact]
     public void RemoteAndNetworkUrlsAreNeverFetchedOrCopied()
     {
         using var sandbox = new Sandbox();
@@ -756,7 +712,61 @@ public class SecurityTests
         Assert.Equal(accepted, MediaPathRules.IsAcceptableResolved(full, windows));
     }
 
-    [Fact]
+    [SkippableFact]
+    public void ManyThousandsOfSmallHighlyCompressedEntriesAreRefused()
+    {
+        using var sandbox = new Sandbox();
+        var chunk = new byte[4000];
+        var bundle = ZipFixture.Save(sandbox, ZipFixture.WithContent(archive =>
+        {
+            for (var index = 0; index < 99_990; index++)
+            {
+                ZipFixture.Add(archive, "media/" + index, chunk, CompressionLevel.SmallestSize);
+            }
+        }));
+        var error = Bounded.Run(() => Assert.Throws<BundleLimitException>(() => OtioBundle.ReadOtioz(bundle)));
+        Assert.Equal("MaxCompressionRatio", error.Limit);
+    }
+
+    [SkippableFact]
+    public void ADeviceFileIsRefusedBeforeItIsOpened()
+    {
+        Skip.If(OperatingSystem.IsWindows(), "not applicable on Windows");
+        using var sandbox = new Sandbox();
+        Bounded.Run(() => Assert.Throws<NotAFileOnDiskException>(() => OtioBundle.WriteOtioz(Fixtures.TimelineWith(MediaUrls.FileUrl("/dev/null")), sandbox.Combine("out.otioz"), Fixtures.Options())));
+        Assert.False(File.Exists(sandbox.Combine("out.otioz")));
+    }
+
+    [SkippableFact]
+    public void AFailedCopyRemovesTheTemporaryArchiveAndDirectory()
+    {
+        using var sandbox = new Sandbox();
+        var media = sandbox.Combine("shot.png");
+        File.Copy(Path.Combine(Fixtures.Directory_, Fixtures.Dark), media);
+        foreach (var format in new[] { "otioz", "otiod" })
+        {
+            var opens = 0;
+            var options = Fixtures.Options() with
+            {
+                BeforeOpen = path =>
+                {
+                    if (++opens == 2 && path == media)
+                    {
+                        File.Delete(media);
+                    }
+                },
+            };
+            var target = sandbox.Combine("out." + format);
+            Assert.Throws<NotAFileOnDiskException>(() => format == "otioz"
+                ? OtioBundle.WriteOtioz(Fixtures.TimelineWith(MediaUrls.FileUrl(media)), target, options)
+                : OtioBundle.WriteOtiod(Fixtures.TimelineWith(MediaUrls.FileUrl(media)), target, options));
+            Assert.Equal(2, opens);
+            Assert.Empty(Directory.EnumerateFileSystemEntries(sandbox.Path));
+            File.Copy(Path.Combine(Fixtures.Directory_, Fixtures.Dark), media);
+        }
+    }
+
+    [SkippableFact]
     public void OptionsAreImmutableAndTheSharedDefaultsCannotBeChanged()
     {
         Assert.Same(BundleLimits.Default, BundleLimits.Default);

@@ -66,6 +66,7 @@ SCENARIOS = {
     "missing_file": ["does_not_exist.mov"],
     "colliding_basename": ["OpenTimelineIO@3xDark.png", "collide/OpenTimelineIO@3xDark.png"],
     "identical_content": ["OpenTimelineIO@3xDark.png", "identical/OpenTimelineIO@3xDark.png"],
+    "identical_other_name": ["OpenTimelineIO@3xDark.png", "identical/OpenTimelineIO@3xCopy.png"],
 }
 
 
@@ -200,6 +201,11 @@ def generate():
             "expect": {"type": "error", "python": raised},
             "deviation": "OtioSharp stores identical files once instead of refusing a collision between them",
         })
+
+    for fmt in ("otioz", "otiod"):
+        bundle_case("deviation.%s.identical_other_name" % fmt, fmt, "identical_other_name", "default")
+        cases[-1]["id"] = "deviation.%s.identical_other_name" % fmt
+        cases[-1]["deviation"] = "OtioSharp stores files with identical content once, even under different names; the Python adapter stores each"
 
     for scenario in ("mixed_paths",):
         size = otio.adapters.write_to_file(load(otio, scenario), os.path.join(work, "dry.otioz"), dryrun=True)
