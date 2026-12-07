@@ -64,3 +64,9 @@ Place the native libraries under `runtimes/<rid>/native/`, then:
     dotnet build smoke/Consumer -p:OtioSharpVersion=<version>
 
 Packages land in `artifacts/packages`.
+
+## Wiki
+
+The `wiki` workflow runs on every `v*` tag and on manual dispatch from `main`. It regenerates
+`docs/wiki` with `tools/generate-wiki.sh` and pushes the pages to the repository wiki. When the
+wiki repository does not exist yet it prints a notice and skips the push.

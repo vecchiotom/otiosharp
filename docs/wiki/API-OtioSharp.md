@@ -1,0 +1,722 @@
+# Namespace OtioSharp
+
+| Type | Kind | Summary |
+| --- | --- | --- |
+| [`Clip`](#clip) | sealed class | A segment of media in a track. |
+| [`Composable`](#composable) | abstract class | Anything that can be a child of a composition. |
+| [`Composition`](#composition) | abstract class | A composition of children laid out in time. |
+| [`DropFrameMode`](#dropframemode) | enum | Controls drop-frame handling when formatting timecode. |
+| [`Effect`](#effect) | class |  |
+| [`ExternalReference`](#externalreference) | sealed class | Media that lives at a URL. |
+| [`FreezeFrame`](#freezeframe) | sealed class |  |
+| [`Gap`](#gap) | sealed class | Empty time in a track. |
+| [`GeneratorReference`](#generatorreference) | sealed class | Media made by a generator, such as color bars. |
+| [`ImageSequenceReference`](#imagesequencereference) | sealed class | A numbered sequence of image files. |
+| [`Item`](#item) | abstract class | A composable with a source range, effects and markers. |
+| [`LinearTimeWarp`](#lineartimewarp) | class |  |
+| [`Marker`](#marker) | sealed class | A named range with a color and comment. |
+| [`MediaReference`](#mediareference) | abstract class | A reference to the media a clip plays. |
+| [`MetadataObject`](#metadataobject) | abstract class | An object with a name and a metadata dictionary. |
+| [`MissingFramePolicy`](#missingframepolicy) | enum | What to do when a frame of an image sequence is missing. |
+| [`MissingReference`](#missingreference) | sealed class | Media that is not available. |
+| [`OtioDictionary`](#otiodictionary) | sealed class | A live IDictionary view over a native any-dictionary (metadata or generator parameters). |
+| [`OtioException`](#otioexception) | sealed class | Raised when the native OpenTimelineIO core reports an error. |
+| [`OtioList<T>`](#otiolistt) | sealed class | A live list over a native child, effect or marker collection. |
+| [`OtioMediaReferences`](#otiomediareferences) | sealed class | A live dictionary view over the named media references of a clip. |
+| [`OtioObject`](#otioobject) | abstract class | A retained handle to an OpenTimelineIO serializable object. Every wrapper owns one native reference. |
+| [`OtioReadOptions`](#otioreadoptions) | sealed class | Limits applied to untrusted text before it reaches the native parser. |
+| [`RationalTime`](#rationaltime) | struct | A point in time as a value counted at a rate, matching opentime's RationalTime. |
+| [`SerializableCollection`](#serializablecollection) | sealed class | A plain collection of objects. |
+| [`Stack`](#stack) | sealed class | A composition whose children play at the same time. |
+| [`TimeRange`](#timerange) | struct | A span of time: a start and a duration, matching opentime's TimeRange. |
+| [`TimeTransform`](#timetransform) | struct | An offset and scale applied to times, matching opentime's TimeTransform. |
+| [`Timeline`](#timeline) | sealed class | The root of an edit: a stack of tracks with an optional global start time. |
+| [`Track`](#track) | sealed class | A composition whose children play one after another. |
+| [`Transition`](#transition) | sealed class | A transition between two neighbouring items. |
+| [`UnknownSchema`](#unknownschema) | sealed class | An object whose schema is not registered; it is preserved verbatim on write. |
+
+## `Clip`
+
+```csharp
+public sealed class Clip : Item
+```
+
+A segment of media in a track.
+
+### Constructors
+
+- `Clip()`
+
+### Properties
+
+- `string ActiveMediaReferenceKey { get; set; }` - The key of the active entry in `MediaReferences`.
+- `MediaReference MediaReference { get; set; }` - The media the clip points at.
+- `OtioMediaReferences MediaReferences { get; }` - The named media references of this clip (Clip.2). Setting `ActiveMediaReferenceKey` to a key outside the map throws.
+
+
+## `Composable`
+
+```csharp
+public abstract class Composable : MetadataObject
+```
+
+Anything that can be a child of a composition.
+
+### Properties
+
+- `RationalTime Duration { get; }` - The duration of the object.
+- `Composition Parent { get; }` - The composition that holds this object, or null.
+- `TimeRange RangeInParent { get; }` - The range this object covers in its parent.
+- `TimeRange? TrimmedRangeInParent { get; }` - The trimmed range in the parent, or null when it has no parent.
+
+
+## `Composition`
+
+```csharp
+public abstract class Composition : Item
+```
+
+A composition of children laid out in time.
+
+### Properties
+
+- `OtioList<Composable> Children { get; }` - The children, in order.
+
+### Methods
+
+- `IEnumerable<Clip> EachClip()` - Every clip below this object.
+- `IReadOnlyList<Clip> FindClips(TimeRange? searchRange = null, bool shallowSearch = false)` - Every clip below this object, optionally limited to a search range and to direct children.
+- `TimeRange RangeOfChildAtIndex(int index)` - The range the child at `index` covers inside this composition.
+
+
+## `DropFrameMode`
+
+```csharp
+public enum DropFrameMode
+```
+
+Controls drop-frame handling when formatting timecode.
+
+### Values
+
+- `InferFromRate = -1` - Use drop-frame for 29.97 and 59.94 rates, non-drop otherwise.
+- `ForceNo = 0` - Never use drop-frame.
+- `ForceYes = 1` - Always use drop-frame.
+
+
+## `Effect`
+
+```csharp
+public class Effect : MetadataObject
+```
+
+### Constructors
+
+- `Effect()`
+
+### Properties
+
+- `string EffectName { get; set; }`
+- `bool Enabled { get; set; }`
+
+
+## `ExternalReference`
+
+```csharp
+public sealed class ExternalReference : MediaReference
+```
+
+Media that lives at a URL.
+
+### Constructors
+
+- `ExternalReference()`
+
+### Properties
+
+- `string TargetUrl { get; set; }` - The URL of the media.
+
+
+## `FreezeFrame`
+
+```csharp
+public sealed class FreezeFrame : LinearTimeWarp
+```
+
+### Constructors
+
+- `FreezeFrame()`
+
+
+## `Gap`
+
+```csharp
+public sealed class Gap : Item
+```
+
+Empty time in a track.
+
+### Constructors
+
+- `Gap()`
+
+
+## `GeneratorReference`
+
+```csharp
+public sealed class GeneratorReference : MediaReference
+```
+
+Media made by a generator, such as color bars.
+
+### Constructors
+
+- `GeneratorReference()`
+
+### Properties
+
+- `string GeneratorKind { get; set; }` - The kind of generator.
+- `IDictionary<string, object> Parameters { get; }` - The generator parameters.
+
+
+## `ImageSequenceReference`
+
+```csharp
+public sealed class ImageSequenceReference : MediaReference
+```
+
+A numbered sequence of image files.
+
+### Constructors
+
+- `ImageSequenceReference()`
+
+### Properties
+
+- `int FrameStep { get; set; }` - The step between frame numbers.
+- `int FrameZeroPadding { get; set; }` - The number of digits the frame number is padded to.
+- `MissingFramePolicy MissingFramePolicy { get; set; }` - What to do when a frame of an image sequence is missing.
+- `string NamePrefix { get; set; }` - The text before the frame number in a file name.
+- `string NameSuffix { get; set; }` - The text after the frame number in a file name, including the extension.
+- `double Rate { get; set; }` - The frame rate of the sequence.
+- `int StartFrame { get; set; }` - The frame number of the first image.
+- `string TargetUrlBase { get; set; }` - The URL of the directory that holds the images.
+
+
+## `Item`
+
+```csharp
+public abstract class Item : Composable
+```
+
+A composable with a source range, effects and markers.
+
+### Properties
+
+- `TimeRange AvailableRange { get; }` - The range of media available.
+- `OtioList<Effect> Effects { get; }` - The effects applied to the item.
+- `bool Enabled { get; set; }` - Whether the object takes part in playback and rendering.
+- `OtioList<Marker> Markers { get; }` - The markers on the item.
+- `TimeRange? SourceRange { get; set; }` - The part of the media used, or null to use the whole available range.
+- `TimeRange TrimmedRange { get; }` - The source range when set, otherwise the available range.
+- `TimeRange VisibleRange { get; }` - The trimmed range including transition overlaps.
+
+
+## `LinearTimeWarp`
+
+```csharp
+public class LinearTimeWarp : Effect
+```
+
+### Constructors
+
+- `LinearTimeWarp()`
+
+### Properties
+
+- `double TimeScalar { get; set; }`
+
+
+## `Marker`
+
+```csharp
+public sealed class Marker : MetadataObject
+```
+
+A named range with a color and comment.
+
+### Constructors
+
+- `Marker()`
+
+### Properties
+
+- `string Color { get; set; }` - The marker color name.
+- `string Comment { get; set; }` - The marker comment.
+- `TimeRange MarkedRange { get; set; }` - The range the marker covers.
+
+
+## `MediaReference`
+
+```csharp
+public abstract class MediaReference : MetadataObject
+```
+
+A reference to the media a clip plays.
+
+### Properties
+
+- `TimeRange? AvailableRange { get; set; }` - The range of media available.
+
+
+## `MetadataObject`
+
+```csharp
+public abstract class MetadataObject : OtioObject
+```
+
+An object with a name and a metadata dictionary.
+
+### Properties
+
+- `IDictionary<string, object> Metadata { get; }` - The free-form metadata dictionary of the object.
+- `string Name { get; set; }` - The name of the object.
+
+
+## `MissingFramePolicy`
+
+```csharp
+public enum MissingFramePolicy
+```
+
+What to do when a frame of an image sequence is missing.
+
+### Values
+
+- `Error = 0` - Fail.
+- `Hold = 1` - Repeat the previous frame.
+- `Black = 2` - Use a black frame.
+
+
+## `MissingReference`
+
+```csharp
+public sealed class MissingReference : MediaReference
+```
+
+Media that is not available.
+
+### Constructors
+
+- `MissingReference()`
+
+
+## `OtioDictionary`
+
+```csharp
+public sealed class OtioDictionary : ICollection<KeyValuePair<string, object>>, IDictionary<string, object>, IEnumerable, IEnumerable<KeyValuePair<string, object>>
+```
+
+A live IDictionary view over a native any-dictionary (metadata or generator parameters).
+
+### Properties
+
+- `int Count { get; }` - The number of entries.
+- `bool IsReadOnly { get; }` - Always false.
+- `object this[string name] { get; set; }`
+- `ICollection<string> Keys { get; }` - The keys.
+- `ICollection<object> Values { get; }` - The values.
+
+### Methods
+
+- `IEnumerator<KeyValuePair<string, object>> GetEnumerator()` - Enumerates the entries.
+- `bool Contains(KeyValuePair<string, object> item)`
+- `bool ContainsKey(string name)` - Whether the key exists.
+- `bool Remove(KeyValuePair<string, object> item)` - Removes an entry.
+- `bool Remove(string name)` - Removes an entry.
+- `bool TryGetValue(string name, out object value)` - Gets the value for a key if it exists.
+- `void Add(KeyValuePair<string, object> item)` - Adds an entry.
+- `void Add(string name, object value)` - Adds an entry.
+- `void Clear()` - Removes every entry.
+- `void CopyTo(KeyValuePair<string, object>[] array, int arrayIndex)` - Copies the entries to an array.
+
+
+## `OtioException`
+
+```csharp
+public sealed class OtioException : Exception
+```
+
+Raised when the native OpenTimelineIO core reports an error.
+
+### Constructors
+
+- `OtioException(int code, string message)`
+
+### Properties
+
+- `int Code { get; }` - The native error code. Core errors are 1000 plus the core outcome.
+
+
+## `OtioList<T>`
+
+```csharp
+public sealed class OtioList<T> : ICollection<T>, IEnumerable, IEnumerable<T>, IList<T>
+```
+
+A live list over a native child, effect or marker collection.
+
+### Properties
+
+- `int Count { get; }` - The number of entries.
+- `bool IsReadOnly { get; }` - Always false.
+- `T this[int index] { get; set; }`
+
+### Methods
+
+- `IEnumerator<T> GetEnumerator()` - Enumerates the entries.
+- `bool Contains(T item)` - Whether the time or range lies inside this range.
+- `bool Remove(T item)` - Removes an entry.
+- `int IndexOf(T item)` - The index of an entry, or -1.
+- `void Add(T item)` - Adds an entry.
+- `void Clear()` - Removes every entry.
+- `void CopyTo(T[] array, int arrayIndex)` - Copies the entries to an array.
+- `void Insert(int index, T item)` - Inserts an entry at an index.
+- `void RemoveAt(int index)` - Removes the entry at an index.
+
+
+## `OtioMediaReferences`
+
+```csharp
+public sealed class OtioMediaReferences : ICollection<KeyValuePair<string, MediaReference>>, IDictionary<string, MediaReference>, IEnumerable, IEnumerable<KeyValuePair<string, MediaReference>>
+```
+
+A live dictionary view over the named media references of a clip.
+
+### Properties
+
+- `int Count { get; }` - The number of entries.
+- `bool IsReadOnly { get; }` - Always false.
+- `MediaReference this[string key] { get; set; }`
+- `ICollection<string> Keys { get; }` - The keys.
+- `ICollection<MediaReference> Values { get; }` - The values.
+
+### Methods
+
+- `IEnumerator<KeyValuePair<string, MediaReference>> GetEnumerator()` - Enumerates the entries.
+- `bool Contains(KeyValuePair<string, MediaReference> item)` - Whether the time or range lies inside this range.
+- `bool ContainsKey(string key)` - Whether the key exists.
+- `bool Remove(KeyValuePair<string, MediaReference> item)` - Removes an entry.
+- `bool Remove(string key)` - Removes an entry.
+- `bool TryGetValue(string key, out MediaReference value)` - Gets the value for a key if it exists.
+- `void Add(KeyValuePair<string, MediaReference> item)` - Adds an entry.
+- `void Add(string key, MediaReference value)` - Adds an entry.
+- `void Clear()` - Removes every entry.
+- `void CopyTo(KeyValuePair<string, MediaReference>[] array, int arrayIndex)` - Copies the entries to an array.
+
+
+## `OtioObject`
+
+```csharp
+public abstract class OtioObject : SafeHandle
+```
+
+A retained handle to an OpenTimelineIO serializable object. Every wrapper owns one native reference.
+
+### Properties
+
+- `bool IsInvalid { get; }`
+- `static string NativeVersion { get; }` - The OpenTimelineIO core version the native library was built against.
+- `string SchemaName { get; }` - The schema name without the version, for example "Clip".
+- `int SchemaVersion { get; }`
+- `static IReadOnlyDictionary<string, int> SchemaVersions { get; }` - The current schema version of every registered schema, keyed by schema name.
+
+### Methods
+
+- `OtioObject Clone()` - Makes a deep copy.
+- `bool IsEquivalentTo(OtioObject other)` - Whether the core considers both objects equivalent (deep structural equality).
+- `bool IsSameObject(OtioObject other)` - Whether both wrappers refer to the same native object.
+- `static OtioObject ReadFile(string path, OtioReadOptions options = null)` - Reads an .otio file and returns the root object as its typed wrapper. The file content is read once, checked against `options` (default `Default`), and that same content is parsed.
+- `static OtioObject ReadStream(Stream stream, OtioReadOptions options = null)` - Reads an OTIO JSON document from a stream, at most `MaxBytes` bytes, checks it, and parses it.
+- `static OtioObject ReadString(string json, OtioReadOptions options = null)` - Parses an OTIO JSON document and returns the root object as its typed wrapper. The text is checked against `options` (default `Default`) first.
+- `string ToJson(IReadOnlyDictionary<string, int> targetVersions, int indent = 4)` - Serializes the object, downgrading each named schema to the given version.
+- `string ToJson(int indent = 4)` - Serializes the object to OTIO JSON. The indent is clamped to 0..`MaxIndent`.
+
+### Fields
+
+- `const int MaxIndent = 32` - The largest indent accepted by `ToJson`; larger values are clamped.
+
+
+## `OtioReadOptions`
+
+```csharp
+public sealed class OtioReadOptions : IEquatable<OtioReadOptions>
+```
+
+Limits applied to untrusted text before it reaches the native parser.
+
+### Constructors
+
+- `OtioReadOptions()`
+
+### Properties
+
+- `static OtioReadOptions Default { get; set; }` - The options used when a read call does not pass its own. Defaults to 256 levels and 64 MiB.
+- `long MaxBytes { get; init; }` - The largest document accepted, in bytes.
+- `int MaxDepth { get; init; }` - The deepest object and array nesting accepted.
+
+### Methods
+
+- `OtioReadOptions <Clone>$()`
+- `bool Equals(OtioReadOptions other)`
+- `bool Equals(object obj)`
+- `int GetHashCode()`
+- `string ToString()`
+
+### Operators
+
+- `static bool op_Equality(OtioReadOptions left, OtioReadOptions right)`
+- `static bool op_Inequality(OtioReadOptions left, OtioReadOptions right)`
+
+### Fields
+
+- `const int DocumentTooLargeCode = 8` - The error code raised when the size limit is exceeded.
+- `const int FileOpenFailedCode = 1007` - The error code raised when a file cannot be opened.
+- `const int MaxSupportedDepth = 1024` - The largest nesting depth that can be configured.
+- `const int NestingTooDeepCode = 7` - The error code raised when the nesting limit is exceeded.
+
+
+## `RationalTime`
+
+```csharp
+public struct RationalTime : IComparable<RationalTime>, IEquatable<RationalTime>
+```
+
+A point in time as a value counted at a rate, matching opentime's RationalTime.
+
+### Constructors
+
+- `RationalTime(double Value, double Rate)` - A point in time as a value counted at a rate, matching opentime's RationalTime.
+
+### Properties
+
+- `double Rate { get; init; }`
+- `double Value { get; init; }`
+- `static RationalTime Zero { get; }` - The time 0 at a rate of 1.
+
+### Methods
+
+- `RationalTime RescaledTo(RationalTime other)` - This time expressed at another rate.
+- `RationalTime RescaledTo(double newRate)` - This time expressed at another rate.
+- `bool AlmostEqual(RationalTime other, double delta = 0)` - Whether the two times differ by no more than `delta` seconds.
+- `bool Equals(RationalTime other)` - Equality as in opentime: this time rescaled to the other's rate has the other's value, so 1/24 equals 2/48.
+- `bool Equals(object obj)`
+- `double ToSeconds()` - The time in seconds.
+- `double ValueRescaledTo(double newRate)` - The value expressed at `newRate`.
+- `int CompareTo(RationalTime other)`
+- `int GetHashCode()` - Hash of the time in seconds rounded to microseconds; values that compare equal hash alike except at rounding boundaries.
+- `int ToFrames()` - The value truncated to a whole frame number.
+- `static RationalTime DurationFromStartEndTime(RationalTime start, RationalTime endExclusive)` - The duration between a start and an exclusive end time.
+- `static RationalTime FromFrames(double frame, double rate)` - Creates a time from a frame number at a rate.
+- `static RationalTime FromSeconds(double seconds)` - Creates a time from seconds.
+- `static RationalTime FromTimecode(string timecode, double rate)` - Parses a SMPTE timecode string at `rate`.
+- `string ToString()`
+- `string ToTimecode(double rate, DropFrameMode dropFrame = InferFromRate)` - Formats the time as a SMPTE timecode string at `rate`.
+- `void Deconstruct(out double Value, out double Rate)`
+
+### Operators
+
+- `static RationalTime op_Addition(RationalTime left, RationalTime right)`
+- `static RationalTime op_Subtraction(RationalTime left, RationalTime right)`
+- `static bool op_Equality(RationalTime left, RationalTime right)`
+- `static bool op_GreaterThan(RationalTime left, RationalTime right)`
+- `static bool op_GreaterThanOrEqual(RationalTime left, RationalTime right)`
+- `static bool op_Inequality(RationalTime left, RationalTime right)`
+- `static bool op_LessThan(RationalTime left, RationalTime right)`
+- `static bool op_LessThanOrEqual(RationalTime left, RationalTime right)`
+
+
+## `SerializableCollection`
+
+```csharp
+public sealed class SerializableCollection : MetadataObject
+```
+
+A plain collection of objects.
+
+### Constructors
+
+- `SerializableCollection()`
+
+### Properties
+
+- `OtioList<OtioObject> Children { get; }` - The children, in order.
+
+### Methods
+
+- `IEnumerable<Clip> EachClip()` - Every clip below this object.
+- `IReadOnlyList<Clip> FindClips(TimeRange? searchRange = null, bool shallowSearch = false)` - Every clip below this object, optionally limited to a search range and to direct children.
+
+
+## `Stack`
+
+```csharp
+public sealed class Stack : Composition
+```
+
+A composition whose children play at the same time.
+
+### Constructors
+
+- `Stack()`
+
+
+## `TimeRange`
+
+```csharp
+public struct TimeRange : IEquatable<TimeRange>
+```
+
+A span of time: a start and a duration, matching opentime's TimeRange.
+
+### Constructors
+
+- `TimeRange(RationalTime StartTime, RationalTime Duration)` - A span of time: a start and a duration, matching opentime's TimeRange.
+
+### Properties
+
+- `RationalTime Duration { get; init; }`
+- `RationalTime EndTimeExclusive { get; }` - The first time after the range.
+- `RationalTime EndTimeInclusive { get; }` - The last time inside the range.
+- `RationalTime StartTime { get; init; }`
+
+### Methods
+
+- `TimeRange ExtendedBy(TimeRange other)` - The smallest range that contains this range and `other`.
+- `bool Contains(RationalTime time)` - Whether the time or range lies inside this range.
+- `bool Contains(TimeRange other, double epsilonSeconds = 2.6041666666666666E-06)` - Whether the time or range lies inside this range.
+- `bool Equals(TimeRange other)` - Equality as in opentime: start and duration each differ by less than `DefaultEpsilonSeconds`.
+- `bool Equals(object obj)`
+- `bool Intersects(TimeRange other, double epsilonSeconds = 2.6041666666666666E-06)` - Whether the range intersects `other`.
+- `bool Overlaps(TimeRange other, double epsilonSeconds = 2.6041666666666666E-06)` - Whether the range overlaps `other`.
+- `int GetHashCode()` - A constant: the tolerant equality cannot be paired with a finer hash.
+- `static TimeRange FromStartEndTime(RationalTime start, RationalTime endExclusive)` - Creates a range from a start and an exclusive end time.
+- `string ToString()`
+- `void Deconstruct(out RationalTime StartTime, out RationalTime Duration)`
+
+### Operators
+
+- `static bool op_Equality(TimeRange left, TimeRange right)`
+- `static bool op_Inequality(TimeRange left, TimeRange right)`
+
+### Fields
+
+- `const double DefaultEpsilonSeconds = 2.6041666666666666E-06` - The tolerance opentime uses when comparing ranges, in seconds.
+
+
+## `TimeTransform`
+
+```csharp
+public struct TimeTransform : IEquatable<TimeTransform>
+```
+
+An offset and scale applied to times, matching opentime's TimeTransform.
+
+### Constructors
+
+- `TimeTransform(RationalTime Offset, double Scale = 1, double Rate = -1)` - An offset and scale applied to times, matching opentime's TimeTransform.
+
+### Properties
+
+- `RationalTime Offset { get; init; }`
+- `double Rate { get; init; }`
+- `double Scale { get; init; }`
+
+### Methods
+
+- `RationalTime AppliedTo(RationalTime time)` - Applies the offset and scale to a time.
+- `bool Equals(TimeTransform other)`
+- `bool Equals(object obj)`
+- `int GetHashCode()`
+- `string ToString()`
+- `void Deconstruct(out RationalTime Offset, out double Scale, out double Rate)`
+
+### Operators
+
+- `static bool op_Equality(TimeTransform left, TimeTransform right)`
+- `static bool op_Inequality(TimeTransform left, TimeTransform right)`
+
+
+## `Timeline`
+
+```csharp
+public sealed class Timeline : MetadataObject
+```
+
+The root of an edit: a stack of tracks with an optional global start time.
+
+### Constructors
+
+- `Timeline()`
+
+### Properties
+
+- `RationalTime Duration { get; }` - The duration of the object.
+- `RationalTime? GlobalStartTime { get; set; }` - The timecode of the first frame, or null.
+- `Stack Tracks { get; set; }` - The stack of tracks.
+
+### Methods
+
+- `IEnumerable<Clip> EachClip()` - Every clip below this object.
+- `IReadOnlyList<Clip> FindClips(TimeRange? searchRange = null, bool shallowSearch = false)` - Every clip below this object, optionally limited to a search range and to direct children.
+
+
+## `Track`
+
+```csharp
+public sealed class Track : Composition
+```
+
+A composition whose children play one after another.
+
+### Constructors
+
+- `Track()`
+
+### Properties
+
+- `string Kind { get; set; }` - The kind of track, such as "Video" or "Audio".
+
+
+## `Transition`
+
+```csharp
+public sealed class Transition : Composable
+```
+
+A transition between two neighbouring items.
+
+### Constructors
+
+- `Transition()`
+
+### Properties
+
+- `RationalTime InOffset { get; set; }` - The time the transition extends before the cut.
+- `RationalTime OutOffset { get; set; }` - The time the transition extends after the cut.
+- `string TransitionType { get; set; }` - The kind of transition, such as "SMPTE_Dissolve".
+
+
+## `UnknownSchema`
+
+```csharp
+public sealed class UnknownSchema : OtioObject
+```
+
+An object whose schema is not registered; it is preserved verbatim on write.
+
+### Properties
+
+- `string OriginalSchemaName { get; }` - The schema name found in the document.
+- `int OriginalSchemaVersion { get; }` - The schema version found in the document.
+
