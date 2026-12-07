@@ -477,7 +477,70 @@ public unsafe class FixTests
         var directory = Assert.Throws<OtioException>(() => OtioObject.ReadFile(Path.GetTempPath()));
         var missing = Assert.Throws<OtioException>(() => OtioObject.ReadFile(Path.Combine(Path.GetTempPath(), "no-such-file.otio")));
 
-        Assert.True(directory.Code >= 1000);
-        Assert.Equal(1007, missing.Code);
+        Assert.Equal(OtioReadOptions.FileOpenFailedCode, directory.Code);
+        Assert.Equal(OtioReadOptions.FileOpenFailedCode, missing.Code);
+    }
+
+    [Fact]
+    public void An_unreadable_file_is_refused_with_the_named_open_error_and_never_read_natively()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var path = TempFile(File.ReadAllBytes(TestPaths.Sample("simple_cut.otio")));
+        try
+        {
+            File.SetUnixFileMode(path, UnixFileMode.None);
+            try
+            {
+                using var probe = File.OpenRead(path);
+                return;
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+
+            var error = Assert.Throws<OtioException>(() => OtioObject.ReadFile(path));
+
+            Assert.Equal(OtioReadOptions.FileOpenFailedCode, error.Code);
+            Assert.StartsWith("FILE_OPEN_FAILED: ", error.Message);
+        }
+        finally
+        {
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            File.Delete(path);
+        }
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(OtioReadOptions.MaxSupportedDepth + 1)]
+    public void Invalid_depth_limits_are_refused(int depth)
+    {
+        var error = Assert.Throws<ArgumentOutOfRangeException>(() => new OtioReadOptions { MaxDepth = depth });
+
+        Assert.Equal("MaxDepth", error.ParamName);
+    }
+
+    [Theory]
+    [InlineData(0L)]
+    [InlineData(-5L)]
+    [InlineData((long)int.MaxValue + 1)]
+    public void Invalid_size_limits_are_refused(long bytes)
+    {
+        var error = Assert.Throws<ArgumentOutOfRangeException>(() => new OtioReadOptions { MaxBytes = bytes });
+
+        Assert.Equal("MaxBytes", error.ParamName);
+    }
+
+    [Fact]
+    public void Boundary_limits_are_accepted()
+    {
+        Assert.Equal(1, new OtioReadOptions { MaxDepth = 1 }.MaxDepth);
+        Assert.Equal(OtioReadOptions.MaxSupportedDepth, new OtioReadOptions { MaxDepth = OtioReadOptions.MaxSupportedDepth }.MaxDepth);
+        Assert.Equal(int.MaxValue, new OtioReadOptions { MaxBytes = int.MaxValue }.MaxBytes);
     }
 }

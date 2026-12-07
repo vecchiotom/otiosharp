@@ -59,18 +59,20 @@ public abstract class OtioObject : SafeHandle
     public static OtioObject ReadFile(string path, OtioReadOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(path);
-        string text;
+        FileStream stream;
         try
         {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-            text = (options ?? OtioReadOptions.Default).ReadChecked(stream);
+            stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            return ReadFileNatively(path);
+            throw new OtioException(OtioReadOptions.FileOpenFailedCode, OtioReadOptions.TruncatedMessage("FILE_OPEN_FAILED: " + path));
         }
 
-        return ReadCheckedString(text);
+        using (stream)
+        {
+            return ReadCheckedString((options ?? OtioReadOptions.Default).ReadChecked(stream));
+        }
     }
 
     /// <summary>Reads an OTIO JSON document from a stream, at most <see cref="OtioReadOptions.MaxBytes"/> bytes, checks it, and parses it.</summary>
@@ -92,12 +94,6 @@ public abstract class OtioObject : SafeHandle
     {
         NativeError error = default;
         return Wrap(NativeMethods.ReadString(json, &error), error);
-    }
-
-    private static unsafe OtioObject ReadFileNatively(string path)
-    {
-        NativeError error = default;
-        return Wrap(NativeMethods.ReadFile(path, &error), error);
     }
 
     /// <summary>The largest indent accepted by <see cref="ToJson(int)"/>; larger values are clamped.</summary>

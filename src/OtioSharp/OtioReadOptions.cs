@@ -7,6 +7,11 @@ public sealed record OtioReadOptions
 {
     public const int NestingTooDeepCode = 7;
     public const int DocumentTooLargeCode = 8;
+    public const int FileOpenFailedCode = 1007;
+    public const int MaxSupportedDepth = 1024;
+
+    private readonly int maxDepth = 256;
+    private readonly long maxBytes = 64L * 1024 * 1024;
 
     private static OtioReadOptions current = new();
 
@@ -18,10 +23,46 @@ public sealed record OtioReadOptions
     }
 
     /// <summary>The deepest object and array nesting accepted.</summary>
-    public int MaxDepth { get; init; } = 256;
+    public int MaxDepth
+    {
+        get => maxDepth;
+        init => maxDepth = value is > 0 and <= MaxSupportedDepth
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(MaxDepth), value, $"MaxDepth must be between 1 and {MaxSupportedDepth}.");
+    }
 
     /// <summary>The largest document accepted, in bytes.</summary>
-    public long MaxBytes { get; init; } = 64L * 1024 * 1024;
+    public long MaxBytes
+    {
+        get => maxBytes;
+        init => maxBytes = value is > 0 and <= int.MaxValue
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(MaxBytes), value, "MaxBytes must be between 1 and Int32.MaxValue.");
+    }
+
+    internal static string TruncatedMessage(string message)
+    {
+        const int Limit = NativeError.MessageCapacity - 1;
+        if (Encoding.UTF8.GetByteCount(message) <= Limit)
+        {
+            return message;
+        }
+
+        var builder = new StringBuilder();
+        var bytes = 0;
+        foreach (var rune in message.EnumerateRunes())
+        {
+            bytes += rune.Utf8SequenceLength;
+            if (bytes > Limit)
+            {
+                break;
+            }
+
+            builder.Append(rune.ToString());
+        }
+
+        return builder.ToString();
+    }
 
     internal void CheckText(string json)
     {
