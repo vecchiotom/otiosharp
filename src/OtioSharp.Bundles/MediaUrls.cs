@@ -41,12 +41,12 @@ internal static class MediaUrls
         }
 
         var decoded = Uri.UnescapeDataString(path);
-        if (decoded.Contains('\0'))
+        if (!MediaPathRules.IsAcceptableDecoded(decoded))
         {
-            throw new BundleUnsafePathException("A media path contains a NUL character.");
+            throw new BundleUnsafePathException("Unsafe media path: " + EntryNames.Printable(decoded));
         }
 
-        if (OperatingSystem.IsWindows() && decoded.Length >= 3 && decoded[0] == '/' && decoded[2] == ':' && char.IsAsciiLetter(decoded[1]))
+        if (OperatingSystem.IsWindows() && decoded.Length >= 3 && decoded[0] == '/' && decoded[2] == ':')
         {
             decoded = decoded[1..];
         }
@@ -60,11 +60,9 @@ internal static class MediaUrls
             throw new BundleUnsafePathException("A media path is not valid: " + EntryNames.Printable(decoded), error);
         }
 
-        if (OperatingSystem.IsWindows() && fullPath.StartsWith(@"\\", StringComparison.Ordinal))
+        if (!MediaPathRules.IsAcceptableResolved(fullPath, OperatingSystem.IsWindows()))
         {
-            fullPath = string.Empty;
-            reason = "target_url is not a file scheme url (start with url:)";
-            return false;
+            throw new BundleUnsafePathException("Unsafe media path: " + EntryNames.Printable(fullPath));
         }
 
         return true;

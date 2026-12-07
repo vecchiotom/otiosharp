@@ -472,6 +472,43 @@ public class SecurityTests
         }
     }
 
+    [Theory]
+    [InlineData("\\\\?\\UNC\\host\\share\\a.mov")]
+    [InlineData("\\\\.\\pipe\\x")]
+    [InlineData("\\??\\C:\\a.mov")]
+    [InlineData("\\\\host\\share\\a.mov")]
+    [InlineData("//host/share/a.mov")]
+    [InlineData("C:\\a.mov")]
+    [InlineData("/C:/dir/a.mov:stream")]
+    [InlineData("C:/dir/a:b.mov")]
+    [InlineData("dir/a?.mov")]
+    [InlineData("/dir/a\\b.mov")]
+    public void NetworkDeviceAndStreamPathsAreRejectedByTheClassifier(string decoded)
+    {
+        Assert.False(MediaPathRules.IsAcceptableDecoded(decoded));
+    }
+
+    [Theory]
+    [InlineData("/dir/a.mov")]
+    [InlineData("dir/a.mov")]
+    [InlineData("/C:/dir/a.mov")]
+    [InlineData("C:/dir/a.mov")]
+    public void OrdinaryPathsPassTheClassifier(string decoded)
+    {
+        Assert.True(MediaPathRules.IsAcceptableDecoded(decoded));
+    }
+
+    [Theory]
+    [InlineData("C:\\dir\\a.mov", true, true)]
+    [InlineData("\\\\host\\share\\a.mov", true, false)]
+    [InlineData("\\\\?\\C:\\a.mov", true, false)]
+    [InlineData("/dir/a.mov", false, true)]
+    [InlineData("C:\\a.mov", false, false)]
+    public void ResolvedPathsMustBeADriveRootOnWindowsAndAbsoluteElsewhere(string full, bool windows, bool accepted)
+    {
+        Assert.Equal(accepted, MediaPathRules.IsAcceptableResolved(full, windows));
+    }
+
     [Fact]
     public void OptionsAreImmutableAndTheSharedDefaultsCannotBeChanged()
     {
