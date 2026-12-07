@@ -1,0 +1,3 @@
+001  myimages V     C        01:00:01:00 01:00:02:12 00:00:00:00 00:00:01:12
+* FROM CLIP NAME:  my_image_sequence.[1025-1060]
+* FROM CLIP: /media/path/my_image_sequence.[1025-1060].ext

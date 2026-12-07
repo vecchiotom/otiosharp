@@ -1,0 +1,8 @@
+001  AX       V     C        00:00:00:00 00:00:05:00 00:00:00:00 00:00:05:00
+* FROM CLIP NAME:  with markers
+* LOC: 00:00:01:00 RED     First marker
+* LOC: 00:00:02:00 blue    lower case colour
+* LOC: 00:00:03:00 MAGENTA
+* LOC: 00:00:03:12 NOTACOLOR odd colour
+* LOC: 00:00:04:00
+* LOC: not a locator

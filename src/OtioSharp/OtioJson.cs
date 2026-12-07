@@ -10,7 +10,7 @@ internal static class OtioJson
     {
         try
         {
-            var options = new JsonDocumentOptions { MaxDepth = OtioReadOptions.Default.MaxDepth };
+            var options = new JsonDocumentOptions { MaxDepth = OtioReadOptions.DefaultMaxDepth };
             using var document = JsonDocument.Parse(QuoteNonFiniteNumbers(json), options);
             return (Dictionary<string, object?>)Convert(document.RootElement)!;
         }
@@ -165,7 +165,7 @@ internal static class OtioJson
 
     private static void WriteValue(StringBuilder builder, object? value, int depth)
     {
-        if (depth > OtioReadOptions.Default.MaxDepth)
+        if (depth > OtioReadOptions.DefaultMaxDepth)
         {
             throw new OtioException(OtioReadOptions.NestingTooDeepCode, "The value nests too deeply or contains itself.");
         }

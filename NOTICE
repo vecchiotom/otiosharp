@@ -13,3 +13,8 @@ their license files in the submodule for details.
 
 OtioSharp is not affiliated with or endorsed by the Academy Software Foundation
 or the OpenTimelineIO project.
+
+The OtioSharp.Adapters.Cmx3600 package is a C# port of the cmx_3600 adapter
+(https://github.com/OpenTimelineIO/otio-cmx3600-adapter), Copyright Contributors
+to the OpenTimelineIO project, licensed under the Apache License, Version 2.0.
+Its test fixtures under tests/Parity are derived from that project's tests.

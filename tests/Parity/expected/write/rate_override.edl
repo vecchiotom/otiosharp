@@ -1,0 +1,6 @@
+TITLE: rate 30
+
+001  thirty   V     C        00:00:00:00 00:00:01:00 00:00:00:00 00:00:01:00
+* FROM CLIP NAME:  thirty
+* FROM CLIP: /var/tmp/thirty.mov
+* OTIO TRUNCATED REEL NAME FROM: thirty.mov

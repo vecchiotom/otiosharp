@@ -1,0 +1,11 @@
+001  001      V     C        00:00:00:00 00:00:01:00 00:00:00:00 00:00:01:00
+* FROM CLIP NAME:  001
+* OTIO TRUNCATED REEL NAME FROM: 001
+002  BL       V     C        00:00:00:00 00:00:01:00 00:00:01:00 00:00:02:00
+* FROM CLIP NAME:  002
+003  REEL_A   V     C        00:00:00:00 00:00:01:00 00:00:02:00 00:00:03:00
+* FROM CLIP NAME:  C:\media\folder\file.name
+* FROM FILE: C:/media/folder/file.name.mov
+004  REEL_B   V     C        00:00:00:00 00:00:01:00 00:00:03:00 00:00:04:00
+* FROM CLIP NAME:  dest name
+* FROM FILE: /media/folder/.hidden

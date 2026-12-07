@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="OtioSharp" Version="$(OtioSharpVersion)" />
+    <PackageReference Include="OtioSharp.Adapters.Cmx3600" Version="$(OtioSharpVersion)" />
   </ItemGroup>
 </Project>

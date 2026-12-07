@@ -1,0 +1,24 @@
+TITLE: test_timeline
+
+001  test     V     C        00:00:00:00 00:00:00:05 00:00:00:00 00:00:00:05
+* FROM CLIP NAME:  test clip1
+* FROM CLIP: /var/tmp/test.mov
+* OTIO TRUNCATED REEL NAME FROM: test.mov
+002  test     V     C        00:00:00:00 00:00:00:05 00:00:00:05 00:00:00:10
+* FROM CLIP NAME:  test clip2
+* FROM CLIP: /var/tmp/test.mov
+* OTIO TRUNCATED REEL NAME FROM: test.mov
+003  test     V     C        00:00:00:00 00:00:00:05 00:00:00:10 00:00:00:15
+* FROM CLIP NAME:  test clip3
+* FROM CLIP: /var/tmp/test.mov
+* OTIO TRUNCATED REEL NAME FROM: test.mov
+004  test     V     C        00:00:00:00 00:00:00:01 00:00:00:15 00:00:00:20
+M2   test clip3_ff		0.0			00:00:00:00
+* FROM CLIP NAME:  test clip3_ff FF
+* * FREEZE FRAME
+* FROM CLIP: /var/tmp/test.mov
+* OTIO TRUNCATED REEL NAME FROM: test.mov
+005  test     V     C        00:00:00:00 00:00:00:05 00:00:00:20 00:00:01:01
+* FROM CLIP NAME:  test clip5 (speed)
+* FROM CLIP: /var/tmp/test.mov
+* OTIO TRUNCATED REEL NAME FROM: test.mov
