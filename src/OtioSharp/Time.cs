@@ -14,6 +14,12 @@ public enum DropFrameMode
 [StructLayout(LayoutKind.Sequential)]
 public readonly record struct RationalTime(double Value, double Rate) : IComparable<RationalTime>
 {
+    /// <summary>Equality as in opentime: this time rescaled to the other's rate has the other's value, so 1/24 equals 2/48.</summary>
+    public bool Equals(RationalTime other) => ValueRescaledTo(other.Rate) == other.Value;
+
+    /// <summary>Hash of the time in seconds rounded to microseconds; values that compare equal hash alike except at rounding boundaries.</summary>
+    public override int GetHashCode() => Math.Round(Value / Rate, 6).GetHashCode();
+
     public static RationalTime Zero => new(0, 1);
 
     public double ToSeconds() => ValueRescaledTo(1);
@@ -91,6 +97,17 @@ public readonly record struct RationalTime(double Value, double Rate) : ICompara
 [StructLayout(LayoutKind.Sequential)]
 public readonly record struct TimeRange(RationalTime StartTime, RationalTime Duration)
 {
+    /// <summary>The tolerance opentime uses when comparing ranges, in seconds.</summary>
+    public const double DefaultEpsilonSeconds = 1.0 / (2 * 192000.0);
+
+    /// <summary>Equality as in opentime: start and duration each differ by less than <see cref="DefaultEpsilonSeconds"/>.</summary>
+    public bool Equals(TimeRange other) =>
+        Math.Abs((StartTime - other.StartTime).ToSeconds()) < DefaultEpsilonSeconds
+        && Math.Abs((Duration - other.Duration).ToSeconds()) < DefaultEpsilonSeconds;
+
+    /// <summary>A constant: the tolerant equality cannot be paired with a finer hash.</summary>
+    public override int GetHashCode() => 0;
+
     public RationalTime EndTimeExclusive => Duration + StartTime.RescaledTo(Duration);
 
     public RationalTime EndTimeInclusive
@@ -121,14 +138,26 @@ public readonly record struct TimeRange(RationalTime StartTime, RationalTime Dur
 
     public bool Contains(RationalTime time) => StartTime <= time && time < EndTimeExclusive;
 
-    public bool Intersects(TimeRange other, double epsilonSeconds = 1e-9)
+    public bool Contains(TimeRange other, double epsilonSeconds = DefaultEpsilonSeconds)
     {
-        var thisStart = StartTime.ToSeconds();
-        var thisEnd = EndTimeExclusive.ToSeconds();
-        var otherStart = other.StartTime.ToSeconds();
-        var otherEnd = other.EndTimeExclusive.ToSeconds();
-        return thisStart < otherEnd - epsilonSeconds && thisEnd > otherStart + epsilonSeconds;
+        var (thisStart, thisEnd, otherStart, otherEnd) = Seconds(other);
+        return otherStart - thisStart >= epsilonSeconds && thisEnd - otherEnd >= epsilonSeconds;
     }
+
+    public bool Overlaps(TimeRange other, double epsilonSeconds = DefaultEpsilonSeconds)
+    {
+        var (thisStart, thisEnd, otherStart, otherEnd) = Seconds(other);
+        return otherStart - thisStart >= epsilonSeconds && thisEnd - otherStart >= epsilonSeconds && otherEnd - thisEnd >= epsilonSeconds;
+    }
+
+    public bool Intersects(TimeRange other, double epsilonSeconds = DefaultEpsilonSeconds)
+    {
+        var (thisStart, thisEnd, otherStart, otherEnd) = Seconds(other);
+        return otherEnd - thisStart >= epsilonSeconds && thisEnd - otherStart >= epsilonSeconds;
+    }
+
+    private (double ThisStart, double ThisEnd, double OtherStart, double OtherEnd) Seconds(TimeRange other) =>
+        (StartTime.ToSeconds(), EndTimeExclusive.ToSeconds(), other.StartTime.ToSeconds(), other.EndTimeExclusive.ToSeconds());
 }
 
 /// <summary>An offset and scale applied to times, matching opentime's TimeTransform.</summary>

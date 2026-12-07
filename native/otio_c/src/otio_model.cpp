@@ -116,6 +116,48 @@ otio::AnyDictionary* dictionary_of(otio_object* object, const char* key)
     return nullptr;
 }
 
+bool subtree_contains(SO* root, const SO* target)
+{
+    std::vector<SO*> pending{root};
+    while (!pending.empty())
+    {
+        SO* current = pending.back();
+        pending.pop_back();
+        if (current == target)
+            return true;
+        if (auto* composition = dynamic_cast<otio::Composition*>(current))
+        {
+            for (auto& child : composition->children())
+                pending.push_back(child.value);
+        }
+        else if (auto* collection = dynamic_cast<otio::SerializableCollection*>(current))
+        {
+            for (auto& child : collection->children())
+                pending.push_back(child.value);
+        }
+        else if (auto* timeline = dynamic_cast<otio::Timeline*>(current))
+        {
+            if (timeline->tracks())
+                pending.push_back(timeline->tracks());
+        }
+    }
+    return false;
+}
+
+bool would_create_cycle(SO* container, SO* child)
+{
+    if (container == child)
+        return true;
+    for (auto* ancestor = dynamic_cast<otio::Composable*>(container) ? dynamic_cast<otio::Composable*>(container)->parent() : nullptr;
+         ancestor;
+         ancestor = ancestor->parent())
+    {
+        if (ancestor == child)
+            return true;
+    }
+    return subtree_contains(child, container);
+}
+
 std::vector<SO*> child_pointers(otio::SerializableCollection* collection)
 {
     std::vector<SO*> result;
@@ -232,16 +274,19 @@ char* otio_schema_name(const otio_object* object)
 
 int32_t otio_schema_version(const otio_object* object)
 {
+    std::lock_guard<std::recursive_mutex> lock(shim_mutex());
     return object ? object->core.value->schema_version() : 0;
 }
 
 int32_t otio_is_unknown_schema(const otio_object* object)
 {
+    std::lock_guard<std::recursive_mutex> lock(shim_mutex());
     return object && object->core.value->is_unknown_schema() ? 1 : 0;
 }
 
 int32_t otio_is_equivalent(const otio_object* left, const otio_object* right)
 {
+    std::lock_guard<std::recursive_mutex> lock(shim_mutex());
     if (!left || !right)
         return 0;
     try
@@ -332,7 +377,11 @@ int32_t otio_set_string(otio_object* object, const char* key, const char* value,
         else if (is(key, "name_suffix") && as<otio::ImageSequenceReference>(object))
             as<otio::ImageSequenceReference>(object)->set_name_suffix(text);
         else if (is(key, "active_media_reference_key") && as<otio::Clip>(object))
-            as<otio::Clip>(object)->set_active_media_reference_key(text);
+        {
+            otio::ErrorStatus status;
+            as<otio::Clip>(object)->set_active_media_reference_key(text, &status);
+            return core_status(error, status);
+        }
         else
             return unsupported(error, key);
         return OTIO_OK;
@@ -397,6 +446,21 @@ int32_t otio_set_int(otio_object* object, const char* key, int64_t value, otio_e
         if (!object || !key)
             return invalid(error, "object or key is null");
         auto* sequence = as<otio::ImageSequenceReference>(object);
+        if (value < INT32_MIN || value > INT32_MAX)
+        {
+            set_error(error, OTIO_ERR_OUT_OF_RANGE, "value does not fit a 32-bit integer");
+            return OTIO_ERR_OUT_OF_RANGE;
+        }
+        if (is(key, "frame_zero_padding") && value < 0)
+        {
+            set_error(error, OTIO_ERR_OUT_OF_RANGE, "frame_zero_padding cannot be negative");
+            return OTIO_ERR_OUT_OF_RANGE;
+        }
+        if (is(key, "missing_frame_policy") && (value < 0 || value > 2))
+        {
+            set_error(error, OTIO_ERR_OUT_OF_RANGE, "missing_frame_policy must be 0, 1 or 2");
+            return OTIO_ERR_OUT_OF_RANGE;
+        }
         if (is(key, "start_frame") && sequence)
             sequence->set_start_frame(static_cast<int>(value));
         else if (is(key, "frame_step") && sequence)
@@ -612,6 +676,11 @@ int32_t otio_set_dict_json(otio_object* object, const char* key, const char* jso
         auto* dictionary = dictionary_of(object, key);
         if (!dictionary)
             return unsupported(error, key);
+        if (json_too_deep(json))
+        {
+            set_error(error, OTIO_ERR_TOO_DEEP, "json nesting is too deep");
+            return OTIO_ERR_TOO_DEEP;
+        }
         std::any parsed;
         otio::ErrorStatus status;
         if (!otio::deserialize_json_from_string(json, &parsed, &status))
@@ -723,6 +792,11 @@ int32_t otio_list_insert(otio_object* object, const char* key, int32_t index, ot
         if (index < 0 || index > count)
             return invalid(error, "index out of range");
         otio::ErrorStatus status;
+        if (is(key, "children") && would_create_cycle(object->core.value, child->core.value))
+        {
+            set_error(error, OTIO_ERR_CYCLE, "inserting this child would create a cycle");
+            return OTIO_ERR_CYCLE;
+        }
         if (is(key, "children") && as<otio::Composition>(object))
         {
             auto* composable = as<otio::Composable>(child);
@@ -803,6 +877,91 @@ int32_t otio_list_clear(otio_object* object, const char* key, otio_error* error)
         else
             return unsupported(error, key);
         return OTIO_OK;
+    });
+}
+
+int32_t otio_media_reference_count(const otio_object* clip, int32_t* count, otio_error* error)
+{
+    return guarded<int32_t>(error, OTIO_ERR_UNKNOWN, [&]() -> int32_t {
+        auto* target = clip ? as<otio::Clip>(clip) : nullptr;
+        if (!target || !count)
+            return invalid(error, "object is not a clip or count is null");
+        *count = static_cast<int32_t>(target->media_references().size());
+        return OTIO_OK;
+    });
+}
+
+char* otio_media_reference_key(const otio_object* clip, int32_t index, otio_error* error)
+{
+    return guarded<char*>(error, nullptr, [&]() -> char* {
+        auto* target = clip ? as<otio::Clip>(clip) : nullptr;
+        if (!target)
+        {
+            invalid(error, "object is not a clip");
+            return nullptr;
+        }
+        auto references = target->media_references();
+        if (index < 0 || static_cast<size_t>(index) >= references.size())
+        {
+            invalid(error, "index out of range");
+            return nullptr;
+        }
+        auto entry = references.begin();
+        std::advance(entry, index);
+        return duplicate_string(entry->first);
+    });
+}
+
+otio_object* otio_media_reference_get(const otio_object* clip, const char* key, otio_error* error)
+{
+    return guarded<otio_object*>(error, nullptr, [&]() -> otio_object* {
+        auto* target = clip ? as<otio::Clip>(clip) : nullptr;
+        if (!target || !key)
+        {
+            invalid(error, "object is not a clip or key is null");
+            return nullptr;
+        }
+        auto references = target->media_references();
+        auto found = references.find(key);
+        if (found == references.end())
+        {
+            set_error(error, OTIO_ERR_INVALID_ARGUMENT, "no media reference with this key");
+            return nullptr;
+        }
+        return handle_for(found->second);
+    });
+}
+
+int32_t otio_media_reference_set(otio_object* clip, const char* key, otio_object* reference, otio_error* error)
+{
+    return guarded<int32_t>(error, OTIO_ERR_UNKNOWN, [&]() -> int32_t {
+        auto* target = clip ? as<otio::Clip>(clip) : nullptr;
+        auto* media = reference ? as<otio::MediaReference>(reference) : nullptr;
+        if (!target || !key || !media)
+            return invalid(error, "clip, key or media reference is invalid");
+        auto references = target->media_references();
+        references[key] = media;
+        otio::ErrorStatus status;
+        target->set_media_references(references, target->active_media_reference_key(), &status);
+        return core_status(error, status);
+    });
+}
+
+int32_t otio_media_reference_remove(otio_object* clip, const char* key, otio_error* error)
+{
+    return guarded<int32_t>(error, OTIO_ERR_UNKNOWN, [&]() -> int32_t {
+        auto* target = clip ? as<otio::Clip>(clip) : nullptr;
+        if (!target || !key)
+            return invalid(error, "clip or key is invalid");
+        auto references = target->media_references();
+        if (references.find(key) == references.end())
+            return invalid(error, "no media reference with this key");
+        if (target->active_media_reference_key() == key)
+            return invalid(error, "the active media reference cannot be removed");
+        references.erase(key);
+        otio::ErrorStatus status;
+        target->set_media_references(references, target->active_media_reference_key(), &status);
+        return core_status(error, status);
     });
 }
 
@@ -914,6 +1073,26 @@ int32_t otio_tr_extended_by(otio_time_range range, otio_time_range other, otio_t
 int32_t otio_tr_intersects(otio_time_range range, otio_time_range other)
 {
     return to_cpp(range).intersects(to_cpp(other)) ? 1 : 0;
+}
+
+int32_t otio_rt_equal(otio_rational_time left, otio_rational_time right)
+{
+    return to_cpp(left) == to_cpp(right) ? 1 : 0;
+}
+
+int32_t otio_tr_equal(otio_time_range left, otio_time_range right)
+{
+    return to_cpp(left) == to_cpp(right) ? 1 : 0;
+}
+
+int32_t otio_tr_contains_range(otio_time_range range, otio_time_range other)
+{
+    return to_cpp(range).contains(to_cpp(other)) ? 1 : 0;
+}
+
+int32_t otio_tr_overlaps(otio_time_range range, otio_time_range other)
+{
+    return to_cpp(range).overlaps(to_cpp(other)) ? 1 : 0;
 }
 
 int32_t otio_tr_contains_time(otio_time_range range, otio_rational_time time)

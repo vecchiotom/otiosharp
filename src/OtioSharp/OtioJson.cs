@@ -8,14 +8,22 @@ internal static class OtioJson
 {
     internal static Dictionary<string, object?> ParseDictionary(string json)
     {
-        using var document = JsonDocument.Parse(QuoteNonFiniteNumbers(json));
-        return (Dictionary<string, object?>)Convert(document.RootElement)!;
+        try
+        {
+            var options = new JsonDocumentOptions { MaxDepth = OtioReadOptions.Default.MaxDepth };
+            using var document = JsonDocument.Parse(QuoteNonFiniteNumbers(json), options);
+            return (Dictionary<string, object?>)Convert(document.RootElement)!;
+        }
+        catch (JsonException error)
+        {
+            throw new OtioException(OtioReadOptions.NestingTooDeepCode, error.Message);
+        }
     }
 
     internal static string Serialize(IDictionary<string, object?> dictionary)
     {
         var builder = new StringBuilder();
-        WriteValue(builder, dictionary);
+        WriteValue(builder, dictionary, 0);
         return builder.ToString();
     }
 
@@ -155,8 +163,13 @@ internal static class OtioJson
         }
     }
 
-    private static void WriteValue(StringBuilder builder, object? value)
+    private static void WriteValue(StringBuilder builder, object? value, int depth)
     {
+        if (depth > OtioReadOptions.Default.MaxDepth)
+        {
+            throw new OtioException(OtioReadOptions.NestingTooDeepCode, "The value nests too deeply or contains itself.");
+        }
+
         switch (value)
         {
             case null:
@@ -206,7 +219,7 @@ internal static class OtioJson
                     first = false;
                     builder.Append(JsonSerializer.Serialize((string)entry.Key));
                     builder.Append(':');
-                    WriteValue(builder, entry.Value);
+                    WriteValue(builder, entry.Value, depth + 1);
                 }
 
                 builder.Append('}');
@@ -222,7 +235,7 @@ internal static class OtioJson
                     }
 
                     firstItem = false;
-                    WriteValue(builder, item);
+                    WriteValue(builder, item, depth + 1);
                 }
 
                 builder.Append(']');

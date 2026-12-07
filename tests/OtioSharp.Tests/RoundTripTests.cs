@@ -7,13 +7,39 @@ public partial class RoundTripTests
 {
     public static IEnumerable<object[]> Samples() => TestPaths.AllSamples();
 
+    [GeneratedRegex("\"media_reference\"\\s*:\\s*null")]
+    private static partial Regex NullMediaReference();
+
+    private static int ClipsWithoutMediaReference(System.Text.Json.JsonElement element)
+    {
+        var count = 0;
+        if (element.ValueKind == System.Text.Json.JsonValueKind.Object)
+        {
+            var isClip = element.TryGetProperty("OTIO_SCHEMA", out var schema) && (schema.GetString() ?? string.Empty).StartsWith("Clip.", StringComparison.Ordinal);
+            if (isClip && !element.TryGetProperty("media_reference", out _) && !element.TryGetProperty("media_references", out _))
+            {
+                count++;
+            }
+
+            foreach (var property in element.EnumerateObject())
+            {
+                count += ClipsWithoutMediaReference(property.Value);
+            }
+        }
+        else if (element.ValueKind == System.Text.Json.JsonValueKind.Array)
+        {
+            count += element.EnumerateArray().Sum(ClipsWithoutMediaReference);
+        }
+
+        return count;
+    }
+
     [GeneratedRegex("\"OTIO_SCHEMA\"\\s*:\\s*\"([A-Za-z]+)\\.\\d+\"")]
     private static partial Regex SchemaPattern();
 
     private static Dictionary<string, int> SchemaCounts(string json) =>
         SchemaPattern().Matches(json)
             .Select(match => match.Groups[1].Value)
-            .Where(family => family != "MissingReference")
             .GroupBy(family => family == "Sequence" ? "Track" : family)
             .ToDictionary(group => group.Key, group => group.Count());
 
@@ -106,7 +132,21 @@ public partial class RoundTripTests
         var json = root.ToJson();
 
         // Then every schema family appears as often as in the source, and the clips keep their names and order
-        Assert.Equal(SchemaCounts(File.ReadAllText(path)).OrderBy(pair => pair.Key), SchemaCounts(json).OrderBy(pair => pair.Key));
+        var sourceText = File.ReadAllText(path);
+        var expected = SchemaCounts(sourceText);
+        var nullReferences = NullMediaReference().Matches(sourceText).Count;
+        if (nullReferences > 0)
+        {
+            expected["MissingReference"] = expected.GetValueOrDefault("MissingReference") + nullReferences;
+        }
+
+        var emptyClips = ClipsWithoutMediaReference(source.RootElement);
+        if (emptyClips > 0)
+        {
+            expected["MissingReference"] = expected.GetValueOrDefault("MissingReference") + emptyClips;
+        }
+
+        Assert.Equal(expected.OrderBy(pair => pair.Key), SchemaCounts(json).OrderBy(pair => pair.Key));
         Assert.Equal(ClipNamesInSource(source.RootElement), ClipNamesInModel(root));
     }
 
