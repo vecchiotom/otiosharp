@@ -34,7 +34,7 @@ public sealed record FcpxReadOptions
     /// <summary>The most elements accepted. Default 1,000,000. Exceeding it throws <see cref="FcpxLimitException"/> with code <c>too-many-elements</c>. Must be positive, otherwise the read throws <see cref="ArgumentOutOfRangeException"/>.</summary>
     public int MaxElements { get; init; } = 1_000_000;
 
-    /// <summary>The most attributes accepted in the whole document. Default 3,000,000: real Final Cut exports hold about 2.1 to 2.3 million attributes per 64 MiB, so a 64 MiB export fits, and a larger count is refused before it is stored. Raise it together with <see cref="MaxBytes"/> only for denser documents. Exceeding it throws <see cref="FcpxLimitException"/> with code <c>too-many-attributes</c>. Must be positive, otherwise the read throws <see cref="ArgumentOutOfRangeException"/>.</summary>
+    /// <summary>The most attributes accepted in the whole document, namespace declarations included. Default 3,000,000: real Final Cut exports hold about 2.1 to 2.3 million attributes per 64 MiB, so a 64 MiB export fits, and a larger count is refused before it is stored. Raise it together with <see cref="MaxBytes"/> only for denser documents. Exceeding it throws <see cref="FcpxLimitException"/> with code <c>too-many-attributes</c>. Must be positive, otherwise the read throws <see cref="ArgumentOutOfRangeException"/>.</summary>
     public int MaxAttributes { get; init; } = 3_000_000;
 
     /// <summary>The most attributes accepted on one element. Default 256. Exceeding it throws <see cref="FcpxLimitException"/> with code <c>too-many-attributes</c>. Must be positive, otherwise the read throws <see cref="ArgumentOutOfRangeException"/>.</summary>
@@ -64,7 +64,7 @@ public sealed record FcpxReadOptions
     /// <summary>The deepest nesting of compound clips (ref-clip inside media inside ref-clip). Default 64. Exceeding it throws <see cref="FcpxLimitException"/> with code <c>compound-too-deep</c>. Must be positive, otherwise the read throws <see cref="ArgumentOutOfRangeException"/>.</summary>
     public int MaxCompoundDepth { get; init; } = 64;
 
-    /// <summary>The largest frame count accepted for any time value, in either direction. Default 1,000,000,000,000. Exceeding it throws <see cref="FcpxLimitException"/> with code <c>number-out-of-range</c>. Must be positive, otherwise the read throws <see cref="ArgumentOutOfRangeException"/>.</summary>
+    /// <summary>The largest frame count accepted for any time value, in either direction, including a gap computed in exact mode. Default 1,000,000,000,000. Exceeding it throws <see cref="FcpxLimitException"/> with code <c>number-out-of-range</c>. Must be positive, otherwise the read throws <see cref="ArgumentOutOfRangeException"/>.</summary>
     public long MaxFrames { get; init; } = 1_000_000_000_000L;
 
     /// <summary>The highest integer frame rate accepted from a frameDuration. Default 100,000. A frameDuration giving a rate outside 1 to this value throws <see cref="FcpxParseException"/> with code <c>invalid-frame-duration</c>, not a limit exception. Must be positive, otherwise the read throws <see cref="ArgumentOutOfRangeException"/>.</summary>
@@ -129,12 +129,18 @@ public sealed record FcpxWriteOptions
     /// <summary>The longest name, URL, metadata key or metadata value written, in characters. Default 1,048,576. Exceeding it throws <see cref="FcpxLimitException"/> with code <c>value-too-long</c>. Must be positive, otherwise the write throws <see cref="ArgumentOutOfRangeException"/>.</summary>
     public int MaxStringLength { get; init; } = 1 << 20;
 
-    /// <summary>The largest magnitude of a time value written, in frames. Default 1,000,000,000,000. Exceeding it throws <see cref="FcpxLimitException"/> with code <c>number-out-of-range</c>. Must be positive, otherwise the write throws <see cref="ArgumentOutOfRangeException"/>.</summary>
+    /// <summary>The largest magnitude of a time value written, in frames and in seconds. Default 1,000,000,000,000. Exceeding it throws <see cref="FcpxLimitException"/> with code <c>number-out-of-range</c>. Must be positive, otherwise the write throws <see cref="ArgumentOutOfRangeException"/>.</summary>
     public long MaxFrames { get; init; } = 1_000_000_000_000L;
+
+    /// <summary>The total work allowed for one write, counted in written items, descendants visited, parent-chain steps, the size of every stack whose duration is computed, one unit per 64 characters written, and, one unit per hundred children for each range looked up natively, which happens for a track with more than 16 distinct frame rates and for an item very close to the boundary of its track's source range. Stops a timeline that is cheap to build but costly to write. Default 10,000,000. Exceeding it throws <see cref="FcpxLimitException"/> with code <c>work-limit-exceeded</c>. Must be positive, otherwise the write throws <see cref="ArgumentOutOfRangeException"/>.</summary>
+    public long MaxWork { get; init; } = 10_000_000;
+
+    /// <summary>The most characters the written document may hold, counted as the element tree is built: every element name, attribute name, attribute value and text, once for each time it is written (an item inside a compound clip is written again at every level above it). Default 67,108,864 (64 Mi). Exceeding it throws <see cref="FcpxLimitException"/> with code <c>output-limit-exceeded</c>; the limit is checked on an early estimate while the tree is built and again on the characters actually written, including entities, markup and indentation. Must be positive, otherwise the write throws <see cref="ArgumentOutOfRangeException"/>.</summary>
+    public long MaxOutputChars { get; init; } = 64L * 1024 * 1024;
 
     internal void Validate()
     {
-        if (MaxItems <= 0 || MaxNesting <= 0 || MaxStringLength <= 0 || MaxFrames <= 0)
+        if (MaxItems <= 0 || MaxWork <= 0 || MaxOutputChars <= 0 || MaxNesting <= 0 || MaxStringLength <= 0 || MaxFrames <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(MaxItems), "Every limit must be positive.");
         }

@@ -21,9 +21,9 @@ internal sealed class FcpxWriter
 
     private readonly OtioObject input;
     private readonly FcpxWriteOptions options;
-    private readonly XElem fcpxml;
-    private readonly XElem resources;
-    private readonly XElem eventResource;
+    private XElem fcpxml;
+    private XElem resources;
+    private XElem eventResource;
     private readonly List<Timeline> timelines;
     private readonly Dictionary<string, XElem> formatsByFrameDuration = [];
     private readonly Dictionary<string, XElem> formatsById = [];
@@ -36,6 +36,10 @@ internal sealed class FcpxWriter
     private readonly Dictionary<XElem, SpineState> spines = [];
     private int resourceCount;
     private int itemCount;
+    private long work;
+    private int nativeLookups;
+    private long outputChars;
+    private long pendingChars;
 
     internal FcpxWriter(OtioObject input, FcpxWriteOptions options)
     {
@@ -54,7 +58,52 @@ internal sealed class FcpxWriter
         eventResource = timelines.Count > 1 ? fcpxml.Add("event", ("name", EventName())) : fcpxml;
     }
 
+    internal long Work => work;
+
+    internal int NativeLookups => nativeLookups;
+
+    internal long OutputChars => outputChars;
+
     internal string ToXml()
+    {
+        using var text = new StringWriter();
+        WriteTo(text);
+        ReleaseTree();
+        return text.ToString();
+    }
+
+    private void ReleaseTree()
+    {
+        fcpxml = null!;
+        resources = null!;
+        eventResource = null!;
+        formatsByFrameDuration.Clear();
+        formatsById.Clear();
+        exactFormats.Clear();
+        assetsBySrc.Clear();
+        assetsById.Clear();
+        mediaByName.Clear();
+        mediaById.Clear();
+        assetClipsByName.Clear();
+        spines.Clear();
+    }
+
+    internal void WriteTo(TextWriter target)
+    {
+        XElem.Meter = AddOutput;
+        try
+        {
+            BuildTree();
+        }
+        finally
+        {
+            XElem.Meter = null;
+        }
+
+        Serialize(target);
+    }
+
+    private void BuildTree()
     {
         foreach (var project in timelines)
         {
@@ -83,7 +132,6 @@ internal sealed class FcpxWriter
         }
 
         MoveMarkersToEnd(fcpxml);
-        return Serialize();
     }
 
     internal static IEnumerable<OtioObject> Descendants(OtioObject root)
@@ -199,8 +247,50 @@ internal sealed class FcpxWriter
 
     private string NextResourceId() => "r" + (++resourceCount).ToString(CultureInfo.InvariantCulture);
 
+    private void AddOutput(long chars)
+    {
+        outputChars += chars;
+        if (outputChars > options.MaxOutputChars)
+        {
+            throw new FcpxLimitException("output-limit-exceeded", $"The output is longer than the limit of {options.MaxOutputChars} characters.");
+        }
+
+        pendingChars += chars;
+        Charge(pendingChars >> 6);
+        pendingChars &= 63;
+    }
+
+    private RationalTime DurationOf(Item item)
+    {
+        if (item is Stack { SourceRange: null } stack)
+        {
+            var pending = new Stack<OtioObject>();
+            pending.Push(stack);
+            while (pending.Count > 0)
+            {
+                Charge(1);
+                foreach (var child in ChildrenOf(pending.Pop()))
+                {
+                    pending.Push(child);
+                }
+            }
+        }
+
+        return item.Duration;
+    }
+
+    private void Charge(long units)
+    {
+        work += units;
+        if (work > options.MaxWork)
+        {
+            throw new FcpxLimitException("work-limit-exceeded", $"Writing needs more than the limit of {options.MaxWork} work units.");
+        }
+    }
+
     private void CountItem()
     {
+        Charge(1);
         if (++itemCount > options.MaxItems)
         {
             throw new FcpxLimitException("too-many-items", $"The timeline has more than {options.MaxItems} items.");
@@ -219,9 +309,9 @@ internal sealed class FcpxWriter
         }
 
         RejectUnsupported(stack);
-        var formatElement = FindOrCreateFormatFrom(stack.Duration);
+        var formatElement = FindOrCreateFormatFrom(DurationOf(stack));
         var sequence = new XElem("sequence");
-        sequence.Attributes.Add(new KeyValuePair<string, string>("duration", Rational(stack.Duration)));
+        sequence.Attributes.Add(new KeyValuePair<string, string>("duration", Rational(DurationOf(stack))));
         sequence.Attributes.Add(new KeyValuePair<string, string>("format", formatElement.Get("id")!));
         var spine = sequence.Add("spine");
         var videoTracks = new List<Track>();
@@ -275,9 +365,10 @@ internal sealed class FcpxWriter
 
     private void TrackForSpine(Track track, int laneId, XElem spine, bool compound, int depth)
     {
-        var lanable = new List<Composable>();
-        foreach (var descendant in Descendants(track))
+        var lanable = new List<(Composable Item, RationalTime? Start)>();
+        foreach (var (descendant, start) in DescendantsWithStarts(track))
         {
+            Charge(1);
             switch (descendant)
             {
                 case Transition:
@@ -285,19 +376,20 @@ internal sealed class FcpxWriter
                 case Track nested when nested.Parent is Track:
                     throw Unsupported("unsupported-nesting", "A track is nested inside another track.");
                 case Clip or Gap or Stack:
-                    lanable.Add((Composable)descendant);
+                    lanable.Add(((Composable)descendant, start));
                     break;
             }
         }
 
-        foreach (var child in lanable)
+        string? connectedFormatId = null;
+        foreach (var (child, knownStart) in lanable)
         {
             if (ItemInCompoundClip(child) && !compound)
             {
                 continue;
             }
 
-            var childElement = ElementForItem((Item)child, laneId, false, compound, depth)!;
+            var childElement = ElementForItem((Item)child, laneId, false, compound, depth, knownStart)!;
             if (laneId == 0)
             {
                 spine.Append(childElement);
@@ -315,8 +407,9 @@ internal sealed class FcpxWriter
                 throw Unsupported("unsupported-nesting", "A connected clip inside a compound clip is nested more than one level below its track.");
             }
 
-            var start = CanonicalTime(((Item)child).TrimmedRangeInParent?.StartTime ?? throw Unsupported("unsupported-nesting", "An item has no range in its parent."));
-            var formatId = FindOrCreateFormatFrom(track.Duration).Get("id")!;
+            var start = CanonicalTime(knownStart ?? NativeStart((Item)child, "An item has no range in its parent."));
+            var formatId = connectedFormatId ??= TrackFormatId(track);
+            Charge(2);
             var parentElement = SpineOf(spine).Find(this, start, formatId)
                 ?? throw Unsupported("connected-clip-without-parent", "A clip on an upper track starts where the first video track has no clip; FCPXML needs a clip to connect it to.");
             var offset = OffsetBasedOnParent(childElement, parentElement, formatId);
@@ -330,12 +423,167 @@ internal sealed class FcpxWriter
             ? new RationalTime(ExactTime.SnapToFrame(time.Value), ExactTime.CanonicalNtscRate(ntsc))
             : time;
 
+    private string TrackFormatId(Track track)
+    {
+        Charge(track.Children.Count + 1);
+        return FindOrCreateFormatFrom(track.Duration).Get("id")!;
+    }
+
+    private RationalTime NativeStart(Item item, string message)
+    {
+        nativeLookups++;
+        Charge(item.Parent is Composition composition ? composition.Children.Count / 100 + 1 : 1);
+        return (item.TrimmedRangeInParent ?? throw Unsupported("unsupported-nesting", message)).StartTime;
+    }
+
+    private IEnumerable<(OtioObject Item, RationalTime? Start)> DescendantsWithStarts(OtioObject root)
+    {
+        var pending = new Stack<(OtioObject Item, RationalTime? Start)>();
+        foreach (var entry in ChildrenWithStarts(root).AsEnumerable().Reverse())
+        {
+            pending.Push(entry);
+        }
+
+        while (pending.Count > 0)
+        {
+            var next = pending.Pop();
+            yield return next;
+            foreach (var entry in ChildrenWithStarts(next.Item).AsEnumerable().Reverse())
+            {
+                pending.Push(entry);
+            }
+        }
+    }
+
+    internal List<(OtioObject Item, RationalTime? Start)> ChildrenWithStarts(OtioObject parent)
+    {
+        var children = ChildrenOf(parent).ToList();
+        var result = new List<(OtioObject Item, RationalTime? Start)>(children.Count);
+        if (parent is not Track track)
+        {
+            foreach (var child in children)
+            {
+                result.Add((child, null));
+            }
+
+            return result;
+        }
+
+        var durations = new List<RationalTime?>(children.Count);
+        var accumulators = new Dictionary<double, RationalTime>();
+        var computable = true;
+        foreach (var child in children)
+        {
+            Charge(1);
+            if (child is Item item)
+            {
+                var duration = DurationOf(item);
+                durations.Add(duration);
+                if (!accumulators.ContainsKey(duration.Rate))
+                {
+                    accumulators[duration.Rate] = new RationalTime(0, duration.Rate);
+                    computable &= accumulators.Count <= MaxFoldedRates;
+                }
+            }
+            else
+            {
+                durations.Add(null);
+                computable &= child is Transition;
+            }
+        }
+
+        var trim = track.SourceRange;
+        var rates = computable ? accumulators.Keys.ToArray() : [];
+        for (var index = 0; index < children.Count; index++)
+        {
+            RationalTime? start = null;
+            if (computable && durations[index] is { } own)
+            {
+                start = TrimmedStart(trim, accumulators[own.Rate], own);
+                foreach (var rate in rates)
+                {
+                    accumulators[rate] += own;
+                }
+
+                Charge(rates.Length - 1);
+            }
+
+            result.Add((children[index], start));
+        }
+
+        return result;
+    }
+
+    private const int MaxFoldedRates = 16;
+
+    private static RationalTime? TrimmedStart(TimeRange? trim, RationalTime start, RationalTime duration)
+    {
+        if (trim is not { } limit)
+        {
+            return start;
+        }
+
+        var range = new TimeRange(start, duration);
+        if (Near(limit.StartTime, range.EndTimeExclusive) || Near(limit.EndTimeExclusive, range.StartTime))
+        {
+            return null;
+        }
+
+        if (limit.StartTime >= range.EndTimeExclusive || limit.EndTimeExclusive <= range.StartTime)
+        {
+            return null;
+        }
+
+        if (Near(range.StartTime, limit.StartTime))
+        {
+            return null;
+        }
+
+        if (range.StartTime < limit.StartTime)
+        {
+            range = new TimeRange(limit.StartTime, RationalTime.DurationFromStartEndTime(limit.StartTime, range.EndTimeExclusive));
+        }
+
+        if (Near(range.EndTimeExclusive, limit.EndTimeExclusive))
+        {
+            return null;
+        }
+
+        if (range.EndTimeExclusive > limit.EndTimeExclusive)
+        {
+            range = new TimeRange(range.StartTime, RationalTime.DurationFromStartEndTime(range.StartTime, limit.EndTimeExclusive));
+        }
+
+        if (Near(limit.StartTime, range.StartTime) || Near(limit.EndTimeExclusive, range.EndTimeExclusive))
+        {
+            return null;
+        }
+
+        var newStart = limit.StartTime < range.StartTime ? range.StartTime : limit.StartTime;
+        if (Near(newStart, range.EndTimeExclusive) || newStart > range.EndTimeExclusive)
+        {
+            return null;
+        }
+
+        var end = limit.EndTimeExclusive < range.EndTimeExclusive ? limit.EndTimeExclusive : range.EndTimeExclusive;
+        var remaining = (end - newStart).Value;
+        return remaining < 0 || (remaining != 0 && Math.Abs(remaining) <= 1e-9 * (1 + Math.Abs(end.Value) + Math.Abs(newStart.Value))) ? null : newStart;
+    }
+
+    private static bool Near(RationalTime left, RationalTime right)
+    {
+        var a = left.Value / left.Rate;
+        var b = right.Value / right.Rate;
+        return a != b && Math.Abs(a - b) <= 1e-9 * (1 + Math.Max(Math.Abs(a), Math.Abs(b)));
+    }
+
     private bool ItemInCompoundClip(Composable item)
     {
         var stackCount = 0;
         var parent = item.Parent;
         while (parent is not null)
         {
+            Charge(1);
             if (parent is Stack)
             {
                 stackCount++;
@@ -347,23 +595,23 @@ internal sealed class FcpxWriter
         return stackCount > 1;
     }
 
-    private XElem? ElementForItem(Item item, int lane, bool refOnly, bool compound, int depth)
+    private XElem? ElementForItem(Item item, int lane, bool refOnly, bool compound, int depth, RationalTime? knownStart = null)
     {
         CountItem();
         RejectUnsupported(item);
-        var duration = Rational(item.Duration);
+        var duration = Rational(DurationOf(item));
         XElem element;
         switch (item)
         {
             case Clip clip:
                 var assetId = AddAsset(clip, compound);
-                element = ElementForClip(clip, assetId, duration, lane);
+                element = ElementForClip(clip, assetId, duration, lane, knownStart);
                 break;
             case Gap gap:
-                element = ElementForGap(gap, duration);
+                element = ElementForGap(gap, duration, knownStart);
                 break;
             case Stack stack:
-                element = ElementForStack(stack, duration, refOnly, depth);
+                element = ElementForStack(stack, duration, refOnly, depth, knownStart);
                 break;
             default:
                 return null;
@@ -397,12 +645,12 @@ internal sealed class FcpxWriter
         return element;
     }
 
-    private XElem ElementForClip(Clip item, string assetId, string duration, int lane)
+    private XElem ElementForClip(Clip item, string assetId, string duration, int lane, RationalTime? knownStart)
     {
-        var range = item.TrimmedRangeInParent ?? throw Unsupported("unsupported-nesting", $"The clip '{Text.Truncate(item.Name)}' has no range in a parent.");
+        var rangeStart = knownStart ?? NativeStart(item, $"The clip '{Text.Truncate(item.Name)}' has no range in a parent.");
         var element = new XElem("clip");
         element.Attributes.Add(new KeyValuePair<string, string>("name", item.Name));
-        element.Attributes.Add(new KeyValuePair<string, string>("offset", FromRational(range.StartTime)));
+        element.Attributes.Add(new KeyValuePair<string, string>("offset", FromRational(rangeStart)));
         element.Attributes.Add(new KeyValuePair<string, string>("duration", duration));
         var source = item.SourceRange ?? throw Unsupported("missing-source-range", $"The clip '{Text.Truncate(item.Name)}' has no source range.");
         var start = FromRational(source.StartTime);
@@ -429,18 +677,18 @@ internal sealed class FcpxWriter
         return element;
     }
 
-    private XElem ElementForGap(Gap item, string duration)
+    private XElem ElementForGap(Gap item, string duration, RationalTime? knownStart)
     {
-        var range = item.TrimmedRangeInParent ?? throw Unsupported("unsupported-nesting", "A gap has no range in a parent.");
+        var rangeStart = knownStart ?? NativeStart(item, "A gap has no range in a parent.");
         var element = new XElem("gap");
         element.Attributes.Add(new KeyValuePair<string, string>("name", "Gap"));
         element.Attributes.Add(new KeyValuePair<string, string>("duration", duration));
-        element.Attributes.Add(new KeyValuePair<string, string>("offset", FromRational(range.StartTime)));
+        element.Attributes.Add(new KeyValuePair<string, string>("offset", FromRational(rangeStart)));
         element.Attributes.Add(new KeyValuePair<string, string>("start", "3600s"));
         return element;
     }
 
-    private XElem ElementForStack(Stack item, string duration, bool refOnly, int depth)
+    private XElem ElementForStack(Stack item, string duration, bool refOnly, int depth, RationalTime? knownStart)
     {
         var mediaElement = AddCompoundClip(item, depth);
         var element = new XElem("ref-clip");
@@ -449,8 +697,8 @@ internal sealed class FcpxWriter
         element.Attributes.Add(new KeyValuePair<string, string>("ref", mediaElement.Get("id")!));
         if (!refOnly)
         {
-            var range = item.TrimmedRangeInParent ?? throw Unsupported("unsupported-nesting", "A stack has no range in a parent.");
-            element.Set("offset", FromRational(range.StartTime));
+            var rangeStart = knownStart ?? NativeStart(item, "A stack has no range in a parent.");
+            element.Set("offset", FromRational(rangeStart));
             var source = item.SourceRange ?? throw Unsupported("missing-source-range", $"The stack '{Text.Truncate(item.Name)}' has no source range.");
             element.Set("start", FromRational(source.StartTime));
         }
@@ -716,11 +964,11 @@ internal sealed class FcpxWriter
             : new FormatClock(FcpxTime.FrameRate(format.Get("frameDuration")!, int.MaxValue - 1), null);
     }
 
-    private string Serialize()
+    private void Serialize(TextWriter target)
     {
         Validate(fcpxml);
-        var output = new StringBuilder();
-        output.Append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE fcpxml>\n");
+        var output = new CountingWriter(target, options.MaxOutputChars);
+        output.Write("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE fcpxml>\n");
         var settings = new XmlWriterSettings
         {
             Indent = true,
@@ -738,8 +986,8 @@ internal sealed class FcpxWriter
             WriteElement(writer, fcpxml);
         }
 
-        output.Append('\n');
-        return output.ToString();
+        output.Write('\n');
+        output.Flush();
     }
 
     private void Validate(XElem root)
@@ -831,6 +1079,7 @@ internal sealed class FcpxWriter
     {
         private readonly List<(XElem Element, RationalTime Offset, RationalTime Total)> candidates = [];
         private bool sorted = true;
+        private FirstCover? firstCover;
 
         internal void Add(FcpxWriter owner, XElem element)
         {
@@ -851,6 +1100,7 @@ internal sealed class FcpxWriter
                 sorted &= offset >= last.Offset && total >= last.Total;
             }
 
+            firstCover = null;
             candidates.Add((element, offset, total));
         }
 
@@ -858,15 +1108,7 @@ internal sealed class FcpxWriter
         {
             if (!sorted)
             {
-                foreach (var (element, offset, total) in candidates)
-                {
-                    if (!(offset > time) && total > time)
-                    {
-                        return element;
-                    }
-                }
-
-                return null;
+                return (firstCover ??= FirstCover.Build([.. candidates.Select(candidate => (candidate.Offset, candidate.Total))])).Find(time) is int found ? candidates[found].Element : null;
             }
 
             int low = 0, high = candidates.Count;
@@ -884,6 +1126,180 @@ internal sealed class FcpxWriter
             }
 
             return low < candidates.Count && !(candidates[low].Offset > time) ? candidates[low].Element : null;
+        }
+    }
+
+    private sealed class CountingWriter(TextWriter target, long limit) : TextWriter
+    {
+        private long written;
+
+        public override System.Text.Encoding Encoding => target.Encoding;
+
+        public override void Write(char value)
+        {
+            Count(1);
+            target.Write(value);
+        }
+
+        public override void Write(char[] buffer, int index, int count)
+        {
+            Count(count);
+            target.Write(buffer, index, count);
+        }
+
+        public override void Write(string? value)
+        {
+            Count(value?.Length ?? 0);
+            target.Write(value);
+        }
+
+        public override void Write(ReadOnlySpan<char> buffer)
+        {
+            Count(buffer.Length);
+            target.Write(buffer);
+        }
+
+        public override void Flush() => target.Flush();
+
+        private void Count(int chars)
+        {
+            written += chars;
+            if (written > limit)
+            {
+                throw new FcpxLimitException("output-limit-exceeded", $"The output is longer than the limit of {limit} characters.");
+            }
+        }
+    }
+
+    internal sealed class FirstCover
+    {
+        private readonly RationalTime[] points;
+        private readonly int[] best;
+        private readonly int size;
+
+        private FirstCover(RationalTime[] points)
+        {
+            this.points = points;
+            size = 1;
+            while (size < Math.Max(1, points.Length - 1))
+            {
+                size <<= 1;
+            }
+
+            best = new int[2 * size];
+            Array.Fill(best, int.MaxValue);
+        }
+
+        internal static FirstCover Build(IReadOnlyList<(RationalTime Offset, RationalTime Total)> candidates)
+        {
+            var all = new List<RationalTime>(candidates.Count * 2);
+            foreach (var (offset, total) in candidates)
+            {
+                if (total > offset)
+                {
+                    all.Add(offset);
+                    all.Add(total);
+                }
+            }
+
+            all.Sort(Compare);
+            var distinct = new List<RationalTime>(all.Count);
+            foreach (var point in all)
+            {
+                if (distinct.Count == 0 || Compare(distinct[^1], point) != 0)
+                {
+                    distinct.Add(point);
+                }
+            }
+
+            var cover = new FirstCover([.. distinct]);
+            for (var index = 0; index < candidates.Count; index++)
+            {
+                var (offset, total) = candidates[index];
+                if (total > offset)
+                {
+                    cover.Paint(cover.SlotOf(offset), cover.SlotOf(total) - 1, index);
+                }
+            }
+
+            return cover;
+        }
+
+        internal int? Find(RationalTime time)
+        {
+            var slot = LastAtMost(time);
+            if (slot < 0 || slot >= points.Length - 1)
+            {
+                return null;
+            }
+
+            var result = int.MaxValue;
+            for (var node = slot + size; node >= 1; node >>= 1)
+            {
+                result = Math.Min(result, best[node]);
+            }
+
+            return result == int.MaxValue ? null : result;
+        }
+
+        private static int Compare(RationalTime left, RationalTime right) => left > right ? 1 : right > left ? -1 : 0;
+
+        private int SlotOf(RationalTime point)
+        {
+            var low = 0;
+            var high = points.Length - 1;
+            while (low < high)
+            {
+                var middle = (low + high) / 2;
+                if (Compare(points[middle], point) < 0)
+                {
+                    low = middle + 1;
+                }
+                else
+                {
+                    high = middle;
+                }
+            }
+
+            return low;
+        }
+
+        private int LastAtMost(RationalTime time)
+        {
+            var low = 0;
+            var high = points.Length;
+            while (low < high)
+            {
+                var middle = (low + high) / 2;
+                if (Compare(points[middle], time) <= 0)
+                {
+                    low = middle + 1;
+                }
+                else
+                {
+                    high = middle;
+                }
+            }
+
+            return low - 1;
+        }
+
+        private void Paint(int from, int to, int index)
+        {
+            for (int left = from + size, right = to + size + 1; left < right; left >>= 1, right >>= 1)
+            {
+                if ((left & 1) == 1)
+                {
+                    best[left] = Math.Min(best[left], index);
+                    left++;
+                }
+
+                if ((right & 1) == 1)
+                {
+                    right--;
+                    best[right] = Math.Min(best[right], index);
+                }
+            }
         }
     }
 }

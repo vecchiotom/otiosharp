@@ -19,13 +19,49 @@ follow the git tags (`vX.Y.Z-preview.N`).
   the whole document. The bytes equal the UTF-8 encoding of `ToJson`. The native library has four new
   functions, `otio_write_buffer`, `otio_buffer_data`, `otio_buffer_size` and `otio_buffer_free`.
 - Wiki pages "Known differences from the Python adapters" and "Errors and exception types".
+- `THIRD-PARTY-NOTICES.txt` at the root of all nine packages: the notices and licence texts of
+  OpenTimelineIO (Apache-2.0), Imath (BSD-3-Clause) and RapidJSON (MIT), which the native packages
+  link statically.
+- `OtioSharp.Bundles`: three new immutable `BundleLimits` members, `MaxEntryNameBytes` (1,024),
+  `MaxPathDepth` (64) and `MaxTotalNameBytes` (16 MiB), each refused with `BundleLimitException`
+  whose `Limit` names the property.
+- `OtioSharp.Bundles`: `BundleRollbackException` lists the extracted names that could not be put
+  back when moving them into the destination fails part way.
+- `OtioSharp.Adapters.Cmx3600`: read options `MaxCommentLines` (1,000,000),
+  `MaxCommentLinesPerEvent` (100,000), `MaxMarkers` (250,000), `MaxMarkersPerEvent` (10,000),
+  `MaxObjects` (2,000,000, a work budget) and `InvalidBytes` (`Refuse` by default, or `Replace`);
+  `EdlParseException.Limit` (`EdlLimit`) names the limit that tripped.
+- `OtioSharp.Adapters.Cmx3600`: write options `MaxEvents` (1,000,000) and `MaxFallbackChildren`
+  (5,000), refused with `EdlNotSupportedException`.
+- `OtioSharp.Adapters.Fcpx`: write options `MaxWork` (10,000,000, code `work-limit-exceeded`) and
+  `MaxOutputChars` (64 Mi characters, code `output-limit-exceeded`), both refused with
+  `FcpxLimitException`.
 
 ### Fixed
 
+- `OtioSharp.Bundles`: a failed move of extracted names puts back the names already moved when they
+  still look unchanged (same size and modification time); any that cannot be taken back are listed in
+  a `BundleRollbackException`.
+- `OtioSharp.Adapters.Cmx3600`: `WriteFile` renders the text first, writes a temporary file in the
+  destination directory and renames it over the destination, so a refused write leaves the
+  destination unchanged and a symbolic link at the path is replaced, not followed. The new file keeps
+  the old file's permission bits less setuid, setgid, sticky and group or other write, or is 0600
+  when there was none or the path is a link.
+- `OtioSharp.Adapters.Cmx3600`: a multi-track event keeps the original on the first track instead
+  of leaving it unattached, the timeline is disposed when a read fails, lines are read one at a time,
+  and record positions are computed in one pass instead of one walk per event (20,000 clips took
+  24 s).
 - `OtioSharp.Bundles`: Unix file checks read `errno` through `SetLastError`.
 - `OtioSharp.Bundles`: on Windows, a media root below a junction, behind a chain of junctions, behind a
   directory symlink to a junction, or named by an 8.3 short name works and stays confined, because
   the root is resolved once from its own handle.
+- `OtioSharp.Adapters.Fcpx`: `WriteFile` writes a temporary file in the destination directory and
+  renames it over the destination, so a refused write leaves the destination unchanged and a
+  symbolic link at the path is replaced, not followed. The new file keeps the old file's permission
+  bits less setuid, setgid, sticky and group or other write, or is 0600 when there was none or the
+  path is a link.
+- `OtioSharp.Adapters.Fcpx`: the writer computes the offsets of a track in one pass instead of one
+  native range lookup per item, and bounds its work and its output size.
 - `OtioSharp.Adapters.Fcpx` and `OtioSharp.Adapters.Cmx3600`: a failing, disposed or unreadable
   caller-supplied stream is reported as `FcpxParseException` (`io-error`) or `EdlParseException`.
 - Benchmarks pass explicit read options with `MaxBytes` raised to 512 MiB, because the generated
@@ -42,6 +78,29 @@ follow the git tags (`vX.Y.Z-preview.N`).
 
 ### Changed
 
+- `OtioSharp.Bundles`: the reader walks the central directory before any entry is built, so
+  entry-name memory grows with the total name length and not with path depth. Media sizes and the
+  number of distinct sizes are checked against `MaxEntryBytes`, `MaxEntries` and `MaxTotalBytes`
+  before identical-content hashing. An archive is refused when its central directory records do not
+  add up to the declared size, or when a zip64 locator signature appears in the 29 bytes that start
+  48 bytes before the end record, except as the one real locator.
+- `OtioSharp.Bundles`: overwriting an existing `.otioz` keeps the old file's permission bits on
+  Linux and macOS, less setuid, setgid, sticky and group or other write (at most 0755). A link at
+  the destination stays refused.
+- Breaking: `OtioSharp.Adapters.Cmx3600`: an event with more than 100,000 comment lines, or an EDL that needs
+  more than 2,000,000 work units (about 200,000 single-track events or about 66,000 `AA/V` events), is refused at the default options.
+  Raise the options for trusted input.
+- Breaking: `OtioSharp.Adapters.Fcpx`: namespace declarations now count toward the `MaxAttributes` total and
+  the `MaxAttributeLength` limit, and namespace URIs count toward `MaxDistinctNames` and `MaxNameLength`.
+  A document that preview.2 read may now be refused (`too-many-attributes`, `attribute-too-long`,
+  `too-many-names`, `name-too-long`); raise the read options for trusted input.
+- Breaking: `OtioSharp.Adapters.Fcpx`: with exact rates, a gap computed from the offset difference is checked
+  against `MaxFrames`, and a larger gap is refused.
+- Breaking: `OtioSharp.Adapters.Fcpx`: the writer also refuses a time value whose length in seconds (value divided by rate) is larger than `MaxFrames` (`number-out-of-range`); before, only its frame count was checked.
+- `OtioSharp.Adapters.Fcpx`: the writer finds the parent of a connected clip in O(n log n) time instead of
+  quadratic time.
+- `OtioObject.ReadFile`, `ReadStream` and `ReadString` read the document once into one buffer
+  instead of keeping several copies. Limits and error codes are unchanged.
 - Breaking: the native ABI version is 5. The native packages and `OtioSharp` must be the same version.
 - Breaking: `OtioReadOptions` has four new immutable limits, `MaxObjects` (200,000), `MaxValues`
   (3,000,000), `MaxWork` (33,554,432) and `MaxObjectDepth` (64), applied by `ReadFile`, `ReadString`,

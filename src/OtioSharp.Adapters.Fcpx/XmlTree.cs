@@ -1,23 +1,70 @@
 // Derived from the OpenTimelineIO fcpx_xml adapter, Copyright Contributors to the OpenTimelineIO project, Apache-2.0.
 namespace OtioSharp.Adapters.Fcpx;
 
+internal sealed class MeteredAttributes : IEnumerable<KeyValuePair<string, string>>
+{
+    private readonly List<KeyValuePair<string, string>> items = [];
+
+    internal int Count => items.Count;
+
+    internal KeyValuePair<string, string> this[int index]
+    {
+        get => items[index];
+        set
+        {
+            XElem.Meter?.Invoke(value.Value.Length);
+            items[index] = value;
+        }
+    }
+
+    internal void Add(KeyValuePair<string, string> attribute)
+    {
+        XElem.Meter?.Invoke(attribute.Key.Length + attribute.Value.Length + 4);
+        items.Add(attribute);
+    }
+
+    public IEnumerator<KeyValuePair<string, string>> GetEnumerator() => items.GetEnumerator();
+
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => items.GetEnumerator();
+}
+
 internal sealed class XElem
 {
+    private string? text;
+
+    [ThreadStatic]
+    private static Action<long>? meter;
+
     internal XElem(string name, XElem? parent = null)
     {
+        Meter?.Invoke((name.Length * 2) + 5);
         Name = name;
         Parent = parent;
+    }
+
+    internal static Action<long>? Meter
+    {
+        get => meter;
+        set => meter = value;
     }
 
     internal string Name { get; }
 
     internal XElem? Parent { get; set; }
 
-    internal List<KeyValuePair<string, string>> Attributes { get; } = [];
+    internal MeteredAttributes Attributes { get; } = new();
 
     internal List<XElem> Children { get; } = [];
 
-    internal string? Text { get; set; }
+    internal string? Text
+    {
+        get => text;
+        set
+        {
+            Meter?.Invoke(value?.Length ?? 0);
+            text = value;
+        }
+    }
 
     internal string? Get(string name)
     {
