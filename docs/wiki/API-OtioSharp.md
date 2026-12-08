@@ -447,9 +447,11 @@ Ownership: a wrapper holds one reference to a reference-counted native object. D
 - `bool IsSameObject(OtioObject other)` - Whether both wrappers refer to the same native object.
 - `static OtioObject ReadFile(string path, OtioReadOptions options = null)` - Reads an .otio file and returns the root object as its typed wrapper. The file content is read once, checked against `options` (default `Default`), and that same content is parsed.
 - `static OtioObject ReadStream(Stream stream, OtioReadOptions options = null)` - Reads an OTIO JSON document from a stream, at most `MaxBytes` bytes, checks it, and parses it.
-- `static OtioObject ReadString(string json, OtioReadOptions options = null)` - Parses an OTIO JSON document and returns the root object as its typed wrapper. The text is checked against `options` (default `Default`) first.
+- `static OtioObject ReadString(string json, OtioReadOptions options = null)` - Parses an OTIO JSON document and returns the root object as its typed wrapper. The text is checked against `options` (default `Default`) first. A NUL character in the text is not rejected; the native parser stops there and ignores what follows.
 - `string ToJson(IReadOnlyDictionary<string, int> targetVersions, int indent = 4)` - Serializes the object, downgrading each named schema to the given version. A name that is not a registered schema (for example the upstream family names Adapter, HookScript, MediaLinker, PluginManifest, SchemaDef and Test) is ignored.
 - `string ToJson(int indent = 4)` - Serializes the object to OTIO JSON. The indent is clamped to 0..`MaxIndent`.
+- `void WriteFile(string path, int indent = 4)` - Serializes the object to OTIO JSON and writes it to the file as UTF-8 (no byte order mark), identical to the UTF-8 encoding of `ToJson`, without a managed copy of the whole document. The document is serialized before the destination is touched, written to a temporary file in the destination folder and moved over the destination, so a failure leaves any existing file unchanged. A symbolic link at the path is replaced, not followed, and an existing file keeps its permissions on Unix.
+- `void WriteTo(Stream destination, int indent = 4)` - Serializes the object to OTIO JSON as UTF-8 bytes (no byte order mark) and writes it to the stream in bounded chunks, so no managed copy of the whole document exists. The bytes are identical to the UTF-8 encoding of `ToJson`. The stream is not flushed or closed. A document that cannot be serialized is refused before anything is written.
 
 ### Fields
 

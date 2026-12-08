@@ -14,6 +14,10 @@ follow the git tags (`vX.Y.Z-preview.N`).
 - XML documentation on the whole public API of `OtioSharp`, `OtioSharp.Adapters.Cmx3600`,
   `OtioSharp.Adapters.Fcpx` and `OtioSharp.Bundles`. CS1591 is an error, so every public member is
   documented.
+- `OtioObject.WriteTo(Stream)` and `OtioObject.WriteFile(string)` write the OTIO JSON to a stream in
+  64 KiB chunks or to a file (through a temporary file in the same folder) without a managed copy of
+  the whole document. The bytes equal the UTF-8 encoding of `ToJson`. The native library has four new
+  functions, `otio_write_buffer`, `otio_buffer_data`, `otio_buffer_size` and `otio_buffer_free`.
 - Wiki pages "Known differences from the Python adapters" and "Errors and exception types".
 
 ### Fixed
@@ -38,7 +42,7 @@ follow the git tags (`vX.Y.Z-preview.N`).
 
 ### Changed
 
-- Breaking: the native ABI version is 4. The native packages and `OtioSharp` must be the same version.
+- Breaking: the native ABI version is 5. The native packages and `OtioSharp` must be the same version.
 - Breaking: `OtioReadOptions` has four new immutable limits, `MaxObjects` (200,000), `MaxValues`
   (3,000,000), `MaxWork` (33,554,432) and `MaxObjectDepth` (64), applied by `ReadFile`, `ReadString`,
   `ReadStream`, bundle `content.otio` reads and metadata conversion. Documents that preview.2 read
@@ -55,6 +59,11 @@ follow the git tags (`vX.Y.Z-preview.N`).
   `NotAFileOnDiskException`.
 - The native build installs `cmake` and `ninja` from a hash-pinned requirements file, and the
   glibc-floor job installs a pinned .NET SDK version.
+- `Cmx3600.WriteFile` renders the EDL straight into the temporary file instead of building the whole
+  text first, an EDL event reads each clip's metadata once instead of three times, and
+  `Cmx3600.ReadStream` and `ReadFile` size the read buffer from the seekable stream length. The text
+  written is unchanged.
+- The benchmark writes the `.otio` file with `WriteFile`.
 - The 50,000-clip Python benchmark run uses 6 pyperf worker processes instead of 20.
 - The benchmark comparison reports the input file size per row.
 

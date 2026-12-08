@@ -221,6 +221,56 @@ char* otio_write_string(const otio_object* object, int32_t indent, otio_error* e
     }
 }
 
+struct otio_buffer
+{
+    std::string content;
+};
+
+otio_buffer* otio_write_buffer(const otio_object* object, int32_t indent, otio_error* error)
+{
+    std::lock_guard<std::recursive_mutex> lock(shim_mutex());
+    clear_error(error);
+    if (!object)
+    {
+        set_error(error, OTIO_ERR_INVALID_ARGUMENT, "object is null");
+        return nullptr;
+    }
+    try
+    {
+        if (!tree_within_limits(object->core.value, error))
+            return nullptr;
+        otio::ErrorStatus status;
+        auto buffer = std::make_unique<otio_buffer>();
+        buffer->content = object->core.value->to_json_string(&status, nullptr, clamp_indent(indent));
+        if (status.outcome != otio::ErrorStatus::OK)
+        {
+            set_core_error(error, status);
+            return nullptr;
+        }
+        return buffer.release();
+    }
+    catch (...)
+    {
+        set_current_exception(error);
+        return nullptr;
+    }
+}
+
+const char* otio_buffer_data(const otio_buffer* buffer)
+{
+    return buffer ? buffer->content.data() : nullptr;
+}
+
+int64_t otio_buffer_size(const otio_buffer* buffer)
+{
+    return buffer ? static_cast<int64_t>(buffer->content.size()) : 0;
+}
+
+void otio_buffer_free(otio_buffer* buffer)
+{
+    delete buffer;
+}
+
 char* otio_to_json_string(const otio_object* object, int32_t indent, otio_error* error)
 {
     return otio_write_string(object, indent, error);

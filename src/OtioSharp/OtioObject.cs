@@ -119,6 +119,62 @@ public abstract class OtioObject : SafeHandle
         return TakeString(NativeMethods.WriteString(pin.Handle, ClampIndent(indent), &error), error);
     }
 
+    /// <summary>Serializes the object to OTIO JSON as UTF-8 bytes (no byte order mark) and writes it to the stream in bounded chunks, so no managed copy of the whole document exists. The bytes are identical to the UTF-8 encoding of <see cref="ToJson(int)"/>. The stream is not flushed or closed. A document that cannot be serialized is refused before anything is written.</summary>
+    public unsafe void WriteTo(Stream destination, int indent = 4)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+        if (!destination.CanWrite)
+        {
+            throw new ArgumentException("The stream does not support writing.", nameof(destination));
+        }
+
+        using var buffer = SerializeToBuffer(indent);
+        buffer.CopyTo(destination);
+    }
+
+    /// <summary>Serializes the object to OTIO JSON and writes it to the file as UTF-8 (no byte order mark), identical to the UTF-8 encoding of <see cref="ToJson(int)"/>, without a managed copy of the whole document. The document is serialized before the destination is touched, written to a temporary file in the destination folder and moved over the destination, so a failure leaves any existing file unchanged. A symbolic link at the path is replaced, not followed, and an existing file keeps its permissions on Unix.</summary>
+    public void WriteFile(string path, int indent = 4)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        using var buffer = SerializeToBuffer(indent);
+        var fullPath = Path.GetFullPath(path);
+        var directory = Path.GetDirectoryName(fullPath) ?? throw new ArgumentException("The path has no directory.", nameof(path));
+        var temporary = Path.Combine(directory, $".{Path.GetFileName(fullPath)}.{Guid.NewGuid():N}.tmp");
+        try
+        {
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.None))
+            {
+                buffer.CopyTo(stream);
+                stream.Flush(true);
+            }
+
+            if (!OperatingSystem.IsWindows() && File.Exists(fullPath))
+            {
+                File.SetUnixFileMode(temporary, File.GetUnixFileMode(fullPath));
+            }
+
+            File.Move(temporary, fullPath, true);
+        }
+        catch
+        {
+            File.Delete(temporary);
+            throw;
+        }
+    }
+
+    private unsafe NativeBuffer SerializeToBuffer(int indent)
+    {
+        using var pin = Pin();
+        NativeError error = default;
+        var handle = NativeMethods.WriteBuffer(pin.Handle, ClampIndent(indent), &error);
+        if (handle == IntPtr.Zero)
+        {
+            throw new OtioException(error.Code, error.GetMessage());
+        }
+
+        return new NativeBuffer(handle);
+    }
+
     /// <summary>Serializes the object, downgrading each named schema to the given version. A name that is not a registered schema (for example the upstream family names Adapter, HookScript, MediaLinker, PluginManifest, SchemaDef and Test) is ignored.</summary>
     public unsafe string ToJson(IReadOnlyDictionary<string, int> targetVersions, int indent = 4)
     {
