@@ -1,6 +1,6 @@
 THIRD-PARTY NOTICES
 
-OtioSharp is licensed under the Apache License, Version 2.0 (see LICENSE). The
+OtioSharp is licensed under the Apache License, Version 2.0, whose text is reproduced in section 1 below. The
 OtioSharp.Native.* packages contain the otiosharp_native library, which
 statically links the third-party components below. The OtioSharp.Adapters.*
 and OtioSharp.Bundles packages are C# ports of upstream Apache-2.0 code; their
@@ -9,7 +9,7 @@ OpenTimelineIO v0.18.1 sources under native/OpenTimelineIO.
 
 Components:
   1. OpenTimelineIO (opentimelineio and opentime libraries) - Apache-2.0
-  2. Imath (src/deps/Imath, linked through opentime)        - BSD-3-Clause
+  2. Imath (src/deps/Imath, linked by opentimelineio)       - BSD-3-Clause
   3. RapidJSON (src/deps/rapidjson, header-only)            - MIT
      including msinttypes (BSD-3-Clause), carried in the RapidJSON license file
 
