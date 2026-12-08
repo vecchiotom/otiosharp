@@ -252,7 +252,7 @@ Packing needs the native library for every RID under `runtimes/<rid>/native` (CI
 
 ## License
 
-Apache-2.0. See `LICENSE` and `NOTICE`.
+Apache-2.0. See `LICENSE` and `NOTICE`. Licence texts of the bundled native components (OpenTimelineIO, Imath, RapidJSON) are in `THIRD-PARTY-NOTICES.txt`, which ships in every package.
 
 ## FCPXML adapter
 

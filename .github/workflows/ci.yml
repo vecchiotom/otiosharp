@@ -212,6 +212,10 @@ jobs:
           test "$(ls artifacts/packages/*.snupkg | wc -l)" = 4
           for rid in win-x64 linux-x64 linux-musl-x64 linux-arm64 osx-arm64; do
             unzip -l artifacts/packages/OtioSharp.Native.$rid.*.nupkg | grep -q "runtimes/$rid/native/"
+            unzip -p artifacts/packages/OtioSharp.Native.$rid.*.nupkg THIRD-PARTY-NOTICES.txt > artifacts/third-party-$rid.txt
+            for name in OpenTimelineIO Imath RapidJSON; do
+              grep -q "$name" artifacts/third-party-$rid.txt
+            done
           done
           unzip -p artifacts/packages/OtioSharp.[0-9]*.nupkg OtioSharp.nuspec > artifacts/OtioSharp.nuspec
           for rid in win-x64 linux-x64 linux-musl-x64 linux-arm64 osx-arm64; do
@@ -226,6 +230,9 @@ jobs:
           grep -E 'license|repository|readme|<version>' artifacts/OtioSharp.Bundles.nuspec
           unzip -l artifacts/packages/OtioSharp.Bundles.[0-9]*.nupkg | grep -q 'README.md'
           unzip -l artifacts/packages/OtioSharp.Bundles.[0-9]*.nupkg | grep -q 'NOTICE'
+          for pkg in OtioSharp OtioSharp.Adapters.Cmx3600 OtioSharp.Adapters.Fcpx OtioSharp.Bundles; do
+            unzip -l artifacts/packages/$pkg.[0-9]*.nupkg | grep -q 'THIRD-PARTY-NOTICES.txt'
+          done
           unzip -p artifacts/packages/OtioSharp.Adapters.Fcpx.[0-9]*.nupkg OtioSharp.Adapters.Fcpx.nuspec > artifacts/OtioSharp.Adapters.Fcpx.nuspec
           grep -q '<dependency id="OtioSharp" ' artifacts/OtioSharp.Adapters.Fcpx.nuspec
           grep -E 'license|repository|readme|<version>' artifacts/OtioSharp.Adapters.Fcpx.nuspec
