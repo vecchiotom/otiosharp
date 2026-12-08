@@ -32,7 +32,14 @@ follow the git tags (`vX.Y.Z-preview.N`).
 
 ### Fixed
 
-- `OtioSharp.Bundles`: a failed move of extracted names puts back the names already moved.
+- `OtioSharp.Bundles`: a failed move of extracted names puts back the names already moved when they
+  still look unchanged (same size and modification time); any that cannot be taken back are listed in
+  a `BundleRollbackException`.
+- `OtioSharp.Adapters.Cmx3600`: `WriteFile` renders the text first, writes a temporary file in the
+  destination directory and renames it over the destination, so a refused write leaves the
+  destination unchanged and a symbolic link at the path is replaced, not followed. The new file keeps
+  the old file's permission bits less setuid, setgid, sticky and group or other write, or is 0600
+  when there was none or the path is a link.
 - `OtioSharp.Adapters.Cmx3600`: a multi-track event keeps the original on the first track instead
   of leaving it unattached, the timeline is disposed when a read fails, lines are read one at a time,
   and record positions are computed in one pass instead of one walk per event (20,000 clips took
@@ -66,13 +73,11 @@ follow the git tags (`vX.Y.Z-preview.N`).
 - `OtioSharp.Bundles`: overwriting an existing `.otioz` keeps the old file's permission bits on
   Linux and macOS, less setuid, setgid, sticky and group or other write (at most 0755). A link at
   the destination stays refused.
-- `OtioSharp.Adapters.Cmx3600`: an event with more than 100,000 comment lines, or an EDL that needs
-  more than 2,000,000 work units (about 200,000 `AA/V` events), is refused at the default options.
+- Breaking: `OtioSharp.Adapters.Cmx3600`: an event with more than 100,000 comment lines, or an EDL that needs
+  more than 2,000,000 work units (about 200,000 single-track events or about 66,000 `AA/V` events), is refused at the default options.
   Raise the options for trusted input.
-- `OtioSharp.Adapters.Cmx3600`: `WriteFile` renders the text first, writes a temporary file in the
-  destination directory and renames it over the destination. A symbolic link at the path is
-  replaced, not followed. The new file keeps the old file's permission bits less setuid, setgid,
-  sticky and group or other write, or is 0600 when there was none or the path is a link.
+- `OtioObject.ReadFile`, `ReadStream` and `ReadString` read the document once into one buffer
+  instead of keeping several copies. Limits and error codes are unchanged.
 - Breaking: the native ABI version is 4. The native packages and `OtioSharp` must be the same version.
 - Breaking: `OtioReadOptions` has four new immutable limits, `MaxObjects` (200,000), `MaxValues`
   (3,000,000), `MaxWork` (33,554,432) and `MaxObjectDepth` (64), applied by `ReadFile`, `ReadString`,
