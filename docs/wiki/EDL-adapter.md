@@ -28,7 +28,7 @@ Console.WriteLine($"{fromEdl.FindClips().Count} clip, {fromEdl.Duration.ToSecond
 ## Entry points
 
 - `Cmx3600.ReadString`, `Cmx3600.ReadFile`, `Cmx3600.ReadStream` (decoded as UTF-8) and `Cmx3600.Read` (from a `TextReader`) return a `Timeline`.
-- `Cmx3600.Write` returns EDL text for the first track and does not modify the timeline. `Cmx3600.WriteFile` writes UTF-8 without a byte order mark.
+- `Cmx3600.Write` returns EDL text for the first track and does not modify the timeline. `Cmx3600.WriteFile` writes UTF-8 without a byte order mark. It renders the whole text first, writes a temporary file in the destination directory and replaces the destination with it, so a refused or failed write leaves the destination unchanged and no temporary file behind. A symbolic link at the path is replaced, never written through, so its target is not truncated. The new file keeps the mode of the file it replaces without set-user-ID, set-group-ID, sticky or group and other write bits, or is owner-only (0600) when the path was missing or a link.
 
 ## Options
 

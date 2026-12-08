@@ -1,4 +1,5 @@
 // Derived from the OpenTimelineIO cmx_3600 adapter, Copyright Contributors to the OpenTimelineIO project, Apache-2.0.
+using System.Runtime.Versioning;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -223,10 +224,52 @@ public static class Cmx3600
         }
     }
 
-    /// <summary>Writes the timeline as EDL text to a file, encoded as UTF-8 without a byte order mark.</summary>
+    /// <summary>Writes the timeline as EDL text to a file, encoded as UTF-8 without a byte order mark, through a temporary file in the same directory that replaces the destination when the write completes. The whole text is rendered first, so a refused write leaves the destination and the directory unchanged. The destination is replaced, not written through: a symbolic link at the path is replaced by the new file and its target is left alone. The new file takes the permissions of the file it replaces without the set-user-ID, set-group-ID and sticky bits and without group or other write permission, or owner-only (0600) when there was none or the path is a symbolic link; on Windows it inherits the permissions of the directory.</summary>
     public static void WriteFile(Timeline timeline, string path, Cmx3600WriteOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(path);
-        File.WriteAllText(path, Write(timeline, options), new UTF8Encoding(false));
+        var text = Write(timeline, options);
+        var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        var temporary = Path.Combine(directory, "." + Guid.NewGuid().ToString("N")[..8] + ".tmp");
+        try
+        {
+            var create = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+            if (!OperatingSystem.IsWindows())
+            {
+                create.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            }
+
+            using (var stream = new StreamWriter(temporary, new UTF8Encoding(false), create))
+            {
+                stream.Write(text);
+            }
+
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(temporary, ReplacementMode(path));
+            }
+
+            File.Move(temporary, path, true);
+        }
+        finally
+        {
+            File.Delete(temporary);
+        }
+    }
+
+    [UnsupportedOSPlatform("windows")]
+    private static UnixFileMode ReplacementMode(string path)
+    {
+        const UnixFileMode OwnerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        const UnixFileMode Ceiling = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+            | UnixFileMode.GroupRead | UnixFileMode.GroupExecute
+            | UnixFileMode.OtherRead | UnixFileMode.OtherExecute;
+        var info = new FileInfo(path);
+        if (info.LinkTarget is not null || !info.Exists)
+        {
+            return OwnerOnly;
+        }
+
+        return File.GetUnixFileMode(path) & Ceiling;
     }
 }
