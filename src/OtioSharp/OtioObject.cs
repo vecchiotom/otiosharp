@@ -90,7 +90,7 @@ public abstract class OtioObject : SafeHandle
         return ReadCheckedBuffer(effective.ReadChecked(stream, out _), effective);
     }
 
-    /// <summary>Parses an OTIO JSON document and returns the root object as its typed wrapper. The text is checked against <paramref name="options"/> (default <see cref="OtioReadOptions.Default"/>) first.</summary>
+    /// <summary>Parses an OTIO JSON document and returns the root object as its typed wrapper. The text is checked against <paramref name="options"/> (default <see cref="OtioReadOptions.Default"/>) first. A NUL character in the text is not rejected; the native parser stops there and ignores what follows.</summary>
     public static unsafe OtioObject ReadString(string json, OtioReadOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(json);

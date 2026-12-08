@@ -180,11 +180,13 @@ public sealed record OtioReadOptions
     private byte[] ReadBounded(Stream stream, out int length)
     {
         const int InitialCapacity = 65536;
+        const long TrustedHintCeiling = 1024 * 1024;
         var limit = Math.Min(MaxBytes + 1, Array.MaxLength - 1);
         long hint = InitialCapacity;
         if (stream.CanSeek)
         {
-            hint = Math.Max(0, stream.Length - stream.Position);
+            var remaining = Math.Max(0, stream.Length - stream.Position);
+            hint = stream is FileStream ? remaining : Math.Min(remaining, TrustedHintCeiling);
         }
 
         var capacity = (int)Math.Min(hint, limit);

@@ -96,7 +96,7 @@ internal static class LegacyReadOracle
 
 public class ReadParityTests
 {
-    private sealed class ChoppedStream(byte[] data, int chunk, bool seekable, int reportedLength) : Stream
+    private sealed class ChoppedStream(byte[] data, int chunk, bool seekable, long reportedLength) : Stream
     {
         private int position;
 
@@ -271,7 +271,7 @@ public class ReadParityTests
         }
 
         yield return [];
-        yield return "﻿{}"u8.ToArray();
+        yield return "\uFEFF{}"u8.ToArray();
         yield return [0xEF, 0xBB, 0xBF, (byte)'{', (byte)'}'];
         yield return [(byte)'{', 0, (byte)'}'];
         yield return [0];
@@ -378,6 +378,43 @@ public class ReadParityTests
         Assert.Contains($"|{OtioReadOptions.DocumentTooLargeCode}|The document exceeds 1000 bytes.", expected);
         Assert.Equal(expected, NewStream(new ChoppedStream(data, 64, true, 10), options));
         Assert.Equal(expected, NewStream(new ChoppedStream(data, 64, true, 1000), options));
+    }
+
+    [Theory]
+    [InlineData(long.MaxValue)]
+    [InlineData(134217728L)]
+    [InlineData(67108864L)]
+    public void A_stream_that_reports_a_huge_length_does_not_make_the_reader_allocate_it(long reportedLength)
+    {
+        var data = "[1]"u8.ToArray();
+        var options = new OtioReadOptions();
+        var before = GC.GetAllocatedBytesForCurrentThread();
+
+        var outcome = NewStream(new ChoppedStream(data, 64, true, reportedLength), options);
+
+        Assert.StartsWith("ok", outcome);
+        Assert.True(GC.GetAllocatedBytesForCurrentThread() - before < 4 * 1024 * 1024);
+    }
+
+    [Fact]
+    public void A_stream_whose_length_is_smaller_than_its_content_still_reads_all_of_it_and_hits_the_limit()
+    {
+        var data = Encoding.UTF8.GetBytes("[" + new string(' ', 3000) + "]");
+        var roomy = new OtioReadOptions();
+        var tight = new OtioReadOptions { MaxBytes = 2000 };
+
+        Assert.Equal(OldStream(data, roomy), NewStream(new ChoppedStream(data, 100, true, 3), roomy));
+        Assert.Equal(OldStream(data, tight), NewStream(new ChoppedStream(data, 100, true, 3), tight));
+        Assert.Contains($"|{OtioReadOptions.DocumentTooLargeCode}|", OldStream(data, tight));
+    }
+
+    [Fact]
+    public void Text_after_a_nul_is_not_rejected_by_the_check_as_before()
+    {
+        var text = "{}\0garbage";
+
+        Assert.StartsWith("ok", OldText(text, OtioReadOptions.Default));
+        Assert.Equal(OldText(text, OtioReadOptions.Default), NewText(text, OtioReadOptions.Default));
     }
 
     [Fact]
