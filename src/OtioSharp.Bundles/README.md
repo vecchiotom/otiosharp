@@ -11,6 +11,7 @@ native install.
 using OtioSharp;
 using OtioSharp.Bundles;
 
+using var timeline = new Timeline { Name = "hand-off" };
 OtioBundle.WriteOtioz(timeline, "hand-off.otioz", new BundleWriteOptions { MediaBaseDirectory = "media-source", MediaRoots = ["media-source"] });
 using var packed = (Timeline)OtioBundle.ReadOtioz("hand-off.otioz");
 ```
