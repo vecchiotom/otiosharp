@@ -156,6 +156,19 @@ public class WriteStreamTests : IDisposable
     }
 
     [Fact]
+    public void A_failure_while_writing_the_temporary_file_leaves_the_destination_and_no_temporary_file()
+    {
+        using var document = Large();
+        var path = Path.Combine(work, "kept.otio");
+        File.WriteAllText(path, "original");
+
+        Assert.Throws<IOException>(() => document.WriteFile(path, 4, _ => new FailingStream()));
+
+        Assert.Equal("original", File.ReadAllText(path));
+        Assert.Equal(new[] { path }, Directory.GetFileSystemEntries(work));
+    }
+
+    [Fact]
     public void A_failed_move_leaves_the_destination_and_no_temporary_file()
     {
         using var document = Empty();

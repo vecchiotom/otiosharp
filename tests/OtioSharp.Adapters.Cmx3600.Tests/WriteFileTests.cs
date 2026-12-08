@@ -130,4 +130,20 @@ public sealed class WriteFileTests : IDisposable
         Cmx3600.WriteFile(Good(), target);
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(target));
     }
+
+    [Fact]
+    public void A_stream_that_lies_about_its_length_is_still_read_correctly()
+    {
+        var text = Cmx3600.Write(Good());
+        using var liar = new LyingLengthStream(System.Text.Encoding.UTF8.GetBytes(text), long.MaxValue / 2);
+
+        var timeline = Cmx3600.ReadStream(liar, new Cmx3600ReadOptions { MaxBytes = 4L * 1024 * 1024 * 1024 });
+
+        Assert.Equal("title", timeline.Name);
+    }
+
+    private sealed class LyingLengthStream(byte[] content, long claimed) : MemoryStream(content)
+    {
+        public override long Length => claimed;
+    }
 }
