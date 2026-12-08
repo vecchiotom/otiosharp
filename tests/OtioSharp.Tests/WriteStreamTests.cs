@@ -193,8 +193,14 @@ public class WriteStreamTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(work, "missing")));
     }
 
-    [Fact]
-    public void WriteFile_keeps_the_permissions_of_the_file_it_replaces()
+    [Theory]
+    [InlineData(0x1A4, 0x1A4)]
+    [InlineData(0x1FF, 0x1ED)]
+    [InlineData(0x9ED, 0x1ED)]
+    [InlineData(0x5ED, 0x1ED)]
+    [InlineData(0x3FF, 0x1ED)]
+    [InlineData(0x180, 0x180)]
+    public void WriteFile_masks_the_mode_of_the_file_it_replaces(int before, int after)
     {
         if (OperatingSystem.IsWindows())
         {
@@ -204,11 +210,81 @@ public class WriteStreamTests : IDisposable
         using var document = Empty();
         var path = Path.Combine(work, "mode.otio");
         File.WriteAllText(path, "old");
-        File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead);
+        File.SetUnixFileMode(path, (UnixFileMode)before);
 
         document.WriteFile(path);
 
-        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead, File.GetUnixFileMode(path));
+        Assert.Equal((UnixFileMode)after, File.GetUnixFileMode(path));
+    }
+
+    [Fact]
+    public void WriteFile_creates_a_new_file_owner_only()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var document = Empty();
+        var path = Path.Combine(work, "new.otio");
+
+        document.WriteFile(path);
+
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(path));
+    }
+
+    [Fact]
+    public void A_symbolic_link_destination_is_replaced_owner_only_and_the_target_is_untouched()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var document = Empty();
+        var target = Path.Combine(work, "target.txt");
+        var link = Path.Combine(work, "link.otio");
+        File.WriteAllText(target, "target");
+        File.SetUnixFileMode(target, (UnixFileMode)0x9B6);
+        File.CreateSymbolicLink(link, target);
+
+        document.WriteFile(link);
+
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(link));
+        Assert.Equal((UnixFileMode)0x9B6, File.GetUnixFileMode(target));
+        Assert.Equal("target", File.ReadAllText(target));
+    }
+
+    [Fact]
+    public void A_dangling_symbolic_link_destination_is_replaced()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var document = Empty();
+        var link = Path.Combine(work, "dangling.otio");
+        File.CreateSymbolicLink(link, Path.Combine(work, "nowhere"));
+
+        document.WriteFile(link);
+
+        Assert.Null(new FileInfo(link).LinkTarget);
+        Assert.False(File.Exists(Path.Combine(work, "nowhere")));
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(link));
+    }
+
+    [Fact]
+    public void A_failure_before_the_move_leaves_the_destination_and_no_temporary_file()
+    {
+        using var document = Large();
+        var path = Path.Combine(work, "kept.otio");
+        File.WriteAllText(path, "original");
+
+        Assert.ThrowsAny<IOException>(() => document.WriteFile(Path.Combine(work, "kept.otio", "child.otio")));
+
+        Assert.Equal("original", File.ReadAllText(path));
+        Assert.Equal(new[] { path }, Directory.GetFileSystemEntries(work));
     }
 
     [Fact]
