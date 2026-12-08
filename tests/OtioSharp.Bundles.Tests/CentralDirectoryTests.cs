@@ -239,4 +239,45 @@ public class CentralDirectoryTests
         var options = new BundleReadOptions { AllowUnexpectedEntries = true, Limits = BundleLimits.Default with { MaxEntries = 5 } };
         Assert.Equal("MaxEntries", Assert.Throws<BundleLimitException>(() => OtioBundle.ReadOtioz(path, options)).Limit);
     }
+
+    private static byte[] WithArchiveComment(byte[] archive, int length, byte[]? start = null)
+    {
+        var comment = new byte[length];
+        start?.CopyTo(comment, 0);
+        var result = (byte[])[.. archive, .. comment];
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(archive.Length - 2), (ushort)length);
+        return result;
+    }
+
+    [Theory]
+    [InlineData(65_487, 20)]
+    [InlineData(65_487, 48)]
+    [InlineData(65_488, 20)]
+    [InlineData(65_488, 30)]
+    [InlineData(65_488, 40)]
+    [InlineData(65_488, 48)]
+    [InlineData(65_500, 21)]
+    [InlineData(65_500, 40)]
+    [InlineData(65_500, 48)]
+    [InlineData(65_535, 20)]
+    [InlineData(65_535, 30)]
+    [InlineData(65_535, 40)]
+    [InlineData(65_535, 48)]
+    public void AFakeLocatorIsRefusedEvenWhenALongCommentPushesTheWindowOutOfTheTailBuffer(int comment, int distance)
+    {
+        var trailer = new byte[48];
+        BinaryPrimitives.WriteUInt32LittleEndian(trailer.AsSpan(48 - distance), 0x07064b50);
+        AssertRefused(WithArchiveComment(ClassicWithExtraRecords(0, trailer), comment), "locator signature");
+    }
+
+    [Theory]
+    [InlineData(65_535, false)]
+    [InlineData(65_535, true)]
+    [InlineData(100, true)]
+    public void ALegitArchiveWithALongCommentReadsEvenIfTheCommentHoldsALocatorSignature(int comment, bool signature)
+    {
+        var bytes = WithArchiveComment(ClassicWithExtraRecords(0), comment, signature ? [0x50, 0x4B, 0x06, 0x07, 0x50, 0x4B, 0x06, 0x07] : null);
+        using var sandbox = new Sandbox();
+        Assert.IsType<Timeline>(OtioBundle.ReadOtioz(ZipFixture.Save(sandbox, bytes)));
+    }
 }

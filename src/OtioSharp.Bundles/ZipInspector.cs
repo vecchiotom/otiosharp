@@ -29,12 +29,13 @@ internal static class ZipInspector
             throw new BundleFormatException("Not a zip archive: the file is too small.");
         }
 
-        var tailLength = (int)Math.Min(length, 22 + 65535);
+        const int Window = 48;
+        var tailLength = (int)Math.Min(length, 22 + 65535 + Window);
         var tail = new byte[tailLength];
         stream.Position = length - tailLength;
         stream.ReadExactly(tail);
         var index = -1;
-        for (var candidate = tailLength - 4; candidate >= 0; candidate--)
+        for (var candidate = tailLength - 4; candidate >= Math.Max(0, tailLength - 22 - 65535); candidate--)
         {
             if (BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(candidate)) == EndOfCentralDirectory)
             {
