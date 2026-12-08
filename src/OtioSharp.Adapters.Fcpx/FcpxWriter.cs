@@ -21,9 +21,9 @@ internal sealed class FcpxWriter
 
     private readonly OtioObject input;
     private readonly FcpxWriteOptions options;
-    private readonly XElem fcpxml;
-    private readonly XElem resources;
-    private readonly XElem eventResource;
+    private XElem fcpxml;
+    private XElem resources;
+    private XElem eventResource;
     private readonly List<Timeline> timelines;
     private readonly Dictionary<string, XElem> formatsByFrameDuration = [];
     private readonly Dictionary<string, XElem> formatsById = [];
@@ -66,18 +66,44 @@ internal sealed class FcpxWriter
 
     internal string ToXml()
     {
+        using var text = new StringWriter();
+        WriteTo(text);
+        ReleaseTree();
+        return text.ToString();
+    }
+
+    private void ReleaseTree()
+    {
+        fcpxml = null!;
+        resources = null!;
+        eventResource = null!;
+        formatsByFrameDuration.Clear();
+        formatsById.Clear();
+        exactFormats.Clear();
+        assetsBySrc.Clear();
+        assetsById.Clear();
+        mediaByName.Clear();
+        mediaById.Clear();
+        assetClipsByName.Clear();
+        spines.Clear();
+    }
+
+    internal void WriteTo(TextWriter target)
+    {
         XElem.Meter = AddOutput;
         try
         {
-            return BuildXml();
+            BuildTree();
         }
         finally
         {
             XElem.Meter = null;
         }
+
+        Serialize(target);
     }
 
-    private string BuildXml()
+    private void BuildTree()
     {
         foreach (var project in timelines)
         {
@@ -106,7 +132,6 @@ internal sealed class FcpxWriter
         }
 
         MoveMarkersToEnd(fcpxml);
-        return Serialize();
     }
 
     internal static IEnumerable<OtioObject> Descendants(OtioObject root)
@@ -384,6 +409,7 @@ internal sealed class FcpxWriter
 
             var start = CanonicalTime(knownStart ?? NativeStart((Item)child, "An item has no range in its parent."));
             var formatId = connectedFormatId ??= TrackFormatId(track);
+            Charge(2);
             var parentElement = SpineOf(spine).Find(this, start, formatId)
                 ?? throw Unsupported("connected-clip-without-parent", "A clip on an upper track starts where the first video track has no clip; FCPXML needs a clip to connect it to.");
             var offset = OffsetBasedOnParent(childElement, parentElement, formatId);
@@ -433,7 +459,7 @@ internal sealed class FcpxWriter
     {
         var children = ChildrenOf(parent).ToList();
         var result = new List<(OtioObject Item, RationalTime? Start)>(children.Count);
-        if (parent is not Track { SourceRange: null } track)
+        if (parent is not Track track)
         {
             foreach (var child in children)
             {
@@ -444,8 +470,8 @@ internal sealed class FcpxWriter
         }
 
         var durations = new List<RationalTime?>(children.Count);
-        double? rate = null;
-        var uniform = true;
+        var accumulators = new Dictionary<double, RationalTime>();
+        var computable = true;
         foreach (var child in children)
         {
             Charge(1);
@@ -453,30 +479,67 @@ internal sealed class FcpxWriter
             {
                 var duration = DurationOf(item);
                 durations.Add(duration);
-                rate ??= duration.Rate;
-                uniform &= duration.Rate == rate;
+                if (!accumulators.ContainsKey(duration.Rate))
+                {
+                    accumulators[duration.Rate] = new RationalTime(0, duration.Rate);
+                    computable &= accumulators.Count <= MaxFoldedRates;
+                }
             }
             else
             {
                 durations.Add(null);
-                uniform &= child is Transition;
+                computable &= child is Transition;
             }
         }
 
-        var sum = 0.0;
+        var trim = track.SourceRange;
+        var rates = computable ? accumulators.Keys.ToArray() : [];
         for (var index = 0; index < children.Count; index++)
         {
             RationalTime? start = null;
-            if (uniform && durations[index] is { } own)
+            if (computable && durations[index] is { } own)
             {
-                start = new RationalTime(sum, own.Rate);
-                sum += own.Value;
+                start = TrimmedStart(trim, accumulators[own.Rate], own);
+                foreach (var rate in rates)
+                {
+                    accumulators[rate] += own;
+                }
+
+                Charge(rates.Length - 1);
             }
 
             result.Add((children[index], start));
         }
 
         return result;
+    }
+
+    private const int MaxFoldedRates = 16;
+
+    private static RationalTime? TrimmedStart(TimeRange? trim, RationalTime start, RationalTime duration)
+    {
+        if (trim is not { } limit)
+        {
+            return start;
+        }
+
+        var range = new TimeRange(start, duration);
+        if (limit.StartTime >= range.EndTimeExclusive || limit.EndTimeExclusive <= range.StartTime)
+        {
+            return null;
+        }
+
+        if (range.StartTime < limit.StartTime)
+        {
+            range = new TimeRange(limit.StartTime, RationalTime.DurationFromStartEndTime(limit.StartTime, range.EndTimeExclusive));
+        }
+
+        if (range.EndTimeExclusive > limit.EndTimeExclusive)
+        {
+            range = new TimeRange(range.StartTime, RationalTime.DurationFromStartEndTime(range.StartTime, limit.EndTimeExclusive));
+        }
+
+        return range.StartTime;
     }
 
     private bool ItemInCompoundClip(Composable item)
@@ -866,11 +929,11 @@ internal sealed class FcpxWriter
             : new FormatClock(FcpxTime.FrameRate(format.Get("frameDuration")!, int.MaxValue - 1), null);
     }
 
-    private string Serialize()
+    private void Serialize(TextWriter target)
     {
         Validate(fcpxml);
-        var output = new StringBuilder();
-        output.Append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE fcpxml>\n");
+        var output = new CountingWriter(target, options.MaxOutputChars);
+        output.Write("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE fcpxml>\n");
         var settings = new XmlWriterSettings
         {
             Indent = true,
@@ -888,8 +951,8 @@ internal sealed class FcpxWriter
             WriteElement(writer, fcpxml);
         }
 
-        output.Append('\n');
-        return output.ToString();
+        output.Write('\n');
+        output.Flush();
     }
 
     private void Validate(XElem root)
@@ -1028,6 +1091,48 @@ internal sealed class FcpxWriter
             }
 
             return low < candidates.Count && !(candidates[low].Offset > time) ? candidates[low].Element : null;
+        }
+    }
+
+    private sealed class CountingWriter(TextWriter target, long limit) : TextWriter
+    {
+        private long written;
+
+        public override System.Text.Encoding Encoding => target.Encoding;
+
+        public override void Write(char value)
+        {
+            Count(1);
+            target.Write(value);
+        }
+
+        public override void Write(char[] buffer, int index, int count)
+        {
+            Count(count);
+            target.Write(buffer, index, count);
+        }
+
+        public override void Write(string? value)
+        {
+            Count(value?.Length ?? 0);
+            target.Write(value);
+        }
+
+        public override void Write(ReadOnlySpan<char> buffer)
+        {
+            Count(buffer.Length);
+            target.Write(buffer);
+        }
+
+        public override void Flush() => target.Flush();
+
+        private void Count(int chars)
+        {
+            written += chars;
+            if (written > limit)
+            {
+                throw new FcpxLimitException("output-limit-exceeded", $"The output is longer than the limit of {limit} characters.");
+            }
         }
     }
 

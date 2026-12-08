@@ -1,13 +1,31 @@
 // Derived from the OpenTimelineIO fcpx_xml adapter, Copyright Contributors to the OpenTimelineIO project, Apache-2.0.
 namespace OtioSharp.Adapters.Fcpx;
 
-internal sealed class MeteredAttributes : List<KeyValuePair<string, string>>
+internal sealed class MeteredAttributes : IEnumerable<KeyValuePair<string, string>>
 {
-    internal new void Add(KeyValuePair<string, string> attribute)
+    private readonly List<KeyValuePair<string, string>> items = [];
+
+    internal int Count => items.Count;
+
+    internal KeyValuePair<string, string> this[int index]
     {
-        XElem.Meter?.Invoke(attribute.Key.Length + attribute.Value.Length);
-        base.Add(attribute);
+        get => items[index];
+        set
+        {
+            XElem.Meter?.Invoke(value.Value.Length);
+            items[index] = value;
+        }
     }
+
+    internal void Add(KeyValuePair<string, string> attribute)
+    {
+        XElem.Meter?.Invoke(attribute.Key.Length + attribute.Value.Length + 4);
+        items.Add(attribute);
+    }
+
+    public IEnumerator<KeyValuePair<string, string>> GetEnumerator() => items.GetEnumerator();
+
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => items.GetEnumerator();
 }
 
 internal sealed class XElem
@@ -19,7 +37,7 @@ internal sealed class XElem
 
     internal XElem(string name, XElem? parent = null)
     {
-        Meter?.Invoke(name.Length);
+        Meter?.Invoke((name.Length * 2) + 5);
         Name = name;
         Parent = parent;
     }
@@ -34,7 +52,7 @@ internal sealed class XElem
 
     internal XElem? Parent { get; set; }
 
-    internal MeteredAttributes Attributes { get; } = [];
+    internal MeteredAttributes Attributes { get; } = new();
 
     internal List<XElem> Children { get; } = [];
 
@@ -67,7 +85,6 @@ internal sealed class XElem
         {
             if (Attributes[index].Key == name)
             {
-                Meter?.Invoke(value.Length);
                 Attributes[index] = new KeyValuePair<string, string>(name, value);
                 return;
             }

@@ -72,12 +72,19 @@ public static class Fcpx
     /// <summary>Writes a <see cref="Timeline"/>, or every timeline inside a <see cref="SerializableCollection"/>, as FCPXML version 1.8, laid out as upstream does. Constructs the format cannot express are refused with an <see cref="FcpxUnsupportedException"/>, never dropped silently. The timeline is not modified and no media is opened.</summary>
     public static string Write(OtioObject root, FcpxWriteOptions? options = null)
     {
+        string? text = null;
+        RunWriter(root, options, writer => text = writer.ToXml());
+        return text!;
+    }
+
+    private static void RunWriter(OtioObject root, FcpxWriteOptions? options, Action<FcpxWriter> run)
+    {
         ArgumentNullException.ThrowIfNull(root);
         var effective = options ?? FcpxWriteOptions.Default;
         effective.Validate();
         try
         {
-            return new FcpxWriter(root, effective).ToXml();
+            run(new FcpxWriter(root, effective));
         }
         catch (OtioException error)
         {
@@ -97,7 +104,20 @@ public static class Fcpx
     public static void WriteFile(OtioObject root, string path, FcpxWriteOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(path);
-        File.WriteAllText(path, Write(root, options), Utf8);
+        var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            RunWriter(root, options, writer =>
+            {
+                using var stream = new StreamWriter(temporary, false, Utf8);
+                writer.WriteTo(stream);
+            });
+            File.Move(temporary, path, true);
+        }
+        finally
+        {
+            File.Delete(temporary);
+        }
     }
 
     private static FcpxReadOptions Validate(FcpxReadOptions? options)

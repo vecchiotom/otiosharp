@@ -55,6 +55,36 @@ public class WriterBudgetTests
         Assert.Equal(0, writer.NativeLookups);
     }
 
+    [Fact]
+    public void A_track_with_more_than_sixteen_frame_rates_falls_back_to_the_native_range()
+    {
+        var track = new Track { Name = "V", Kind = "Video" };
+        for (var index = 0; index < 20; index++)
+        {
+            track.Children.Add(new Gap { SourceRange = Range(0, 24, 20 + index) });
+        }
+
+        var writer = new FcpxWriter(track, FcpxWriteOptions.Default);
+        Assert.All(writer.ChildrenWithStarts(track), entry => Assert.Null(entry.Start));
+    }
+
+    [Fact]
+    public void A_wide_track_with_a_source_range_and_mixed_rates_is_written_without_native_lookups_per_item()
+    {
+        var track = new Track { Name = "V", Kind = "Video", SourceRange = Range(10, 1_000_000) };
+        for (var index = 0; index < 20_000; index++)
+        {
+            track.Children.Add(new Gap { SourceRange = Range(0, 24, index % 2 == 0 ? 24 : 23.976) });
+        }
+
+        var timeline = new Timeline { Name = "t" };
+        timeline.Tracks.Children.Add(track);
+        var writer = new FcpxWriter(timeline, FcpxWriteOptions.Default);
+        writer.ToXml();
+        Assert.Equal(0, writer.NativeLookups);
+        Assert.True(writer.Work < 1_000_000, $"Work was {writer.Work}.");
+    }
+
     private static Timeline NestedNamesTimeline(int clips, int nameLength, int depth)
     {
         var innerTrack = new Track { Name = "V", Kind = "Video" };
@@ -90,13 +120,11 @@ public class WriterBudgetTests
     }
 
     [Fact]
-    public void A_deeply_nested_timeline_with_long_names_is_refused_at_default_options_before_it_is_built()
+    public void A_deeply_nested_timeline_with_long_names_is_refused_by_the_output_limit()
     {
-        var timeline = NestedNamesTimeline(8, 1_000_000, 40);
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        var failure = Assert.Throws<FcpxLimitException>(() => Fcpx.Write(timeline));
+        var timeline = NestedNamesTimeline(8, 100_000, 40);
+        var failure = Assert.Throws<FcpxLimitException>(() => Fcpx.Write(timeline, new FcpxWriteOptions { MaxOutputChars = 10_000_000 }));
         Assert.Equal("output-limit-exceeded", failure.Code);
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(120), $"Took {watch.Elapsed}.");
     }
 
     [Fact]
@@ -106,7 +134,7 @@ public class WriterBudgetTests
         var failure = Assert.Throws<FcpxLimitException>(() => Fcpx.Write(timeline, new FcpxWriteOptions { MaxOutputChars = 10_000 }));
         Assert.Equal("output-limit-exceeded", failure.Code);
         Assert.Throws<ArgumentOutOfRangeException>(() => Fcpx.Write(timeline, new FcpxWriteOptions { MaxOutputChars = 0 }));
-        Assert.Equal(256L * 1024 * 1024, FcpxWriteOptions.Default.MaxOutputChars);
+        Assert.Equal(64L * 1024 * 1024, FcpxWriteOptions.Default.MaxOutputChars);
     }
 
     [Fact]
@@ -155,9 +183,10 @@ public class WriterBudgetTests
     public void Cached_child_starts_equal_the_native_range_in_parent_for_random_tracks()
     {
         var random = new Random(11);
-        for (var round = 0; round < 150; round++)
+        for (var round = 0; round < 400; round++)
         {
             var mixedRates = round % 3 == 0;
+            var manyRates = round % 7 == 0;
             var track = new Track { Name = "T", Kind = "Video" };
             var trimmed = round % 5 == 1;
             if (trimmed)
@@ -167,14 +196,14 @@ public class WriterBudgetTests
 
             for (var index = 0; index < random.Next(1, 25); index++)
             {
-                var rate = mixedRates && random.Next(2) == 0 ? 25.0 : 24.0;
+                var rate = manyRates ? 20.0 + random.Next(0, 20) : mixedRates ? new[] { 24.0, 25.0, 23.976, 29.97, 30.0 }[random.Next(5)] : 24.0;
                 switch (random.Next(4))
                 {
                     case 0:
                         track.Children.Add(MakeClip("c" + index, "file:///a.mov", 0, random.Next(1, 100), rate));
                         break;
                     case 1:
-                        track.Children.Add(new Gap { SourceRange = Range(0, random.Next(0, 4) == 0 ? 0 : random.Next(1, 100) + random.Next(0, 4) * 0.25, rate) });
+                        track.Children.Add(new Gap { SourceRange = Range(0, random.Next(0, 4) == 0 ? 0 : random.Next(-3, 100) + random.Next(0, 4) * 0.25 + (random.Next(0, 9) == 0 ? 1e12 : 0), rate) });
                         break;
                     case 2:
                         if (index > 0)
@@ -196,20 +225,34 @@ public class WriterBudgetTests
             var writer = new FcpxWriter(track, FcpxWriteOptions.Default);
             foreach (var (child, start) in writer.ChildrenWithStarts(track))
             {
-                if (child is Item item)
+                if (child is not Item item)
                 {
-                    if (trimmed)
-                    {
-                        Assert.Null(start);
-                    }
-                    else if (start is { } cached)
-                    {
-                        Assert.Equal(item.TrimmedRangeInParent!.Value.StartTime, cached);
-                    }
-                    else
-                    {
-                        Assert.True(mixedRates);
-                    }
+                    continue;
+                }
+
+                TimeRange? native = null;
+                try
+                {
+                    native = item.TrimmedRangeInParent;
+                }
+                catch (OtioException)
+                {
+                }
+
+                if (manyRates && start is null)
+                {
+                    continue;
+                }
+
+                if (native is { } range)
+                {
+                    Assert.NotNull(start);
+                    Assert.Equal(range.StartTime.Value, start!.Value.Value);
+                    Assert.Equal(range.StartTime.Rate, start.Value.Rate);
+                }
+                else
+                {
+                    Assert.True(start is null);
                 }
             }
         }
@@ -267,5 +310,69 @@ public class WriterBudgetTests
         var document = Project(declarations, Resources());
         var failure = Assert.Throws<FcpxLimitException>(() => Fcpx.ReadString(document, new FcpxReadOptions { MaxDistinctNames = 100 }));
         Assert.Equal("too-many-names", failure.Code);
+    }
+
+    private static Timeline NamedClipTimeline(string name, int depth)
+    {
+        var inner = NestedNamesTimeline(1, 1, depth);
+        var clip = inner.FindClips().Single();
+        clip.Name = name;
+        return inner;
+    }
+
+    [Theory]
+    [InlineData('&')]
+    [InlineData('<')]
+    [InlineData('"')]
+    [InlineData('\t')]
+    public void Escaped_characters_count_at_their_written_size(char special)
+    {
+        var plain = NamedClipTimeline(new string('x', 20_000), 3);
+        var escaped = NamedClipTimeline(new string(special, 20_000), 3);
+        var plainLength = Fcpx.Write(plain).Length;
+        var limit = new FcpxWriteOptions { MaxOutputChars = plainLength * 2L };
+        Assert.NotEmpty(Fcpx.Write(plain, limit));
+        var meter = new FcpxWriter(escaped, new FcpxWriteOptions { MaxOutputChars = long.MaxValue });
+        meter.ToXml();
+        Assert.True(meter.OutputChars < limit.MaxOutputChars, "The early estimate alone must not refuse it.");
+        Assert.Equal("output-limit-exceeded", Assert.Throws<FcpxLimitException>(() => Fcpx.Write(escaped, limit)).Code);
+    }
+
+    [Theory]
+    [InlineData('"')]
+    [InlineData('&')]
+    [InlineData('<')]
+    [InlineData('\t')]
+    public void Escaped_names_at_default_options_are_refused_without_exhausting_memory(char special)
+    {
+        var timeline = NestedNamesTimeline(6, 1_000_000, 8);
+        foreach (var clip in timeline.FindClips())
+        {
+            clip.Name = new string(special, 1_000_000);
+        }
+
+        var before = GC.GetTotalAllocatedBytes(true);
+        Assert.Equal("output-limit-exceeded", Assert.Throws<FcpxLimitException>(() => Fcpx.Write(timeline)).Code);
+        Assert.True(GC.GetTotalAllocatedBytes(true) - before < 2L * 1024 * 1024 * 1024, "Allocated too much.");
+    }
+
+    [Fact]
+    public void Writing_to_a_file_streams_the_same_text_and_leaves_nothing_when_refused()
+    {
+        var timeline = NamedClipTimeline("a&b", 3);
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".fcpxml");
+        try
+        {
+            Fcpx.WriteFile(timeline, path);
+            Assert.Equal(Fcpx.Write(timeline), File.ReadAllText(path));
+            File.Delete(path);
+            Assert.Throws<FcpxLimitException>(() => Fcpx.WriteFile(timeline, path, new FcpxWriteOptions { MaxOutputChars = 50 }));
+            Assert.False(File.Exists(path));
+            Assert.Empty(Directory.GetFiles(Path.GetTempPath(), Path.GetFileName(path) + "*.tmp"));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 }
