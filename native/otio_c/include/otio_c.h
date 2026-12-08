@@ -59,6 +59,8 @@ typedef struct otio_error {
 
 typedef struct otio_object otio_object;
 
+typedef struct otio_document otio_document;
+
 typedef struct otio_read_limits {
     int64_t max_objects;
     int64_t max_values;
@@ -84,6 +86,13 @@ OTIO_C_API otio_object* otio_read_file(const char* utf8_path, otio_error* error)
 OTIO_C_API otio_object* otio_read_string(const char* utf8_json, otio_error* error);
 OTIO_C_API otio_object* otio_read_file_limited(const char* utf8_path, const otio_read_limits* limits, otio_error* error);
 OTIO_C_API otio_object* otio_read_string_limited(const char* utf8_json, const otio_read_limits* limits, otio_error* error);
+
+OTIO_C_API otio_document* otio_document_alloc(int64_t capacity, otio_error* error);
+OTIO_C_API unsigned char* otio_document_data(otio_document* document);
+OTIO_C_API int64_t otio_document_capacity(const otio_document* document);
+OTIO_C_API int32_t otio_document_resize(otio_document* document, int64_t capacity, otio_error* error);
+OTIO_C_API otio_object* otio_document_parse(otio_document* document, int64_t length, const otio_read_limits* limits, otio_error* error);
+OTIO_C_API void otio_document_free(otio_document* document);
 
 OTIO_C_API char* otio_write_string(const otio_object* object, int32_t indent, otio_error* error);
 typedef int32_t (*otio_write_sink)(void* context, const char* data, int64_t size);

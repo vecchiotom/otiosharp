@@ -77,6 +77,24 @@ internal static unsafe partial class NativeMethods
     [LibraryImport(Library, EntryPoint = "otio_read_string_limited")]
     internal static partial IntPtr ReadStringLimited(byte* json, NativeReadLimits* limits, NativeError* error);
 
+    [LibraryImport(Library, EntryPoint = "otio_document_alloc")]
+    internal static partial IntPtr DocumentAlloc(long capacity, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_document_data")]
+    internal static partial byte* DocumentData(IntPtr document);
+
+    [LibraryImport(Library, EntryPoint = "otio_document_capacity")]
+    internal static partial long DocumentCapacity(IntPtr document);
+
+    [LibraryImport(Library, EntryPoint = "otio_document_resize")]
+    internal static partial int DocumentResize(IntPtr document, long capacity, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_document_parse")]
+    internal static partial IntPtr DocumentParse(IntPtr document, long length, NativeReadLimits* limits, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_document_free")]
+    internal static partial void DocumentFree(IntPtr document);
+
     [LibraryImport(Library, EntryPoint = "otio_write_string")]
     internal static partial IntPtr WriteString(IntPtr handle, int indent, NativeError* error);
 
