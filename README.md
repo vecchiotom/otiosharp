@@ -202,7 +202,7 @@ Method: the same operations (read and write `.otio`, walk all clips, read and wr
 
 Run of 2026-12-08 on commit `16b0833` ([workflow run](https://github.com/vecchiotom/otiosharp/actions/runs/48051135905)). Numbers vary by runner.
 
-**ubuntu-24.04 (linux-x64)** (Intel(R) Xeon(R) 6975P-C, 4 cores, 15.3 GiB RAM, .NET SDK 10.0.404, Python 3.12.16, opentimelineio 0.18.1, BenchmarkDotNet 0.15.8)
+**ubuntu-24.04 (linux-x64)** (Ubuntu 24.04.5 LTS, kernel 7.0.0-1018-aws, Intel(R) Xeon(R) 6975P-C, 4 cores, 15.3 GiB RAM, .NET SDK 10.0.404, Python 3.12.16, opentimelineio 0.18.1, otio-cmx3600-adapter 1.0.0, BenchmarkDotNet 0.15.8)
 
 | Operation (50,000 clips) | OtioSharp median | Python median | Faster | Peak RSS growth, OtioSharp / Python |
 |---|---:|---:|---|---:|
@@ -212,7 +212,7 @@ Run of 2026-12-08 on commit `16b0833` ([workflow run](https://github.com/vecchio
 | Read EDL | 598.322 ms | 13.337 s | OtioSharp faster, 22.29x | 196.3 MiB / 87.2 MiB |
 | Write EDL | 4.853 s | 4.739 s | Python faster, 1.02x | 199.7 MiB / 34.6 MiB |
 
-**ubuntu-24.04-arm (linux-arm64)** (Neoverse-N2, 4 cores, 15.6 GiB RAM, .NET SDK 10.0.404, Python 3.12.16, opentimelineio 0.18.1, BenchmarkDotNet 0.15.8)
+**ubuntu-24.04-arm (linux-arm64)** (Ubuntu 24.04.5 LTS, kernel 7.0.0-1020-azure, Neoverse-N2, 4 cores, 15.6 GiB RAM, .NET SDK 10.0.404, Python 3.12.16, opentimelineio 0.18.1, otio-cmx3600-adapter 1.0.0, BenchmarkDotNet 0.15.8)
 
 | Operation (50,000 clips) | OtioSharp median | Python median | Faster | Peak RSS growth, OtioSharp / Python |
 |---|---:|---:|---|---:|
@@ -221,6 +221,8 @@ Run of 2026-12-08 on commit `16b0833` ([workflow run](https://github.com/vecchio
 | Walk all clips | 59.792 ms | 109.361 ms | OtioSharp faster, 1.83x | 6.7 MiB / 6.0 MiB |
 | Read EDL | 820.775 ms | 4.996 s | OtioSharp faster, 6.09x | 180.8 MiB / 88.9 MiB |
 | Write EDL | 8.761 s | 7.873 s | Python faster, 1.11x | 207.2 MiB / 34.7 MiB |
+
+The numbers were measured on main at `16b0833`, before the read limits and writer budgets of the 0.1.0-preview.3 work; OtioSharp's read includes the read-limit guard (Python's does not), and OtioSharp's `.otio` write is timed differently from Python's (`ToJson` plus a file write against `write_to_file`). Details and the full tables are on the wiki Performance page.
 
 Python is faster at reading `.otio` files at 1,000 and 50,000 clips and at writing a 50,000-clip EDL on both runners, and uses less peak memory in every row where the two differ. All sizes, input sizes and the other columns are in the wiki Performance page; reproduce with `bench/README.md`.
 

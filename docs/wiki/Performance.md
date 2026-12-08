@@ -12,6 +12,7 @@ The workflow runs the same five operations on the same generated inputs with Oti
 - Python: `opentimelineio` 0.18.1 and `otio-cmx3600-adapter` 1.0.0, timed with pyperf; the 50,000-clip size uses 6 worker processes instead of 20.
 - Times are medians. Two rows are called equal when the interquartile ranges of the two timings overlap.
 - Memory: peak resident-memory growth of a fresh process per operation, measured after a warm-up, including native memory on both sides. It is a single measurement per row. The managed allocation column is the .NET allocation reported by BenchmarkDotNet and does not include native memory.
+- OtioSharp's read includes the read-limit guard; Python's does not.
 - Writing `.otio`: OtioSharp has no write-to-file call, so it times `ToJson` plus `File.WriteAllText`, while Python times `write_to_file`.
 - Both sides read every input and reported the same clip count and checksum, so the same documents were measured; no row is missing.
 - The default 64 MiB read limit refuses the 50,000-clip file, so the benchmark raises it; real inputs of this size need `MaxBytes` raised.
@@ -32,7 +33,7 @@ These numbers were measured on commit `16b0833`, before main added further read 
 | opentimelineio | 0.18.1 |
 | otio-cmx3600-adapter | 1.0.0 |
 | BenchmarkDotNet | 0.15.8 |
-| OtioSharp commit | `16b0833` |
+| OtioSharp commit | `16b08332e37aac822d610d9230fd7c578b92a773` |
 
 | Operation | Clips | Input file | OtioSharp median | Python median | Faster | OtioSharp peak RSS growth | Python peak RSS growth | Lower memory | OtioSharp managed alloc/op |
 |---|---:|---:|---:|---:|---|---:|---:|---|---:|
@@ -68,7 +69,7 @@ Rows where OtioSharp is faster: 11 of 15. Rows where Python is faster: 3. Rows t
 | opentimelineio | 0.18.1 |
 | otio-cmx3600-adapter | 1.0.0 |
 | BenchmarkDotNet | 0.15.8 |
-| OtioSharp commit | `16b0833` |
+| OtioSharp commit | `16b08332e37aac822d610d9230fd7c578b92a773` |
 
 | Operation | Clips | Input file | OtioSharp median | Python median | Faster | OtioSharp peak RSS growth | Python peak RSS growth | Lower memory | OtioSharp managed alloc/op |
 |---|---:|---:|---:|---:|---|---:|---:|---|---:|
