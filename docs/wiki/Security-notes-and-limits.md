@@ -89,7 +89,7 @@ Measured with 64 MiB inputs on Linux x64, in a process that also holds the input
 
 ## Writing files
 
-Both writers use a temporary file in the destination directory, created with `CreateNew` and mode 0600 on Linux and macOS, and rename it over the destination. `Cmx3600.WriteFile` renders the whole text before it creates the temporary file. `Fcpx.WriteFile` opens the temporary file first and streams the document into it through the writer that counts output characters; a write refused by a limit deletes the temporary file, so in both cases the destination and its directory are left unchanged.
+Both writers use a temporary file in the destination directory, created with `CreateNew` and mode 0600 on Linux and macOS, and rename it over the destination. `Cmx3600.WriteFile` checks the write limits and unsupported content before it creates the temporary file, then renders the EDL into it. `Fcpx.WriteFile` opens the temporary file first and streams the document into it through the writer that counts output characters; a write refused by a limit deletes the temporary file, so in both cases the destination and its directory are left unchanged.
 
 - The destination is replaced, not written through: a symbolic link at the path is replaced by the new file and its target is left alone.
 - On Linux and macOS the new file takes the permission bits of the file it replaces, without setuid, setgid, sticky and group or other write bits. It is owner-only (0600) when there was no file or the path is a symbolic link. On Windows it inherits the permissions of the directory.
@@ -101,6 +101,16 @@ Both writers use a temporary file in the destination directory, created with `Cr
 ## Native library location
 
 `OTIOSHARP_NATIVE_DIR` makes OtioSharp load the native library from the directory it names. Treat it like any other library search path and do not let untrusted users set it. The search is closed: only the variable's directory, `runtimes/<rid>/native` and the application directory are tried, and a miss throws `DllNotFoundException` instead of falling back to the operating system search path. See [Native packages and platforms](Native-packages-and-platforms#where-the-library-is-loaded-from).
+
+## Residual risks and guidance for services
+
+These costs and gaps are accepted at the default limits:
+
+- `MaxDepth` values above the default 256 (up to 1,024) use a recursive parse that is not proven on a default 1 MiB Windows stack; 256 is.
+- OpenTimelineIO 0.18.1 leaks about 1 KiB for each failed read of a known schema with a version that is too high (for example `Clip.99`).
+- A hostile input at the defaults can cost: an `.otio` up to about 1.1 GiB and 8 s under the process-wide native lock, an EDL about 1.3 GB above the input and 10 s, a 5 KB FCPXML of nested ref-clips up to 1,000,000 objects (about 390 MB), and a bundle extraction that writes up to 256 GiB.
+
+A service that takes untrusted input should lower the read limits, keep reads off latency-sensitive threads or run them in a separate process, set `BundleWriteOptions.MediaRoots` when it writes bundles, never pass paths that users choose, and never let untrusted users set `OTIOSHARP_NATIVE_DIR`.
 
 ## Native binary hardening
 

@@ -23,13 +23,15 @@ release description by hand; the release workflow does not create a GitHub relea
 
 ## Cutting a preview
 
-1. Make sure the default branch is green.
+1. Make sure the default branch is green, and date the CHANGELOG heading of the release
+   (`## [<version>] - <date>`) and point the `[Unreleased]` link at `<tag>...HEAD`. Merge that change
+   to `main` before tagging.
 2. Create a signed, annotated tag on the commit to release and verify it:
 
        git tag -s v0.1.0-preview.1 -m "0.1.0-preview.1"
        git tag -v v0.1.0-preview.1
 
-3. Before pushing the tag, verify that the tagged commit is on `main`:
+3. Confirm the tagged commit is on `main` before pushing the tag:
 
        git fetch origin main
        git merge-base --is-ancestor v0.1.0-preview.1^{commit} origin/main && echo "on main"
@@ -71,6 +73,9 @@ nuget.org account name that owns the policy.
 
 Place the native libraries under `runtimes/<rid>/native/`, then:
 
+    for rid in win-x64 linux-x64 linux-musl-x64 linux-arm64 osx-arm64; do
+      dotnet pack "packaging/native/$rid/OtioSharp.Native.$rid.csproj" -c Release
+    done
     dotnet pack src/OtioSharp/OtioSharp.csproj -c Release
     dotnet pack src/OtioSharp.Adapters.Cmx3600/OtioSharp.Adapters.Cmx3600.csproj -c Release
     dotnet pack src/OtioSharp.Bundles/OtioSharp.Bundles.csproj -c Release

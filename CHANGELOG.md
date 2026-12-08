@@ -42,23 +42,14 @@ follow the git tags (`vX.Y.Z-preview.N`).
   `MaxOutputChars` (64 Mi characters, code `output-limit-exceeded`), both refused with
   `FcpxLimitException`.
 
-### Changed
-
-- `Cmx3600.Write` and `Cmx3600.WriteFile` no longer copy the whole timeline when the first track holds
-  no transition and the style is not Premiere, because only transitions and the Premiere style change
-  the objects they read during a write. In a fresh process, writing a
-  50,000-clip timeline now grows the peak resident set by about 18 MiB instead of about 208 MiB. The
-  output bytes are unchanged, and a track with a transition is still written from a copy so the input
-  is never modified.
-
 ### Fixed
 
 - `OtioSharp.Bundles`: a failed move of extracted names puts back the names already moved when they
   still look unchanged (same size and modification time); any that cannot be taken back are listed in
   a `BundleRollbackException`.
-- `OtioSharp.Adapters.Cmx3600`: `WriteFile` renders the text first, writes a temporary file in the
-  destination directory and renames it over the destination, so a refused write leaves the
-  destination unchanged and a symbolic link at the path is replaced, not followed. The new file keeps
+- `OtioSharp.Adapters.Cmx3600`: `WriteFile` checks the write limits and unsupported content before it
+  creates a temporary file in the destination directory, renders the EDL into that file and renames it
+  over the destination, so a refused write leaves the destination unchanged and a symbolic link at the path is replaced, not followed. The new file keeps
   the old file's permission bits less setuid, setgid, sticky and group or other write, or is 0600
   when there was none or the path is a link.
 - `OtioSharp.Adapters.Cmx3600`: a multi-track event keeps the original on the first track instead
@@ -92,12 +83,38 @@ follow the git tags (`vX.Y.Z-preview.N`).
 
 ### Changed
 
-- `OtioSharp.Bundles`: the reader walks the central directory before any entry is built, so
+- `Cmx3600.Write` and `Cmx3600.WriteFile` no longer copy the whole timeline when the first track holds
+  no transition and the style is not Premiere, because only transitions and the Premiere style change
+  the objects they read during a write. In a fresh process, writing a
+  50,000-clip timeline now grows the peak resident set by about 18 MiB instead of about 208 MiB. The
+  output bytes are unchanged, and a track with a transition is still written from a copy so the input
+  is never modified.
+- Breaking: `OtioSharp.Bundles`: the reader walks the central directory before any entry is built, so
   entry-name memory grows with the total name length and not with path depth. Media sizes and the
   number of distinct sizes are checked against `MaxEntryBytes`, `MaxEntries` and `MaxTotalBytes`
   before identical-content hashing. An archive is refused when its central directory records do not
   add up to the declared size, or when a zip64 locator signature appears in the 29 bytes that start
   48 bytes before the end record, except as the one real locator.
+  Archives that preview.2 accepted can now throw `BundleFormatException`; there is no option to relax these checks.
+- Breaking: `OtioSharp.Bundles`: `BundleLimits.MaxEntryNameBytes` (1,024), `MaxPathDepth` (64) and
+  `MaxTotalNameBytes` (16 MiB) now apply by default, and an archive with a longer name, a deeper path or
+  a larger name total is refused with `BundleLimitException`. Raise them in `BundleReadOptions.Limits`
+  for trusted archives.
+- Breaking: `OtioSharp.Adapters.Cmx3600`: the reader refuses bytes that are not valid UTF-8 by default
+  (`Cmx3600ReadOptions.InvalidBytes` is `EdlInvalidBytes.Refuse`, raising `EdlParseException` with
+  `EdlLimit.InvalidText`). preview.2 replaced them with U+FFFD. Set
+  `InvalidBytes = EdlInvalidBytes.Replace` to get the preview.2 behaviour back.
+- Breaking: `OtioSharp.Adapters.Cmx3600`: the writer refuses a track with more than
+  `Cmx3600WriteOptions.MaxEvents` (1,000,000) children, and a track that needs the slow path (more than
+  16 distinct rates) with more than `MaxFallbackChildren` (5,000) children, with
+  `EdlNotSupportedException`. Raise the options for trusted timelines.
+- Breaking: `OtioSharp.Adapters.Fcpx`: the writer refuses a document that needs more than
+  `FcpxWriteOptions.MaxWork` (10,000,000) work units (`work-limit-exceeded`) or more than
+  `MaxOutputChars` (64 Mi characters, `output-limit-exceeded`) with `FcpxLimitException`. Raise the
+  options for trusted timelines.
+- Breaking: writing, cloning, downgrading and searching an object tree nested deeper than 64 levels, or
+  one whose walk visits more than 1,000,000 nodes, throws `OtioException` (code 7 or 9) at the default
+  options, and comparing such a tree returns `false`. These limits are not configurable.
 - `OtioSharp.Bundles`: overwriting an existing `.otioz` keeps the old file's permission bits on
   Linux and macOS, less setuid, setgid, sticky and group or other write (at most 0755). A link at
   the destination stays refused.
@@ -115,7 +132,11 @@ follow the git tags (`vX.Y.Z-preview.N`).
   quadratic time.
 - `OtioObject.ReadFile`, `ReadStream` and `ReadString` read the document once into one buffer
   instead of keeping several copies. Limits and error codes are unchanged.
-- Breaking: the native ABI version is 5. The native packages and `OtioSharp` must be the same version.
+- Breaking: the native ABI version is 5 (preview.2 used 3). The native packages and `OtioSharp` must be
+  the same version. Mixing preview.2 and preview.3 managed and native packages fails at the first
+  native load with a `TypeInitializationException` wrapping an `OtioException` (code -1, "The native
+  library reports ABI version ... but this build of OtioSharp requires 5"), and the type stays unusable
+  for the rest of the process.
 - Breaking: `OtioReadOptions` has four new immutable limits, `MaxObjects` (200,000), `MaxValues`
   (3,000,000), `MaxWork` (33,554,432) and `MaxObjectDepth` (64), applied by `ReadFile`, `ReadString`,
   `ReadStream`, bundle `content.otio` reads and metadata conversion. Documents that preview.2 read
@@ -145,6 +166,59 @@ follow the git tags (`vX.Y.Z-preview.N`).
 - Test coverage: bundle parity cases against the Python oracle, isolated `BoundedStream` checks,
   an all-missing `.otiod` round trip, expected exception types for every EDL and FCPXML write error
   case, and a 100,000-clip exact-rate FCPXML document.
+
+### Upgrading from preview.2
+
+Everything below throws, or behaves differently, at the default options. Each row names the option or
+API that raises or relaxes it; raise limits only for input you trust.
+
+| What now throws or changes | Option or API |
+| --- | --- |
+| `.otio` with more than 200,000 objects (code 9) | `OtioReadOptions.MaxObjects` |
+| `.otio` with more than 3,000,000 JSON values (code 11) | `OtioReadOptions.MaxValues` |
+| `.otio` that costs more than 33,554,432 units of parse work (code 12) | `OtioReadOptions.MaxWork` |
+| `.otio` with OTIO objects nested deeper than 64 (code 10) | `OtioReadOptions.MaxObjectDepth`, which cannot be raised above 64 |
+| `.otio` larger than 64 MiB (code 8), JSON nested deeper than 256 (code 7) | `OtioReadOptions.MaxBytes`, `MaxDepth` (up to 1,024) |
+| Document with an `OTIO_REF_ID` object reference (code 13) | None; references are always refused |
+| Path that is not a regular file (code 14) | None |
+| Native library not in `OTIOSHARP_NATIVE_DIR`, `runtimes/<rid>/native` or the application directory (`DllNotFoundException`) | Put the library in one of those places; there is no operating system search path fallback |
+| EDL with invalid UTF-8 (`EdlParseException`) | `Cmx3600ReadOptions.InvalidBytes = EdlInvalidBytes.Replace` |
+| EDL with more than 1,000,000 comment lines or 100,000 in one event | `Cmx3600ReadOptions.MaxCommentLines`, `MaxCommentLinesPerEvent` |
+| EDL with more than 250,000 markers or 10,000 locators in one event | `Cmx3600ReadOptions.MaxMarkers`, `MaxMarkersPerEvent` |
+| EDL that needs more than 2,000,000 work units | `Cmx3600ReadOptions.MaxObjects` |
+| EDL track with more than 1,000,000 children, or more than 5,000 on the slow path, when writing | `Cmx3600WriteOptions.MaxEvents`, `MaxFallbackChildren` |
+| FCPXML with namespace declarations counted in attribute and name limits (`too-many-attributes`, `attribute-too-long`, `too-many-names`, `name-too-long`) | `FcpxReadOptions.MaxAttributes`, `MaxAttributeLength`, `MaxDistinctNames`, `MaxNameLength` |
+| FCPXML write of more than 10,000,000 work units or 64 Mi characters | `FcpxWriteOptions.MaxWork`, `MaxOutputChars` |
+| FCPXML time value longer than `MaxFrames` seconds (`number-out-of-range`), exact-rate gap larger than `MaxFrames` | `FcpxReadOptions.MaxFrames`, `FcpxWriteOptions.MaxFrames` |
+| `.otioz` entry name over 1,024 bytes, more than 64 path levels, or names totalling over 16 MiB (`BundleLimitException`) | `BundleLimits.MaxEntryNameBytes`, `MaxPathDepth`, `MaxTotalNameBytes`, passed in `BundleReadOptions.Limits` or `BundleWriteOptions.Limits` |
+| `.otioz` whose central directory is inconsistent or hides a `PK\x06\x07` locator signature | None |
+| Tree nested deeper than 64 levels, or walked past 1,000,000 nodes, on write, clone, downgrade or search | None |
+| `WriteFile` (`OtioObject`, `Cmx3600`, `Fcpx`) replaces the destination with a new file | A new inode replaces the file, a symbolic link at the path is replaced and its target is left alone, and on Linux and macOS the new file keeps the old mode less setuid, setgid, sticky and group or other write (at most 0755), or is 0600 when the path is new or a link. |
+
+New in preview.3: `OtioObject.WriteTo(Stream)` and `OtioObject.WriteFile(string)` write the JSON
+without a managed or native copy of the whole document. Use them instead of
+`File.WriteAllText(path, timeline.ToJson())` for large timelines.
+
+The native packages and `OtioSharp` must all be preview.3; see the ABI note above.
+
+### Known limitations
+
+These are accepted and documented; see the wiki page "Security notes and limits".
+
+- `WriteFile` reads the destination's mode by path after checking that it is not a link, so a link swapped
+  in between the two steps can give the new file the target's mode, capped at 0755. A new `.otioz` gets
+  the default mode of the process, not 0600.
+- The opt-in `OtioReadOptions.MaxDepth` values above the default 256 (up to 1,024) are not proven on a
+  default 1 MiB Windows stack.
+- OpenTimelineIO 0.18.1 leaks about 1 KiB for each failed read of a known schema with a version that is too
+  high (for example `Clip.99`).
+- Releasing a very deep object tree built through the API recurses and is not guarded.
+- Hostile input at the default limits can still cost: an `.otio` about 1.1 GiB and 8 s under the
+  process-wide native lock, an EDL about 1.3 GB above the input and 10 s, a 5 KB FCPXML of nested
+  ref-clips up to 1,000,000 objects and about 390 MB, and a bundle extraction up to 256 GiB. Services
+  that take untrusted input should lower the read limits, keep reads off latency-sensitive threads or in
+  a separate process, set `BundleWriteOptions.MediaRoots` when writing bundles, never pass paths chosen by
+  users, and never let untrusted users set `OTIOSHARP_NATIVE_DIR`.
 
 ## [0.1.0-preview.2]
 
