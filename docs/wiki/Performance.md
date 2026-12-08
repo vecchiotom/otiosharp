@@ -19,7 +19,7 @@ The default 64 MiB read limit refuses the 50,000-clip file, so the benchmark rai
 
 The read rows compare unequal work. OtioSharp's read includes the read-limit guard (size, nesting depth, object, value and work limits, checked before the document is parsed) and Python's `read_from_file` does not have one. The OtioSharp read reads the input once into a single buffer, checks it there and hands that same buffer to the native parser; the guard still costs time and memory that Python does not spend.
 
-The numbers were measured on main at `7e1fb96`, which includes everything merged to main up to that commit: the 0.1.0-preview.3 read limits, the single-buffer read path, the FCPXML writer budgets and the native streaming `.otio` writer. Numbers vary by runner, so compare rows within one run.
+The numbers were measured on main at `7e1fb96`, which includes everything merged to main up to that commit: the 0.1.0-preview.3 read limits, the single-buffer read path, the FCPXML writer budgets and the native streaming `.otio` writer. The Write EDL rows come from a run before #32. EDL write memory dropped to about 18 MiB at 50,000 clips after #32 (measured locally; the CI benchmark will be refreshed). That figure holds on the direct path, which is every write except the Premiere style or a first track with transitions. Numbers vary by runner, so compare rows within one run.
 
 ## Results on ubuntu-24.04 (linux-x64)
 
