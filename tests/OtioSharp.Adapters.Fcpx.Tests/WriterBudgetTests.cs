@@ -3,6 +3,9 @@ using static OtioSharp.Adapters.Fcpx.Tests.TestSupport;
 
 namespace OtioSharp.Adapters.Fcpx.Tests;
 
+[CollectionDefinition("Serial writer differential", DisableParallelization = true)]
+public sealed class SerialWriterDifferentialCollection;
+
 public sealed class UnixTheoryAttribute : TheoryAttribute
 {
     public UnixTheoryAttribute()
@@ -14,6 +17,7 @@ public sealed class UnixTheoryAttribute : TheoryAttribute
     }
 }
 
+[Collection("Serial writer differential")]
 public class WriterBudgetTests
 {
     private static Timeline UnsortedParentsTimeline(int primaryCount, int connectedCount)
@@ -449,6 +453,7 @@ public class WriterBudgetTests
                     }
                 }
             }
+            GC.KeepAlive(track);
         }
 
         Assert.True(divergences == 0, $"{divergences} divergences; first: {firstDivergence}");
