@@ -74,8 +74,8 @@ internal static unsafe partial class NativeMethods
     [LibraryImport(Library, EntryPoint = "otio_read_string", StringMarshalling = StringMarshalling.Utf8)]
     internal static partial IntPtr ReadString(string json, NativeError* error);
 
-    [LibraryImport(Library, EntryPoint = "otio_read_string_limited", StringMarshalling = StringMarshalling.Utf8)]
-    internal static partial IntPtr ReadStringLimited(string json, NativeReadLimits* limits, NativeError* error);
+    [LibraryImport(Library, EntryPoint = "otio_read_string_limited")]
+    internal static partial IntPtr ReadStringLimited(byte* json, NativeReadLimits* limits, NativeError* error);
 
     [LibraryImport(Library, EntryPoint = "otio_write_string")]
     internal static partial IntPtr WriteString(IntPtr handle, int indent, NativeError* error);

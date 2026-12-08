@@ -1,4 +1,6 @@
+using System.Buffers;
 using System.Text;
+using System.Text.Unicode;
 
 namespace OtioSharp;
 
@@ -138,91 +140,158 @@ public sealed record OtioReadOptions
         return builder.ToString();
     }
 
-    internal void CheckText(string json)
+    private static readonly SearchValues<byte> StructuralBytes = SearchValues.Create("\"[]{}"u8);
+    private static readonly SearchValues<byte> StringEndBytes = SearchValues.Create("\"\\"u8);
+
+    internal byte[] EncodeChecked(string json, out int length)
     {
-        if (Encoding.UTF8.GetByteCount(json) > MaxBytes)
+        var count = Encoding.UTF8.GetByteCount(json);
+        if (count > MaxBytes)
         {
             throw new OtioException(DocumentTooLargeCode, $"The document exceeds {MaxBytes} bytes.");
         }
 
-        CheckDepth(new StringReader(json));
+        var buffer = GC.AllocateUninitializedArray<byte>(count + 1);
+        Encoding.UTF8.GetBytes(json, buffer);
+        buffer[count] = 0;
+        CheckDepth(buffer.AsSpan(0, count));
+        length = count;
+        return buffer;
     }
 
-    internal string ReadChecked(Stream stream)
+    internal byte[] ReadChecked(Stream stream, out int length)
     {
-        using var buffer = new MemoryStream();
-        var chunk = new byte[65536];
-        int read;
-        while ((read = stream.Read(chunk, 0, (int)Math.Min(chunk.Length, MaxBytes + 1 - buffer.Length))) > 0)
-        {
-            buffer.Write(chunk, 0, read);
-            if (buffer.Length > MaxBytes)
-            {
-                throw new OtioException(DocumentTooLargeCode, $"The document exceeds {MaxBytes} bytes.");
-            }
-        }
-
-        string text;
-        try
-        {
-            text = new UTF8Encoding(false, true).GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
-        }
-        catch (ArgumentException)
+        var buffer = ReadBounded(stream, out length);
+        var content = buffer.AsSpan(0, length);
+        if (!Utf8.IsValid(content))
         {
             throw new OtioException(1005, "The document is not valid UTF-8.");
         }
 
-        if (text.Contains('\0'))
+        if (content.IndexOf((byte)0) >= 0)
         {
             throw new OtioException(1005, "The document contains a NUL character.");
         }
 
-        CheckDepth(new StringReader(text));
-        return text;
+        CheckDepth(content);
+        return buffer;
     }
 
-    private void CheckDepth(TextReader reader)
+    private byte[] ReadBounded(Stream stream, out int length)
+    {
+        const int InitialCapacity = 65536;
+        var limit = Math.Min(MaxBytes + 1, Array.MaxLength - 1);
+        long hint = InitialCapacity;
+        if (stream.CanSeek)
+        {
+            hint = Math.Max(0, stream.Length - stream.Position);
+        }
+
+        var capacity = (int)Math.Min(hint, limit);
+        var buffer = GC.AllocateUninitializedArray<byte>(capacity + 1);
+        var filled = 0;
+        while (true)
+        {
+            while (filled < capacity)
+            {
+                var read = stream.Read(buffer, filled, capacity - filled);
+                if (read == 0)
+                {
+                    return Seal(buffer, filled, out length);
+                }
+
+                filled += read;
+            }
+
+            if (filled > MaxBytes || filled >= limit)
+            {
+                throw new OtioException(DocumentTooLargeCode, $"The document exceeds {MaxBytes} bytes.");
+            }
+
+            var probe = stream.ReadByte();
+            if (probe < 0)
+            {
+                return Seal(buffer, filled, out length);
+            }
+
+            capacity = (int)Math.Min(limit, Math.Max((long)filled * 2, (long)filled + 1));
+            var grown = GC.AllocateUninitializedArray<byte>(capacity + 1);
+            buffer.AsSpan(0, filled).CopyTo(grown);
+            grown[filled++] = (byte)probe;
+            buffer = grown;
+            if (filled > MaxBytes)
+            {
+                throw new OtioException(DocumentTooLargeCode, $"The document exceeds {MaxBytes} bytes.");
+            }
+        }
+    }
+
+    private static byte[] Seal(byte[] buffer, int filled, out int length)
+    {
+        length = filled;
+        if (buffer.Length != filled + 1)
+        {
+            var exact = GC.AllocateUninitializedArray<byte>(filled + 1);
+            buffer.AsSpan(0, filled).CopyTo(exact);
+            buffer = exact;
+        }
+
+        buffer[filled] = 0;
+        return buffer;
+    }
+
+    private void CheckDepth(ReadOnlySpan<byte> text)
     {
         var depth = 0;
-        var inString = false;
-        var escaped = false;
-        int next;
-        while ((next = reader.Read()) >= 0)
+        var index = 0;
+        while (index < text.Length)
         {
-            var current = (char)next;
-            if (inString)
+            var found = text[index..].IndexOfAny(StructuralBytes);
+            if (found < 0)
             {
-                if (escaped)
+                return;
+            }
+
+            index += found;
+            var current = text[index];
+            if (current == (byte)'"')
+            {
+                index++;
+                while (true)
                 {
-                    escaped = false;
-                }
-                else if (current == '\\')
-                {
-                    escaped = true;
-                }
-                else if (current == '"')
-                {
-                    inString = false;
+                    var end = index < text.Length ? text[index..].IndexOfAny(StringEndBytes) : -1;
+                    if (end < 0)
+                    {
+                        return;
+                    }
+
+                    index += end;
+                    if (text[index] == (byte)'\\')
+                    {
+                        index += 2;
+                        continue;
+                    }
+
+                    index++;
+                    break;
                 }
 
                 continue;
             }
 
-            if (current == '"')
-            {
-                inString = true;
-            }
-            else if (current is '[' or '{')
+            if (current is (byte)'[' or (byte)'{')
             {
                 if (++depth > MaxDepth)
                 {
                     throw new OtioException(NestingTooDeepCode, $"The document nests deeper than {MaxDepth} levels.");
                 }
             }
-            else if (current is ']' or '}' && depth > 0)
+            else if (depth > 0)
             {
                 depth--;
             }
+
+            index++;
         }
     }
 }
