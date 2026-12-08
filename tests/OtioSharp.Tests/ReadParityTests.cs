@@ -133,12 +133,11 @@ public class ReadParityTests
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
-    private static string Outcome(Func<byte[]?> action)
+    private static string Outcome(Func<string> action)
     {
         try
         {
-            var bytes = action();
-            return bytes is null ? "ok" : "ok:" + Convert.ToHexString(bytes);
+            return action();
         }
         catch (OtioException error)
         {
@@ -146,32 +145,63 @@ public class ReadParityTests
         }
     }
 
+    private static string Combined(byte[] bytes, OtioObject? parsed)
+    {
+        parsed?.Dispose();
+        return "ok:" + Convert.ToHexString(bytes) + "|parse:ok";
+    }
+
+    private static unsafe string OldParse(byte[] bytes, OtioReadOptions options)
+    {
+        var terminated = new byte[bytes.Length + 1];
+        bytes.CopyTo(terminated, 0);
+        var limits = options.ToNativeLimits();
+        NativeError error = default;
+        IntPtr handle;
+        fixed (byte* json = terminated)
+        {
+            handle = NativeMethods.ReadStringLimited(json, &limits, &error);
+        }
+
+        if (handle == IntPtr.Zero)
+        {
+            throw new OtioException(error.Code, error.GetMessage());
+        }
+
+        NativeMethods.Release(handle);
+        return "ok:" + Convert.ToHexString(bytes) + "|parse:ok";
+    }
+
     private static string OldStream(byte[] data, OtioReadOptions options) =>
-        Outcome(() => Encoding.UTF8.GetBytes(LegacyReadOracle.ReadChecked(new MemoryStream(data), options)));
+        Outcome(() => OldParse(Encoding.UTF8.GetBytes(LegacyReadOracle.ReadChecked(new MemoryStream(data), options)), options));
+
+    private static byte[] CopyOut(NativeDocument document, int length)
+    {
+        Assert.Equal(length, document.Capacity);
+        return document.AsSpan(length).ToArray();
+    }
 
     private static string NewStream(Stream stream, OtioReadOptions options) =>
         Outcome(() =>
         {
-            var buffer = options.ReadChecked(stream, out var length);
-            Assert.Equal(length + 1, buffer.Length);
-            Assert.Equal(0, buffer[length]);
-            return buffer.AsSpan(0, length).ToArray();
+            using var document = options.FillStream(stream, out var length);
+            var bytes = CopyOut(document, length);
+            return Combined(bytes, document.Parse(length, options));
         });
 
     private static string OldText(string text, OtioReadOptions options) =>
         Outcome(() =>
         {
             LegacyReadOracle.CheckText(text, options);
-            return Encoding.UTF8.GetBytes(text);
+            return OldParse(Encoding.UTF8.GetBytes(text), options);
         });
 
     private static string NewText(string text, OtioReadOptions options) =>
         Outcome(() =>
         {
-            var buffer = options.EncodeChecked(text, out var length);
-            Assert.Equal(length + 1, buffer.Length);
-            Assert.Equal(0, buffer[length]);
-            return buffer.AsSpan(0, length).ToArray();
+            using var document = options.FillText(text, out var length);
+            var bytes = CopyOut(document, length);
+            return Combined(bytes, document.Parse(length, options));
         });
 
     private static string Nested(int depth, string leaf = "1")
@@ -341,7 +371,7 @@ public class ReadParityTests
         }
 
         Assert.Equal(23, cases);
-        Assert.StartsWith("ok", OldStream(Encoding.UTF8.GetBytes(Nested(256)), OtioReadOptions.Default));
+        Assert.DoesNotContain("|7|", OldStream(Encoding.UTF8.GetBytes(Nested(256)), OtioReadOptions.Default));
         Assert.Contains("|7|", OldStream(Encoding.UTF8.GetBytes(Nested(257)), OtioReadOptions.Default));
     }
 
@@ -386,7 +416,7 @@ public class ReadParityTests
     [InlineData(67108864L)]
     public void A_stream_that_reports_a_huge_length_does_not_make_the_reader_allocate_it(long reportedLength)
     {
-        var data = "[1]"u8.ToArray();
+        var data = "{\"OTIO_SCHEMA\":\"Clip.1\"}"u8.ToArray();
         var options = new OtioReadOptions();
         var before = GC.GetAllocatedBytesForCurrentThread();
 
@@ -413,14 +443,27 @@ public class ReadParityTests
     {
         var text = "{}\0garbage";
 
-        Assert.StartsWith("ok", OldText(text, OtioReadOptions.Default));
+        Assert.DoesNotContain("|1005|", OldText(text, OtioReadOptions.Default));
         Assert.Equal(OldText(text, OtioReadOptions.Default), NewText(text, OtioReadOptions.Default));
+    }
+
+    [Fact]
+    public void A_valid_prefix_before_an_embedded_nul_ignores_the_tail_in_both_readers()
+    {
+        var options = new OtioReadOptions { MaxObjects = 1 };
+        var prefix = "{\"OTIO_SCHEMA\":\"Clip.1\",\"metadata\":{}}";
+        var text = prefix + "\0" + string.Concat(Enumerable.Repeat("{\"OTIO_SCHEMA\":\"A.1\"}", 1000));
+
+        Assert.Equal(OldText(text, options), NewText(text, options));
+        using var parsed = OtioObject.ReadString(text, options);
+        Assert.Equal("Clip", parsed.SchemaName);
     }
 
     [Fact]
     public void A_document_of_exactly_the_limit_is_accepted_and_one_more_byte_is_refused()
     {
-        var data = Encoding.UTF8.GetBytes("[" + new string(' ', 98) + "]");
+        var prefix = "{\"OTIO_SCHEMA\":\"Clip.1\"}";
+        var data = Encoding.UTF8.GetBytes(prefix + new string(' ', 100 - prefix.Length));
         var exact = new OtioReadOptions { MaxBytes = 100 };
         var below = new OtioReadOptions { MaxBytes = 99 };
 

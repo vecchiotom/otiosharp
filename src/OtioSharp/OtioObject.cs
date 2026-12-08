@@ -80,7 +80,8 @@ public abstract class OtioObject : SafeHandle
         using (stream)
         {
             var effective = options ?? OtioReadOptions.Default;
-            return ReadCheckedBuffer(effective.ReadChecked(stream, out _), effective);
+            using var document = effective.FillStream(stream, out var length);
+            return document.Parse(length, effective);
         }
     }
 
@@ -89,25 +90,17 @@ public abstract class OtioObject : SafeHandle
     {
         ArgumentNullException.ThrowIfNull(stream);
         var effective = options ?? OtioReadOptions.Default;
-        return ReadCheckedBuffer(effective.ReadChecked(stream, out _), effective);
+        using var document = effective.FillStream(stream, out var length);
+        return document.Parse(length, effective);
     }
 
     /// <summary>Parses an OTIO JSON document and returns the root object as its typed wrapper. The text is checked against <paramref name="options"/> (default <see cref="OtioReadOptions.Default"/>) first. A NUL character in the text is not rejected; the native parser stops there and ignores what follows.</summary>
-    public static unsafe OtioObject ReadString(string json, OtioReadOptions? options = null)
+    public static OtioObject ReadString(string json, OtioReadOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(json);
         var effective = options ?? OtioReadOptions.Default;
-        return ReadCheckedBuffer(effective.EncodeChecked(json, out _), effective);
-    }
-
-    private static unsafe OtioObject ReadCheckedBuffer(byte[] terminated, OtioReadOptions options)
-    {
-        NativeError error = default;
-        var limits = options.ToNativeLimits();
-        fixed (byte* json = terminated)
-        {
-            return Wrap(NativeMethods.ReadStringLimited(json, &limits, &error), error);
-        }
+        using var document = effective.FillText(json, out var length);
+        return document.Parse(length, effective);
     }
 
     /// <summary>The largest indent accepted by <see cref="ToJson(int)"/>; larger values are clamped.</summary>

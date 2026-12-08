@@ -161,6 +161,61 @@ otio_object* read_string_with(const char* utf8_json, const otio_read_limits& lim
 
 }
 
+struct otio_document
+{
+    std::string content;
+};
+
+namespace {
+
+otio_document* document_alloc(int64_t capacity, otio_error* error)
+{
+    clear_error(error);
+    if (capacity < 0)
+    {
+        set_error(error, OTIO_ERR_INVALID_ARGUMENT, "capacity is negative");
+        return nullptr;
+    }
+    try
+    {
+        std::unique_ptr<otio_document> document(new otio_document);
+        document->content.resize(static_cast<size_t>(capacity));
+        return document.release();
+    }
+    catch (...)
+    {
+        set_current_exception(error);
+        return nullptr;
+    }
+}
+
+int32_t document_resize(otio_document* document, int64_t capacity, otio_error* error)
+{
+    clear_error(error);
+    if (!document)
+    {
+        set_error(error, OTIO_ERR_INVALID_ARGUMENT, "document is null");
+        return 0;
+    }
+    if (capacity < 0)
+    {
+        set_error(error, OTIO_ERR_INVALID_ARGUMENT, "capacity is negative");
+        return 0;
+    }
+    try
+    {
+        document->content.resize(static_cast<size_t>(capacity));
+        return 1;
+    }
+    catch (...)
+    {
+        set_current_exception(error);
+        return 0;
+    }
+}
+
+}
+
 extern "C" {
 
 const char* otio_version(void)
@@ -191,6 +246,73 @@ otio_object* otio_read_file_limited(const char* utf8_path, const otio_read_limit
 otio_object* otio_read_string_limited(const char* utf8_json, const otio_read_limits* limits, otio_error* error)
 {
     return read_string_with(utf8_json, limits ? *limits : default_read_limits(), error);
+}
+
+otio_document* otio_document_alloc(int64_t capacity, otio_error* error)
+{
+    return document_alloc(capacity, error);
+}
+
+unsigned char* otio_document_data(otio_document* document)
+{
+    if (!document)
+        return nullptr;
+    return reinterpret_cast<unsigned char*>(document->content.data());
+}
+
+int64_t otio_document_capacity(const otio_document* document)
+{
+    if (!document)
+        return -1;
+    return static_cast<int64_t>(document->content.size());
+}
+
+int32_t otio_document_resize(otio_document* document, int64_t capacity, otio_error* error)
+{
+    return document_resize(document, capacity, error);
+}
+
+otio_object* otio_document_parse(otio_document* document, int64_t length, const otio_read_limits* limits, otio_error* error)
+{
+    std::lock_guard<std::recursive_mutex> lock(shim_mutex());
+    clear_error(error);
+    if (!document)
+    {
+        set_error(error, OTIO_ERR_INVALID_ARGUMENT, "document is null");
+        return nullptr;
+    }
+    std::unique_ptr<otio_document> owned(document);
+    const otio_read_limits effective = limits ? *limits : default_read_limits();
+    if (!valid_read_limits(effective))
+    {
+        set_error(error, OTIO_ERR_INVALID_ARGUMENT, "read limits are out of range");
+        return nullptr;
+    }
+    if (length < 0 || length > static_cast<int64_t>(owned->content.size()))
+    {
+        set_error(error, OTIO_ERR_INVALID_ARGUMENT, "length is out of range");
+        return nullptr;
+    }
+    try
+    {
+        owned->content.resize(static_cast<size_t>(length));
+        const size_t scan_length = std::strlen(owned->content.c_str());
+        if (!within_read_limits(owned->content.data(), scan_length, effective, error))
+            return nullptr;
+        otio::ErrorStatus status;
+        auto* core = otio::SerializableObject::from_json_string(owned->content, &status);
+        return finish_read(core, status, error);
+    }
+    catch (...)
+    {
+        set_current_exception(error);
+        return nullptr;
+    }
+}
+
+void otio_document_free(otio_document* document)
+{
+    delete document;
 }
 
 char* otio_write_string(const otio_object* object, int32_t indent, otio_error* error)

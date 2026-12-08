@@ -143,7 +143,7 @@ public sealed record OtioReadOptions
     private static readonly SearchValues<byte> StructuralBytes = SearchValues.Create("\"[]{}"u8);
     private static readonly SearchValues<byte> StringEndBytes = SearchValues.Create("\"\\"u8);
 
-    internal byte[] EncodeChecked(string json, out int length)
+    internal NativeDocument FillText(string json, out int length)
     {
         var count = Encoding.UTF8.GetByteCount(json);
         if (count > MaxBytes)
@@ -151,18 +151,86 @@ public sealed record OtioReadOptions
             throw new OtioException(DocumentTooLargeCode, $"The document exceeds {MaxBytes} bytes.");
         }
 
-        var buffer = GC.AllocateUninitializedArray<byte>(count + 1);
-        Encoding.UTF8.GetBytes(json, buffer);
-        buffer[count] = 0;
-        CheckDepth(buffer.AsSpan(0, count));
-        length = count;
-        return buffer;
+        var document = NativeDocument.Allocate(count);
+        try
+        {
+            var content = document.AsSpan(count);
+            Encoding.UTF8.GetBytes(json, content);
+            CheckDepth(content);
+            length = count;
+            return document;
+        }
+        catch
+        {
+            document.Dispose();
+            throw;
+        }
     }
 
-    internal byte[] ReadChecked(Stream stream, out int length)
+    internal NativeDocument FillStream(Stream stream, out int length)
     {
-        var buffer = ReadBounded(stream, out length);
-        var content = buffer.AsSpan(0, length);
+        const int InitialCapacity = 65536;
+        const long TrustedHintCeiling = 1024 * 1024;
+        const int ReadChunk = 65536;
+        var limit = Math.Min(MaxBytes + 1, Array.MaxLength - 1);
+        long hint = InitialCapacity;
+        if (stream.CanSeek)
+        {
+            var remaining = Math.Max(0, stream.Length - stream.Position);
+            hint = stream is FileStream ? remaining : Math.Min(remaining, TrustedHintCeiling);
+        }
+
+        var capacity = (int)Math.Min(hint, limit);
+        var document = NativeDocument.Allocate(capacity);
+        try
+        {
+            var filled = 0;
+            while (true)
+            {
+                while (filled < capacity)
+                {
+                    var read = stream.Read(document.AsSpan(filled, Math.Min(capacity - filled, ReadChunk)));
+                    if (read == 0)
+                    {
+                        return Seal(document, filled, out length);
+                    }
+
+                    filled += read;
+                }
+
+                if (filled > MaxBytes || filled >= limit)
+                {
+                    throw new OtioException(DocumentTooLargeCode, $"The document exceeds {MaxBytes} bytes.");
+                }
+
+                var probe = stream.ReadByte();
+                if (probe < 0)
+                {
+                    return Seal(document, filled, out length);
+                }
+
+                capacity = (int)Math.Min(limit, Math.Max((long)filled * 2, (long)filled + 1));
+                document.Resize(capacity);
+                document.AsSpan(filled, 1)[0] = (byte)probe;
+                filled++;
+                if (filled > MaxBytes)
+                {
+                    throw new OtioException(DocumentTooLargeCode, $"The document exceeds {MaxBytes} bytes.");
+                }
+            }
+        }
+        catch
+        {
+            document.Dispose();
+            throw;
+        }
+    }
+
+    private NativeDocument Seal(NativeDocument document, int filled, out int length)
+    {
+        length = filled;
+        document.Resize(filled);
+        var content = document.AsSpan(filled);
         if (!Utf8.IsValid(content))
         {
             throw new OtioException(1005, "The document is not valid UTF-8.");
@@ -174,72 +242,7 @@ public sealed record OtioReadOptions
         }
 
         CheckDepth(content);
-        return buffer;
-    }
-
-    private byte[] ReadBounded(Stream stream, out int length)
-    {
-        const int InitialCapacity = 65536;
-        const long TrustedHintCeiling = 1024 * 1024;
-        var limit = Math.Min(MaxBytes + 1, Array.MaxLength - 1);
-        long hint = InitialCapacity;
-        if (stream.CanSeek)
-        {
-            var remaining = Math.Max(0, stream.Length - stream.Position);
-            hint = stream is FileStream ? remaining : Math.Min(remaining, TrustedHintCeiling);
-        }
-
-        var capacity = (int)Math.Min(hint, limit);
-        var buffer = GC.AllocateUninitializedArray<byte>(capacity + 1);
-        var filled = 0;
-        while (true)
-        {
-            while (filled < capacity)
-            {
-                var read = stream.Read(buffer, filled, capacity - filled);
-                if (read == 0)
-                {
-                    return Seal(buffer, filled, out length);
-                }
-
-                filled += read;
-            }
-
-            if (filled > MaxBytes || filled >= limit)
-            {
-                throw new OtioException(DocumentTooLargeCode, $"The document exceeds {MaxBytes} bytes.");
-            }
-
-            var probe = stream.ReadByte();
-            if (probe < 0)
-            {
-                return Seal(buffer, filled, out length);
-            }
-
-            capacity = (int)Math.Min(limit, Math.Max((long)filled * 2, (long)filled + 1));
-            var grown = GC.AllocateUninitializedArray<byte>(capacity + 1);
-            buffer.AsSpan(0, filled).CopyTo(grown);
-            grown[filled++] = (byte)probe;
-            buffer = grown;
-            if (filled > MaxBytes)
-            {
-                throw new OtioException(DocumentTooLargeCode, $"The document exceeds {MaxBytes} bytes.");
-            }
-        }
-    }
-
-    private static byte[] Seal(byte[] buffer, int filled, out int length)
-    {
-        length = filled;
-        if (buffer.Length != filled + 1)
-        {
-            var exact = GC.AllocateUninitializedArray<byte>(filled + 1);
-            buffer.AsSpan(0, filled).CopyTo(exact);
-            buffer = exact;
-        }
-
-        buffer[filled] = 0;
-        return buffer;
+        return document;
     }
 
     private void CheckDepth(ReadOnlySpan<byte> text)
@@ -294,6 +297,63 @@ public sealed record OtioReadOptions
             }
 
             index++;
+        }
+    }
+}
+
+internal sealed unsafe class NativeDocument : IDisposable
+{
+    private IntPtr handle;
+
+    private NativeDocument(IntPtr handle)
+    {
+        this.handle = handle;
+    }
+
+    internal IntPtr Handle => handle;
+
+    internal long Capacity => NativeMethods.DocumentCapacity(handle);
+
+    internal static NativeDocument Allocate(long capacity)
+    {
+        NativeError error = default;
+        var handle = NativeMethods.DocumentAlloc(capacity, &error);
+        if (handle == IntPtr.Zero)
+        {
+            throw new OtioException(error.Code, error.GetMessage());
+        }
+
+        return new NativeDocument(handle);
+    }
+
+    internal Span<byte> AsSpan(int length) => new(NativeMethods.DocumentData(handle), length);
+
+    internal Span<byte> AsSpan(int start, int length) => new(NativeMethods.DocumentData(handle) + start, length);
+
+    internal void Resize(long capacity)
+    {
+        NativeError error = default;
+        if (NativeMethods.DocumentResize(handle, capacity, &error) == 0)
+        {
+            throw new OtioException(error.Code, error.GetMessage());
+        }
+    }
+
+    internal OtioObject Parse(int length, OtioReadOptions options)
+    {
+        NativeError error = default;
+        var limits = options.ToNativeLimits();
+        var native = NativeMethods.DocumentParse(handle, length, &limits, &error);
+        handle = IntPtr.Zero;
+        return OtioObject.Wrap(native, error);
+    }
+
+    public void Dispose()
+    {
+        if (handle != IntPtr.Zero)
+        {
+            NativeMethods.DocumentFree(handle);
+            handle = IntPtr.Zero;
         }
     }
 }
