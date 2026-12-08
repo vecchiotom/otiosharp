@@ -1,4 +1,5 @@
 #include "otio_internal.h"
+#include "serialization_sink.h"
 
 #if !defined(_WIN32)
 #include <fcntl.h>
@@ -221,54 +222,53 @@ char* otio_write_string(const otio_object* object, int32_t indent, otio_error* e
     }
 }
 
-struct otio_buffer
+namespace
 {
-    std::string content;
+struct SinkAdapter
+{
+    otio_write_sink sink;
+    void* context;
 };
 
-otio_buffer* otio_write_buffer(const otio_object* object, int32_t indent, otio_error* error)
+bool forward_to_sink(void* adapter, const char* data, std::size_t size)
+{
+    const auto* target = static_cast<const SinkAdapter*>(adapter);
+    return target->sink(target->context, data, static_cast<int64_t>(size)) == 0;
+}
+}
+
+int32_t otio_write_stream(const otio_object* object, int32_t indent, otio_write_sink sink, void* context, otio_error* error)
 {
     std::lock_guard<std::recursive_mutex> lock(shim_mutex());
     clear_error(error);
-    if (!object)
+    if (!object || !sink)
     {
-        set_error(error, OTIO_ERR_INVALID_ARGUMENT, "object is null");
-        return nullptr;
+        set_error(error, OTIO_ERR_INVALID_ARGUMENT, !object ? "object is null" : "sink is null");
+        return 0;
     }
     try
     {
         if (!tree_within_limits(object->core.value, error))
-            return nullptr;
+            return 0;
         otio::ErrorStatus status;
-        auto buffer = std::make_unique<otio_buffer>();
-        buffer->content = object->core.value->to_json_string(&status, nullptr, clamp_indent(indent));
-        if (status.outcome != otio::ErrorStatus::OK)
+        SinkAdapter adapter{sink, context};
+        switch (otio::serialize_json_to_sink(std::any(otio::SerializableObject::Retainer<>(object->core.value)), nullptr, &status, clamp_indent(indent), forward_to_sink, &adapter))
         {
+        case otio::json_sink_outcome::completed:
+            return 1;
+        case otio::json_sink_outcome::sink_refused:
+            set_error(error, OTIO_ERR_UNKNOWN, "the output sink stopped the write");
+            return 0;
+        default:
             set_core_error(error, status);
-            return nullptr;
+            return 0;
         }
-        return buffer.release();
     }
     catch (...)
     {
         set_current_exception(error);
-        return nullptr;
+        return 0;
     }
-}
-
-const char* otio_buffer_data(const otio_buffer* buffer)
-{
-    return buffer ? buffer->content.data() : nullptr;
-}
-
-int64_t otio_buffer_size(const otio_buffer* buffer)
-{
-    return buffer ? static_cast<int64_t>(buffer->content.size()) : 0;
-}
-
-void otio_buffer_free(otio_buffer* buffer)
-{
-    delete buffer;
 }
 
 char* otio_to_json_string(const otio_object* object, int32_t indent, otio_error* error)

@@ -86,12 +86,9 @@ OTIO_C_API otio_object* otio_read_file_limited(const char* utf8_path, const otio
 OTIO_C_API otio_object* otio_read_string_limited(const char* utf8_json, const otio_read_limits* limits, otio_error* error);
 
 OTIO_C_API char* otio_write_string(const otio_object* object, int32_t indent, otio_error* error);
-typedef struct otio_buffer otio_buffer;
+typedef int32_t (*otio_write_sink)(void* context, const char* data, int64_t size);
 
-OTIO_C_API otio_buffer* otio_write_buffer(const otio_object* object, int32_t indent, otio_error* error);
-OTIO_C_API const char* otio_buffer_data(const otio_buffer* buffer);
-OTIO_C_API int64_t otio_buffer_size(const otio_buffer* buffer);
-OTIO_C_API void otio_buffer_free(otio_buffer* buffer);
+OTIO_C_API int32_t otio_write_stream(const otio_object* object, int32_t indent, otio_write_sink sink, void* context, otio_error* error);
 OTIO_C_API char* otio_to_json_string(const otio_object* object, int32_t indent, otio_error* error);
 OTIO_C_API void otio_string_free(char* string);
 

@@ -9,6 +9,8 @@ public class WriteStreamTests : IDisposable
 
     public void Dispose() => Directory.Delete(work, true);
 
+    private const int ChunkBytes = 64 * 1024;
+
     private static RationalTime Frames(double frames) => new(frames, 24);
 
     private static Timeline Empty() => new() { Name = "empty" };
@@ -114,8 +116,8 @@ public class WriteStreamTests : IDisposable
 
         document.WriteTo(sink);
 
-        Assert.True(sink.Total > NativeBuffer.ChunkBytes * 4);
-        Assert.True(sink.LargestWrite <= NativeBuffer.ChunkBytes);
+        Assert.True(sink.Total > ChunkBytes * 4);
+        Assert.True(sink.LargestWrite <= ChunkBytes);
     }
 
     [Fact]
@@ -134,6 +136,19 @@ public class WriteStreamTests : IDisposable
         using var document = Large();
 
         Assert.Throws<IOException>(() => document.WriteTo(new FailingStream()));
+    }
+
+    [Fact]
+    public void A_stream_failing_after_the_first_chunk_stops_the_write_and_rethrows_the_same_exception()
+    {
+        using var document = Large();
+        var failure = new IOException("disk full");
+        var stream = new FailAfterStream(1, failure);
+
+        var thrown = Assert.Throws<IOException>(() => document.WriteTo(stream));
+
+        Assert.Same(failure, thrown);
+        Assert.Equal(2, stream.Attempts);
     }
 
     [Fact]
@@ -316,5 +331,41 @@ public class WriteStreamTests : IDisposable
         public override void Write(byte[] buffer, int offset, int count) => throw new IOException("disk full");
 
         public override void Write(ReadOnlySpan<byte> buffer) => throw new IOException("disk full");
+    }
+
+    private sealed class FailAfterStream(int succeedingWrites, Exception failure) : Stream
+    {
+        public int Attempts { get; private set; }
+
+        public override bool CanRead => false;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => true;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+        public override void Flush()
+        {
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => Write(buffer.AsSpan(offset, count));
+
+        public override void Write(ReadOnlySpan<byte> buffer)
+        {
+            Attempts++;
+            if (Attempts > succeedingWrites)
+            {
+                throw failure;
+            }
+        }
     }
 }
