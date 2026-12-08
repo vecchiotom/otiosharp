@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using System.Security.Cryptography;
 using Microsoft.Win32.SafeHandles;
 
 namespace OtioSharp.Internal;
@@ -19,7 +20,8 @@ internal static class SafeFileWriter
         Action<Stream> write,
         int bufferSize = 4096,
         Func<int, string>? temporaryNames = null,
-        Action<string>? beforeModeRead = null)
+        Action<string>? beforeModeRead = null,
+        Action<string>? afterCreate = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         ArgumentNullException.ThrowIfNull(write);
@@ -32,14 +34,19 @@ internal static class SafeFileWriter
         {
             using (stream)
             {
+                afterCreate?.Invoke(temporary);
                 write(stream);
                 stream.Flush(true);
+                if (!OperatingSystem.IsWindows())
+                {
+                    beforeModeRead?.Invoke(fullPath);
+                    File.SetUnixFileMode(stream.SafeFileHandle, ReplacementMode(fullPath));
+                }
             }
 
-            if (!OperatingSystem.IsWindows())
+            if (new FileInfo(temporary).LinkTarget is not null)
             {
-                beforeModeRead?.Invoke(fullPath);
-                File.SetUnixFileMode(temporary, ReplacementMode(fullPath));
+                throw new IOException("The temporary file was replaced by a link while it was written.");
             }
 
             File.Move(temporary, fullPath, true);
@@ -64,7 +71,7 @@ internal static class SafeFileWriter
 
         for (var attempt = 0; ; attempt++)
         {
-            temporary = Path.Combine(directory, temporaryNames?.Invoke(attempt) ?? $".{Guid.NewGuid():N}.tmp");
+            temporary = Path.Combine(directory, temporaryNames?.Invoke(attempt) ?? RandomName());
             try
             {
                 return new FileStream(temporary, options);
@@ -79,6 +86,9 @@ internal static class SafeFileWriter
             }
         }
     }
+
+    private static string RandomName() =>
+        "." + Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant() + ".tmp";
 
     private static bool IsOccupied(string path) =>
         Path.Exists(path) || new FileInfo(path).LinkTarget is not null;
@@ -99,6 +109,29 @@ internal static class SafeFileWriter
         }
     }
 
+    internal enum UnixFamily
+    {
+        Linux,
+        MacOS,
+        Other,
+    }
+
+    internal readonly record struct OpenFlags(int NoFollow, int NonBlock, int CloseOnExec)
+    {
+        internal int All => NoFollow | NonBlock | CloseOnExec;
+    }
+
+    internal static OpenFlags? OpenFlagsFor(UnixFamily family, Architecture architecture) => (family, architecture) switch
+    {
+        (UnixFamily.Linux, Architecture.X64) => new OpenFlags(0x20000, 0x800, 0x80000),
+        (UnixFamily.Linux, Architecture.Arm64) => new OpenFlags(0x8000, 0x800, 0x80000),
+        (UnixFamily.MacOS, Architecture.Arm64) => new OpenFlags(0x100, 0x4, 0x1000000),
+        _ => null,
+    };
+
+    private static UnixFamily CurrentFamily() =>
+        OperatingSystem.IsLinux() ? UnixFamily.Linux : OperatingSystem.IsMacOS() ? UnixFamily.MacOS : UnixFamily.Other;
+
     [UnsupportedOSPlatform("windows")]
     internal static UnixFileMode ReplacementMode(string path)
     {
@@ -112,7 +145,7 @@ internal static class SafeFileWriter
 
             using var handle = new SafeFileHandle((IntPtr)descriptor, true);
             using var probe = new FileStream(handle, FileAccess.Read, 1, false);
-            return probe.CanSeek ? File.GetUnixFileMode(handle) & Ceiling : OwnerOnly;
+            return probe.CanSeek && !Directory.Exists(path) ? File.GetUnixFileMode(handle) & Ceiling : OwnerOnly;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or EntryPointNotFoundException or DllNotFoundException or BadImageFormatException)
         {
@@ -123,29 +156,44 @@ internal static class SafeFileWriter
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int OpenFunction([MarshalAs(UnmanagedType.LPUTF8Str)] string path, int flags);
 
-    private static readonly Lazy<OpenFunction> OpenImport = new(ImportOpen);
+    private static readonly Lazy<OpenFunction?> OpenImport = new(ImportOpen);
 
-    private static int OpenNoFollow(string path) => OpenImport.Value(path, NoFollowOpenFlags());
-
-    private static int NoFollowOpenFlags()
+    internal static int OpenNoFollow(string path)
     {
-        if (OperatingSystem.IsMacOS())
-        {
-            return 0x100 | 0x4 | 0x1000000;
-        }
-
-        var noFollow = RuntimeInformation.ProcessArchitecture is Architecture.Arm or Architecture.Arm64 ? 0x8000 : 0x20000;
-        return noFollow | 0x800 | 0x80000;
+        var flags = OpenFlagsFor(CurrentFamily(), RuntimeInformation.ProcessArchitecture);
+        var open = flags is null ? null : OpenImport.Value;
+        return open is null ? -1 : open(path, flags!.Value.All);
     }
 
-    private static OpenFunction ImportOpen()
+    private static OpenFunction? ImportOpen()
     {
-        if (!NativeLibrary.TryGetExport(NativeLibrary.GetMainProgramHandle(), "open", out var export)
-            && !NativeLibrary.TryGetExport(NativeLibrary.Load(OperatingSystem.IsMacOS() ? "libSystem.dylib" : "libc.so.6", typeof(SafeFileWriter).Assembly, null), "open", out export))
+        try
         {
-            throw new EntryPointNotFoundException("open");
+            if (NativeLibrary.TryGetExport(NativeLibrary.GetMainProgramHandle(), "open", out var export))
+            {
+                return Marshal.GetDelegateForFunctionPointer<OpenFunction>(export);
+            }
+
+            foreach (var name in LibraryNames())
+            {
+                if (NativeLibrary.TryLoad(name, out var library) && NativeLibrary.TryGetExport(library, "open", out export))
+                {
+                    return Marshal.GetDelegateForFunctionPointer<OpenFunction>(export);
+                }
+            }
+        }
+        catch (Exception error) when (error is EntryPointNotFoundException or DllNotFoundException or BadImageFormatException or ArgumentException)
+        {
         }
 
-        return Marshal.GetDelegateForFunctionPointer<OpenFunction>(export);
+        return null;
     }
+
+    private static string[] LibraryNames() => CurrentFamily() switch
+    {
+        UnixFamily.MacOS => ["libSystem.dylib"],
+        UnixFamily.Linux when RuntimeInformation.ProcessArchitecture == Architecture.Arm64 => ["libc.so.6", "libc.musl-aarch64.so.1"],
+        UnixFamily.Linux => ["libc.so.6", "libc.musl-x86_64.so.1"],
+        _ => [],
+    };
 }

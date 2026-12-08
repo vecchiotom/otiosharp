@@ -222,11 +222,11 @@ Run of 2026-12-08 on commit `7e1fb96` ([workflow run](https://github.com/vecchio
 | Read EDL | 658.467 ms | 5.058 s | OtioSharp faster, 7.68x | 157.4 MiB / 88.9 MiB |
 | Write EDL | 1.272 s | 7.867 s | OtioSharp faster, 6.18x | 197.9 MiB / 34.7 MiB |
 
-The numbers were measured on main at `7e1fb96`, which includes everything merged to main up to that commit: the 0.1.0-preview.3 read limits, the single-buffer read path, the FCPXML writer budgets and the native streaming `.otio` writer. OtioSharp's read includes the read-limit guard, which Python's does not.
+The numbers were measured on main at `7e1fb96`, which includes everything merged to main up to that commit: the 0.1.0-preview.3 read limits, the single-buffer read path, the FCPXML writer budgets and the native streaming `.otio` writer. The Write EDL rows come from a run before #32. EDL write memory dropped to about 18 MiB at 50,000 clips after #32 (measured locally; the CI benchmark will be refreshed). That figure holds on the direct path, which is every write except the Premiere style or a first track with transitions. OtioSharp's read includes the read-limit guard, which Python's does not.
 
 In this run, on x64, Python is faster for write .otio at 10 clips; read .otio at 1,000 clips; read .otio at 50,000 clips; the timings are equal for walk all clips at 1,000 clips, and OtioSharp has lower peak memory in 3 of 15 rows. In this run, on arm64, Python is faster for read .otio at 1,000 clips; read .otio at 50,000 clips; the timings are equal for walk all clips at 10 clips, and OtioSharp has lower peak memory in 3 of 15 rows.
 
-Peak memory is still higher in OtioSharp for some 50,000-clip rows (reads and EDL writes); reducing it is tracked for 0.2. Details, all sizes, input sizes, and the earlier runs are on the wiki Performance page; reproduce with `bench/README.md`.
+Peak memory is still higher in OtioSharp for some 50,000-clip rows (reads, and EDL writes before #32); reducing it is tracked for 0.2. Details, all sizes, input sizes, and the earlier runs are on the wiki Performance page; reproduce with `bench/README.md`.
 
 ## API documentation
 
@@ -260,14 +260,10 @@ Packing needs the native library for every RID under `runtimes/<rid>/native` (CI
 ## Behavior notes
 
 - Threading: the OpenTimelineIO object graph is not thread-safe. The native shim serializes every entry point (including release on the finalizer thread) with one process-wide lock, which makes concurrent use of independent objects safe, but a graph shared between threads still needs the caller's own synchronization.
-- Untrusted input: `OtioObject.ReadFile` and `ReadString` check size and nesting depth before parsing (`OtioReadOptions`, default 256 levels, 64 MiB, 200,000 OTIO objects, 3,000,000 values, 33,554,432 units of parse work and 64 levels of object nesting; change per call by passing your own `OtioReadOptions`; there is no process-wide setting). The native parser also refuses text nested deeper than 1024 levels. Objects built through the API are checked for cycles on insert, and writing or cloning a tree nested deeper than 512 object levels is refused.
+- Untrusted input: `OtioObject.ReadFile` and `ReadString` check size and nesting depth before parsing (`OtioReadOptions`, default 256 levels, 64 MiB, 200,000 OTIO objects, 3,000,000 values, 33,554,432 units of parse work and 64 levels of object nesting; change per call by passing your own `OtioReadOptions`; there is no process-wide setting). The native parser also refuses text nested deeper than 1024 levels. Objects built through the API are checked for cycles on insert, and writing or cloning a tree nested deeper than 64 object levels is refused.
 - Equality: `RationalTime` and `TimeRange` compare like opentime (values rescaled across rates, ranges within 1/384000 s). `GetHashCode` for `RationalTime` rounds to microseconds, and for `TimeRange` it is constant.
 - Metadata: dictionaries are read and written whole as JSON on each access, so each write is a read-modify-write, and every `Count`, indexer or `TryGetValue` call re-reads the whole dictionary. Values that are OpenTimelineIO objects cannot be stored. NaN and infinities round trip. The strings `@@otio-nan`, `@@otio-inf` and `@@otio-ninf` are reserved.
 - Native library mismatch: the ABI version is checked when the native library first loads. A mismatch surfaces as a `TypeInitializationException` wrapping an `OtioException`, for the rest of the process.
-
-## License
-
-Apache-2.0. See [`LICENSE`](https://github.com/vecchiotom/otiosharp/blob/main/LICENSE) and [`NOTICE`](https://github.com/vecchiotom/otiosharp/blob/main/NOTICE). Licence texts of the bundled native components (OpenTimelineIO, Imath, RapidJSON) are in [`THIRD-PARTY-NOTICES.txt`](https://github.com/vecchiotom/otiosharp/blob/main/THIRD-PARTY-NOTICES.txt), which ships in every package.
 
 ## FCPXML adapter
 
@@ -303,3 +299,6 @@ Untrusted input is expected: DTDs and entities are refused, and sizes, depth and
 behavior is checked against the Python adapter as a test oracle, see
 [`tests/OtioSharp.Adapters.Fcpx.Tests/Parity/README.md`](https://github.com/vecchiotom/otiosharp/blob/main/tests/OtioSharp.Adapters.Fcpx.Tests/Parity/README.md).
 
+## License
+
+Apache-2.0. See [`LICENSE`](https://github.com/vecchiotom/otiosharp/blob/main/LICENSE) and [`NOTICE`](https://github.com/vecchiotom/otiosharp/blob/main/NOTICE). Licence texts of the bundled native components (OpenTimelineIO, Imath, RapidJSON) are in [`THIRD-PARTY-NOTICES.txt`](https://github.com/vecchiotom/otiosharp/blob/main/THIRD-PARTY-NOTICES.txt), which ships in every package.

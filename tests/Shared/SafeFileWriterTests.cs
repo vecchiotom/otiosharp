@@ -248,7 +248,7 @@ public sealed class SafeFileWriterTests : IDisposable
     }
 
     [Fact]
-    public void An_unreadable_destination_gets_the_owner_only_mode()
+    public void An_unreadable_destination_gets_the_owner_only_mode_unless_the_process_is_privileged()
     {
         if (OperatingSystem.IsWindows())
         {
@@ -261,7 +261,131 @@ public sealed class SafeFileWriterTests : IDisposable
 
         SafeFileWriter.Write(path, stream => Text(stream, "new"));
 
+        Assert.Equal(Environment.IsPrivilegedProcess ? UnixFileMode.None : OwnerOnly, File.GetUnixFileMode(path));
+        Assert.Equal("new", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void A_temporary_file_swapped_for_a_link_never_changes_the_mode_of_the_link_target()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var path = Combine("out.txt");
+        var victim = Combine("victim.txt");
+        File.WriteAllText(path, "old");
+        File.SetUnixFileMode(path, (UnixFileMode)0x1ED);
+        File.WriteAllText(victim, "mine");
+        File.SetUnixFileMode(victim, (UnixFileMode)0x180);
+
+        Assert.ThrowsAny<IOException>(() => SafeFileWriter.Write(path, stream => Text(stream, "new"), afterCreate: temporary =>
+        {
+            File.Delete(temporary);
+            File.CreateSymbolicLink(temporary, victim);
+        }));
+
+        Assert.Equal((UnixFileMode)0x180, File.GetUnixFileMode(victim));
+        Assert.Equal("mine", File.ReadAllText(victim));
+        Assert.Equal("old", File.ReadAllText(path));
+        Assert.Equal((UnixFileMode)0x1ED, File.GetUnixFileMode(path));
+        Assert.Equal(["out.txt", "victim.txt"], Leftovers());
+    }
+
+    [Fact]
+    public async Task A_fifo_destination_is_replaced_without_blocking_by_an_owner_only_regular_file()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var path = Combine("pipe");
+        using (var make = System.Diagnostics.Process.Start("mkfifo", path))
+        {
+            make.WaitForExit();
+            Assert.Equal(0, make.ExitCode);
+        }
+
+        var write = Task.Run(() => SafeFileWriter.Write(path, stream => Text(stream, "new")));
+
+        Assert.Same(write, await Task.WhenAny(write, Task.Delay(TimeSpan.FromSeconds(20))));
+        await write;
         Assert.Equal(OwnerOnly, File.GetUnixFileMode(path));
         Assert.Equal("new", File.ReadAllText(path));
+        Assert.Equal(["pipe"], Leftovers());
+    }
+
+    [Fact]
+    public void A_directory_and_a_fifo_give_the_owner_only_mode_and_a_device_keeps_its_masked_mode()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var directory = Combine("folder");
+        Directory.CreateDirectory(directory);
+        var pipe = Combine("pipe");
+        using (var make = System.Diagnostics.Process.Start("mkfifo", pipe))
+        {
+            make.WaitForExit();
+        }
+
+        Assert.Equal(OwnerOnly, SafeFileWriter.ReplacementMode(directory));
+        Assert.Equal(OwnerOnly, SafeFileWriter.ReplacementMode(pipe));
+        Assert.Equal(File.GetUnixFileMode("/dev/null") & SafeFileWriter.Ceiling, SafeFileWriter.ReplacementMode("/dev/null"));
+    }
+
+    [Theory]
+    [InlineData("Linux", "X64", 0x20000, 0x800, 0x80000)]
+    [InlineData("Linux", "Arm64", 0x8000, 0x800, 0x80000)]
+    [InlineData("MacOS", "Arm64", 0x100, 0x4, 0x1000000)]
+    public void The_open_flags_of_each_verified_platform_are_fixed(string family, string architecture, int noFollow, int nonBlock, int closeOnExec)
+    {
+        Assert.Equal(new SafeFileWriter.OpenFlags(noFollow, nonBlock, closeOnExec), SafeFileWriter.OpenFlagsFor(Enum.Parse<SafeFileWriter.UnixFamily>(family), Enum.Parse<System.Runtime.InteropServices.Architecture>(architecture)));
+    }
+
+    [Theory]
+    [InlineData("Linux", "Arm")]
+    [InlineData("Linux", "X86")]
+    [InlineData("Linux", "S390x")]
+    [InlineData("Linux", "Armv6")]
+    [InlineData("MacOS", "X64")]
+    [InlineData("Other", "X64")]
+    [InlineData("Other", "Arm64")]
+    public void Every_other_platform_has_no_flags_and_falls_back_to_the_owner_only_mode(string family, string architecture)
+    {
+        Assert.Null(SafeFileWriter.OpenFlagsFor(Enum.Parse<SafeFileWriter.UnixFamily>(family), Enum.Parse<System.Runtime.InteropServices.Architecture>(architecture)));
+    }
+
+    [Fact]
+    public void The_no_follow_open_refuses_a_link_and_opens_a_regular_file()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var file = Combine("file.txt");
+        var link = Combine("link.txt");
+        File.WriteAllText(file, "x");
+        File.CreateSymbolicLink(link, file);
+
+        var viaLink = SafeFileWriter.OpenNoFollow(link);
+        var viaFile = SafeFileWriter.OpenNoFollow(file);
+        if (viaFile >= 0)
+        {
+            new Microsoft.Win32.SafeHandles.SafeFileHandle((IntPtr)viaFile, true).Dispose();
+        }
+
+        if (viaLink >= 0)
+        {
+            new Microsoft.Win32.SafeHandles.SafeFileHandle((IntPtr)viaLink, true).Dispose();
+        }
+
+        Assert.True(viaFile >= 0, "a regular file must open on a verified platform");
+        Assert.True(viaLink < 0, "a link must be refused");
     }
 }
