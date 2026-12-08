@@ -57,7 +57,8 @@ All derive from `BundleException`.
 | --- | --- |
 | `BundleFormatException` | Not a zip file, no `content.otio`, a size that disagrees with its header, a duplicate or unexpected entry, or an unsupported version. |
 | `BundleUnsafePathException` | An entry name or media path is absolute, has `..`, a drive letter, a backslash, a control character or a reserved Windows name. |
-| `BundleLimitException` | A `BundleLimits` value was exceeded. `Limit` names the property. |
+| `BundleLimitException` | A `BundleLimits` value was exceeded. `Limit` names the property: `MaxEntries`, `MaxEntryBytes`, `MaxTotalBytes`, `MaxCompressionRatio`, `MaxEntryNameBytes`, `MaxPathDepth` or `MaxTotalNameBytes`. |
+| `BundleRollbackException` | Extraction failed while moving names into the destination and some names already moved could not be taken back. `LeftBehind` lists the paths; `InnerException` is the original failure. |
 | `BundleLinkException` | An archive entry is a symbolic link or special file, a media file is a symbolic link, or the platform cannot check files safely. A media file that is a device or FIFO raises `NotAFileOnDiskException` or becomes a missing reference. |
 | `BundleDestinationException` | The destination exists, or its parent directory is missing. |
 | `NotAFileOnDiskException` | A media reference does not name a regular file on disk (it does not exist, or is a pipe, device, directory or other non-regular file), or the file changed while it was checked or copied. A regular file that exists but cannot be opened, such as one with permission denied, raises `IOException`. |
@@ -67,3 +68,5 @@ All derive from `BundleException`.
 ## Native loading
 
 A native library that cannot be found surfaces as a `TypeInitializationException` whose inner exception is a `DllNotFoundException`; its message lists every location searched, and says so when the platform has no native package. The operating system default search path is never used. A library whose ABI version does not match surfaces as a `TypeInitializationException` wrapping an `OtioException` with `Code` -1. See [Native packages and platforms](Native-packages-and-platforms#version-mismatch).
+
+An `.otioz` write or extraction can also raise a plain `IOException` or `UnauthorizedAccessException` from the file system, for example when the destination changes while names are moved into it or a path cannot be created.
