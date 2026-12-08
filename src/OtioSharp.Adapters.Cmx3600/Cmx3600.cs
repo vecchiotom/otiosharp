@@ -245,7 +245,7 @@ public static class Cmx3600
             throw new ArgumentOutOfRangeException(nameof(options), effective.MaxFallbackChildren, "MaxFallbackChildren must be positive.");
         }
 
-        var copy = (Timeline)timeline.Clone();
+        var copy = EdlWriter.NeedsPrivateCopy(timeline, effective.Style) ? (Timeline)timeline.Clone() : timeline;
         try
         {
             return EdlWriter.Prepare(copy, effective);

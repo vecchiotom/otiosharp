@@ -249,6 +249,40 @@ internal static class EdlWriter
         return output.ToString();
     }
 
+    internal static bool NeedsPrivateCopy(Timeline input, Cmx3600Style style)
+    {
+        if (style == Cmx3600Style.Premiere)
+        {
+            return true;
+        }
+
+        using var tracks = input.Tracks;
+        var trackList = tracks.Children;
+        if (trackList.Count == 0)
+        {
+            return true;
+        }
+
+        using var first = trackList[0];
+        if (first is not Track track)
+        {
+            return true;
+        }
+
+        var children = track.Children;
+        var count = children.Count;
+        for (var index = 0; index < count; index++)
+        {
+            using var child = children[index];
+            if (child is Transition)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     internal static PreparedEdl Prepare(Timeline input, Cmx3600WriteOptions options)
     {
         var tracks = input.Tracks.Children.Select(child => child as Track

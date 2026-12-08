@@ -36,6 +36,32 @@ public sealed class WriteFileTests : IDisposable
 
     private string PathOf(string name) => Path.Combine(directory, name);
 
+    [Theory]
+    [InlineData("dissolve_test.edl")]
+    [InlineData("avid_example.edl")]
+    [InlineData("speed_effects.edl")]
+    public void Writing_leaves_the_input_timeline_unchanged_and_repeats_byte_for_byte(string fixture)
+    {
+        using var timeline = TestSupport.ReadFixture(fixture, ignoreMismatch: true);
+        var before = timeline.ToJson();
+        foreach (var style in Enum.GetValues<Cmx3600Style>())
+        {
+            var options = new Cmx3600WriteOptions { Style = style };
+            string first;
+            try
+            {
+                first = Cmx3600.Write(timeline, options);
+            }
+            catch (EdlNotSupportedException)
+            {
+                continue;
+            }
+
+            Assert.Equal(first, Cmx3600.Write(timeline, options));
+            Assert.Equal(before, timeline.ToJson());
+        }
+    }
+
     [Fact]
     public void A_refused_write_leaves_the_destination_untouched_and_no_temporary_file()
     {

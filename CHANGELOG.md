@@ -42,6 +42,15 @@ follow the git tags (`vX.Y.Z-preview.N`).
   `MaxOutputChars` (64 Mi characters, code `output-limit-exceeded`), both refused with
   `FcpxLimitException`.
 
+### Changed
+
+- `Cmx3600.Write` and `Cmx3600.WriteFile` no longer copy the whole timeline when the first track holds
+  no transition and the style is not Premiere, because only transitions and the Premiere style change
+  the objects they read during a write. In a fresh process, writing a
+  50,000-clip timeline now grows the peak resident set by about 18 MiB instead of about 208 MiB. The
+  output bytes are unchanged, and a track with a transition is still written from a copy so the input
+  is never modified.
+
 ### Fixed
 
 - `OtioSharp.Bundles`: a failed move of extracted names puts back the names already moved when they
