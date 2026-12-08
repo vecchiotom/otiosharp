@@ -26,9 +26,31 @@ follow the git tags (`vX.Y.Z-preview.N`).
   caller-supplied stream is reported as `FcpxParseException` (`io-error`) or `EdlParseException`.
 - Benchmarks pass explicit read options with `MaxBytes` raised to 512 MiB, because the generated
   50,000-clip `.otio` file is larger than the default 64 MiB read limit, which refuses it by design.
+- Native read of an untrusted `.otio`: a hostile document can no longer cost several GiB of memory or
+  many minutes of CPU under the process-wide native lock. Every parse is pre-scanned in one linear
+  pass and refused past the new limits below.
+- Native library loading no longer falls back to the operating system search path (planting risk).
+- Downgrading with a version manifest that names a schema the native library does not register no
+  longer crashes; such names are ignored.
+- Writing, cloning, downgrading, comparing and searching an object tree nested deeper than 64 levels,
+  or sharing a child so that the walk exceeds 1,000,000 nodes (300,000 when comparing), is refused instead of exhausting the stack.
+- `otio_read_file` opens without blocking and refuses anything that is not a regular file.
 
 ### Changed
 
+- Breaking: the native ABI version is 4. The native packages and `OtioSharp` must be the same version.
+- Breaking: `OtioReadOptions` has four new immutable limits, `MaxObjects` (200,000), `MaxValues`
+  (3,000,000), `MaxWork` (33,554,432) and `MaxObjectDepth` (64), applied by `ReadFile`, `ReadString`,
+  `ReadStream`, bundle `content.otio` reads and metadata conversion. Documents that preview.2 read
+  may now be refused; raise the limits per call for large trusted files.
+- Breaking: new `OtioException` codes: 9 too many objects, 10 objects nested too deeply, 11 too many
+  values, 12 too much parse work, 13 object references (`OTIO_REF_ID`) refused, 14 not a regular file.
+  Code 7 is also raised for a tree too deep to write or clone.
+- Breaking: when no native library is found in `OTIOSHARP_NATIVE_DIR`, `runtimes/<rid>/native` or the
+  application directory, loading throws `DllNotFoundException` listing those paths instead of using the
+  operating system search path. `win-arm64`, `win-x86` and `osx-x64` have no package and are named
+  unsupported. A relative `OTIOSHARP_NATIVE_DIR` is resolved to a full path.
+- Comparing a tree nested deeper than 64 levels with `IsEquivalentTo` returns `false`.
 - The `BundleLinkException` documentation says that a special media file raises
   `NotAFileOnDiskException`.
 - The native build installs `cmake` and `ninja` from a hash-pinned requirements file, and the

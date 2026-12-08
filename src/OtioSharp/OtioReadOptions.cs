@@ -9,6 +9,18 @@ public sealed record OtioReadOptions
     public const int NestingTooDeepCode = 7;
     /// <summary>The error code raised when the size limit is exceeded.</summary>
     public const int DocumentTooLargeCode = 8;
+    /// <summary>The error code raised when the document holds more OTIO objects than <see cref="MaxObjects"/>.</summary>
+    public const int TooManyObjectsCode = 9;
+    /// <summary>The error code raised when OTIO objects nest deeper than <see cref="MaxObjectDepth"/>.</summary>
+    public const int ObjectsTooDeepCode = 10;
+    /// <summary>The error code raised when the document holds more JSON values than <see cref="MaxValues"/>.</summary>
+    public const int TooManyValuesCode = 11;
+    /// <summary>The error code raised when the document costs more to parse than <see cref="MaxWork"/>.</summary>
+    public const int TooMuchWorkCode = 12;
+    /// <summary>The error code raised when a document uses object references (an <c>OTIO_REF_ID</c> key), which this library never writes and refuses to read.</summary>
+    public const int ObjectReferencesCode = 13;
+    /// <summary>The error code raised when a native file read targets something other than a regular file.</summary>
+    public const int NotRegularFileCode = 14;
     /// <summary>The error code raised when a file cannot be opened.</summary>
     public const int FileOpenFailedCode = 1007;
     /// <summary>The largest nesting depth that can be configured.</summary>
@@ -16,13 +28,28 @@ public sealed record OtioReadOptions
 
     private readonly int maxDepth = DefaultMaxDepth;
     private readonly long maxBytes = 64L * 1024 * 1024;
+    private readonly long maxObjects = DefaultMaxObjects;
+    private readonly long maxValues = DefaultMaxValues;
+    private readonly long maxWork = DefaultMaxWork;
+    private readonly int maxObjectDepth = DefaultMaxObjectDepth;
+
+    /// <summary>The OTIO object count accepted by <see cref="Default"/>.</summary>
+    public const long DefaultMaxObjects = 200_000;
+    /// <summary>The JSON value count accepted by <see cref="Default"/>.</summary>
+    public const long DefaultMaxValues = 3_000_000;
+    /// <summary>The parse work accepted by <see cref="Default"/>.</summary>
+    public const long DefaultMaxWork = 33_554_432;
+    /// <summary>The OTIO object nesting accepted by <see cref="Default"/>.</summary>
+    public const int DefaultMaxObjectDepth = 64;
+    /// <summary>The largest OTIO object nesting that can be configured.</summary>
+    public const int MaxSupportedObjectDepth = 64;
 
     /// <summary>The nesting depth accepted by <see cref="Default"/>, and by metadata conversion.</summary>
     public const int DefaultMaxDepth = 256;
 
     private static readonly OtioReadOptions SharedDefault = new();
 
-    /// <summary>The options used when a read call does not pass its own: 256 levels and 64 MiB. It is an immutable shared instance; pass a different <see cref="OtioReadOptions"/> to a call, or derive one with <c>Default with { MaxDepth = 64 }</c>.</summary>
+    /// <summary>The options used when a read call does not pass its own: 256 levels, 64 MiB, 200,000 OTIO objects, 3,000,000 values, 33,554,432 units of parse work and 64 levels of object nesting. It is an immutable shared instance; pass a different <see cref="OtioReadOptions"/> to a call, or derive one with <c>Default with { MaxDepth = 64 }</c>.</summary>
     public static OtioReadOptions Default => SharedDefault;
 
     /// <summary>The deepest object and array nesting accepted. Default 256 (<see cref="DefaultMaxDepth"/>); valid values are 1 to <see cref="MaxSupportedDepth"/>, otherwise the setter throws <see cref="ArgumentOutOfRangeException"/>. A document nested deeper raises <see cref="OtioException"/> with code <see cref="NestingTooDeepCode"/>.</summary>
@@ -42,6 +69,50 @@ public sealed record OtioReadOptions
             ? value
             : throw new ArgumentOutOfRangeException(nameof(MaxBytes), value, "MaxBytes must be between 1 and Int32.MaxValue.");
     }
+
+    /// <summary>The most OTIO objects (JSON objects that carry an <c>OTIO_SCHEMA</c> key, at any depth) a document may hold. Default 200,000 (<see cref="DefaultMaxObjects"/>); valid values are 1 to <see cref="long.MaxValue"/>, otherwise the setter throws <see cref="ArgumentOutOfRangeException"/>. Objects whose schema is exactly one of the value schemas RationalTime.1, TimeRange.1, TimeTransform.1, Color.1, V2d.1 or Box2d.1 are not counted, so a clip with a source range and a media reference counts as two objects. Each counted object costs the native parser about 0.7 to 2.1 KiB, so the default keeps that part under about 420 MiB. A larger document raises <see cref="OtioException"/> with code <see cref="TooManyObjectsCode"/>.</summary>
+    public long MaxObjects
+    {
+        get => maxObjects;
+        init => maxObjects = value > 0
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(MaxObjects), value, "MaxObjects must be greater than zero.");
+    }
+
+    /// <summary>The most JSON values (every object, array, string, number, boolean and null, at any depth) a document may hold. Default 3,000,000 (<see cref="DefaultMaxValues"/>); valid values are 1 to <see cref="long.MaxValue"/>, otherwise the setter throws <see cref="ArgumentOutOfRangeException"/>. Each value costs the native parser up to about 230 bytes (about 650 MiB for 3,000,000 values; with the object limit also reached, about 1.1 GiB in all). A larger document raises <see cref="OtioException"/> with code <see cref="TooManyValuesCode"/>.</summary>
+    public long MaxValues
+    {
+        get => maxValues;
+        init => maxValues = value > 0
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(MaxValues), value, "MaxValues must be greater than zero.");
+    }
+
+    /// <summary>The most parse work a document may cost: the sum, over every JSON value, of its nesting depth, plus the nesting depth for every 64 bytes of each string or key. The native parser copies each finished subtree into its parent at every nesting level, so deeply nested documents cost far more CPU than their size suggests, at about 0.1 to 0.25 microseconds per unit. Default 33,554,432 (<see cref="DefaultMaxWork"/>), about 8 seconds in the worst case (measured 5 to 8 seconds for nested dictionaries; byte-heavy strings are cheaper); valid values are 1 to <see cref="long.MaxValue"/>, otherwise the setter throws <see cref="ArgumentOutOfRangeException"/>. A larger document raises <see cref="OtioException"/> with code <see cref="TooMuchWorkCode"/>.</summary>
+    public long MaxWork
+    {
+        get => maxWork;
+        init => maxWork = value > 0
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(MaxWork), value, "MaxWork must be greater than zero.");
+    }
+
+    /// <summary>The deepest nesting of OTIO objects inside one another, counted apart from JSON nesting (a clip in a track in a stack in a timeline is four levels). Default 64 (<see cref="DefaultMaxObjectDepth"/>); real timelines nest about 5 to 10 levels. The maximum equals the default because the native core recurses once per level on write, clone and compare, and 64 levels is the depth proven on a default 1 MiB Windows stack. Valid values are 1 to <see cref="MaxSupportedObjectDepth"/>, otherwise the setter throws <see cref="ArgumentOutOfRangeException"/>. A deeper document raises <see cref="OtioException"/> with code <see cref="ObjectsTooDeepCode"/>.</summary>
+    public int MaxObjectDepth
+    {
+        get => maxObjectDepth;
+        init => maxObjectDepth = value is > 0 and <= MaxSupportedObjectDepth
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(MaxObjectDepth), value, $"MaxObjectDepth must be between 1 and {MaxSupportedObjectDepth}.");
+    }
+
+    internal NativeReadLimits ToNativeLimits() => new()
+    {
+        MaxObjects = maxObjects,
+        MaxValues = maxValues,
+        MaxWork = maxWork,
+        MaxObjectDepth = maxObjectDepth,
+    };
 
     internal static string TruncatedMessage(string message)
     {

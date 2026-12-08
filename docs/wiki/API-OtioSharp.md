@@ -362,7 +362,7 @@ Raised when the native OpenTimelineIO core reports an error, and when a managed 
 
 ### Properties
 
-- `int Code { get; }` - The error code. 1 is a bad argument (a null or invalid input), 2 out of memory, 3 an unknown native failure, 4 a key the object does not support, 5 an insert that would create a cycle, 6 a value out of range (for example a number that does not fit 32 bits). 1000 plus the core outcome is an error reported by the OpenTimelineIO core. 7 is nesting too deep (also malformed metadata JSON, and cyclic or too deeply nested metadata writes). 8 is a document that is too large. 1005 is text that is not valid UTF-8 or holds a NUL character. 1007 is a file that cannot be opened. -1 is a native library whose ABI version does not match.
+- `int Code { get; }` - The error code. 1 is a bad argument (a null or invalid input), 2 out of memory, 3 an unknown native failure, 4 a key the object does not support, 5 an insert that would create a cycle, 6 a value out of range (for example a number that does not fit 32 bits). 1000 plus the core outcome is an error reported by the OpenTimelineIO core. 7 is nesting too deep (also malformed metadata JSON, and cyclic or too deeply nested metadata writes). 8 is a document that is too large. 9 is a document with too many OTIO objects (also an object tree walked more than 1,000,000 nodes, or 300,000 when comparing, by a write, clone or search), 10 OTIO objects nested too deeply, 11 too many JSON values and 12 too much parse work (see `OtioReadOptions`), also object trees nested too deeply to write or clone (7). 13 is a document that uses object references (an OTIO_REF_ID key), which are refused. 14 is a native file read of something other than a regular file. 1005 is text that is not valid UTF-8 or holds a NUL character. 1007 is a file that cannot be opened. -1 is a native library whose ABI version does not match.
 
 
 ## `OtioList<T>`
@@ -448,7 +448,7 @@ Ownership: a wrapper holds one reference to a reference-counted native object. D
 - `static OtioObject ReadFile(string path, OtioReadOptions options = null)` - Reads an .otio file and returns the root object as its typed wrapper. The file content is read once, checked against `options` (default `Default`), and that same content is parsed.
 - `static OtioObject ReadStream(Stream stream, OtioReadOptions options = null)` - Reads an OTIO JSON document from a stream, at most `MaxBytes` bytes, checks it, and parses it.
 - `static OtioObject ReadString(string json, OtioReadOptions options = null)` - Parses an OTIO JSON document and returns the root object as its typed wrapper. The text is checked against `options` (default `Default`) first.
-- `string ToJson(IReadOnlyDictionary<string, int> targetVersions, int indent = 4)` - Serializes the object, downgrading each named schema to the given version.
+- `string ToJson(IReadOnlyDictionary<string, int> targetVersions, int indent = 4)` - Serializes the object, downgrading each named schema to the given version. A name that is not a registered schema (for example the upstream family names Adapter, HookScript, MediaLinker, PluginManifest, SchemaDef and Test) is ignored.
 - `string ToJson(int indent = 4)` - Serializes the object to OTIO JSON. The indent is clamped to 0..`MaxIndent`.
 
 ### Fields
@@ -470,17 +470,32 @@ Limits applied to untrusted text before it reaches the native parser.
 
 ### Properties
 
-- `static OtioReadOptions Default { get; }` - The options used when a read call does not pass its own: 256 levels and 64 MiB. It is an immutable shared instance; pass a different `OtioReadOptions` to a call, or derive one with `Default with { MaxDepth = 64 }`.
+- `static OtioReadOptions Default { get; }` - The options used when a read call does not pass its own: 256 levels, 64 MiB, 200,000 OTIO objects, 3,000,000 values, 33,554,432 units of parse work and 64 levels of object nesting. It is an immutable shared instance; pass a different `OtioReadOptions` to a call, or derive one with `Default with { MaxDepth = 64 }`.
 - `long MaxBytes { get; init; }` - The largest document accepted, in bytes; a document of exactly this size is accepted. Default 64 MiB; valid values are 1 to `MaxValue`, otherwise the setter throws `ArgumentOutOfRangeException`. A larger document raises `OtioException` with code `DocumentTooLargeCode`.
 - `int MaxDepth { get; init; }` - The deepest object and array nesting accepted. Default 256 (`DefaultMaxDepth`); valid values are 1 to `MaxSupportedDepth`, otherwise the setter throws `ArgumentOutOfRangeException`. A document nested deeper raises `OtioException` with code `NestingTooDeepCode`.
+- `int MaxObjectDepth { get; init; }` - The deepest nesting of OTIO objects inside one another, counted apart from JSON nesting (a clip in a track in a stack in a timeline is four levels). Default 64 (`DefaultMaxObjectDepth`); real timelines nest about 5 to 10 levels. The maximum equals the default because the native core recurses once per level on write, clone and compare, and 64 levels is the depth proven on a default 1 MiB Windows stack. Valid values are 1 to `MaxSupportedObjectDepth`, otherwise the setter throws `ArgumentOutOfRangeException`. A deeper document raises `OtioException` with code `ObjectsTooDeepCode`.
+- `long MaxObjects { get; init; }` - The most OTIO objects (JSON objects that carry an `OTIO_SCHEMA` key, at any depth) a document may hold. Default 200,000 (`DefaultMaxObjects`); valid values are 1 to `MaxValue`, otherwise the setter throws `ArgumentOutOfRangeException`. Objects whose schema is exactly one of the value schemas RationalTime.1, TimeRange.1, TimeTransform.1, Color.1, V2d.1 or Box2d.1 are not counted, so a clip with a source range and a media reference counts as two objects. Each counted object costs the native parser about 0.7 to 2.1 KiB, so the default keeps that part under about 420 MiB. A larger document raises `OtioException` with code `TooManyObjectsCode`.
+- `long MaxValues { get; init; }` - The most JSON values (every object, array, string, number, boolean and null, at any depth) a document may hold. Default 3,000,000 (`DefaultMaxValues`); valid values are 1 to `MaxValue`, otherwise the setter throws `ArgumentOutOfRangeException`. Each value costs the native parser up to about 230 bytes (about 650 MiB for 3,000,000 values; with the object limit also reached, about 1.1 GiB in all). A larger document raises `OtioException` with code `TooManyValuesCode`.
+- `long MaxWork { get; init; }` - The most parse work a document may cost: the sum, over every JSON value, of its nesting depth, plus the nesting depth for every 64 bytes of each string or key. The native parser copies each finished subtree into its parent at every nesting level, so deeply nested documents cost far more CPU than their size suggests, at about 0.1 to 0.25 microseconds per unit. Default 33,554,432 (`DefaultMaxWork`), about 8 seconds in the worst case (measured 5 to 8 seconds for nested dictionaries; byte-heavy strings are cheaper); valid values are 1 to `MaxValue`, otherwise the setter throws `ArgumentOutOfRangeException`. A larger document raises `OtioException` with code `TooMuchWorkCode`.
 
 ### Fields
 
 - `const int DefaultMaxDepth = 256` - The nesting depth accepted by `Default`, and by metadata conversion.
+- `const int DefaultMaxObjectDepth = 64` - The OTIO object nesting accepted by `Default`.
+- `const long DefaultMaxObjects = 200000` - The OTIO object count accepted by `Default`.
+- `const long DefaultMaxValues = 3000000` - The JSON value count accepted by `Default`.
+- `const long DefaultMaxWork = 33554432` - The parse work accepted by `Default`.
 - `const int DocumentTooLargeCode = 8` - The error code raised when the size limit is exceeded.
 - `const int FileOpenFailedCode = 1007` - The error code raised when a file cannot be opened.
 - `const int MaxSupportedDepth = 1024` - The largest nesting depth that can be configured.
+- `const int MaxSupportedObjectDepth = 64` - The largest OTIO object nesting that can be configured.
 - `const int NestingTooDeepCode = 7` - The error code raised when the nesting limit is exceeded.
+- `const int NotRegularFileCode = 14` - The error code raised when a native file read targets something other than a regular file.
+- `const int ObjectReferencesCode = 13` - The error code raised when a document uses object references (an `OTIO_REF_ID` key), which this library never writes and refuses to read.
+- `const int ObjectsTooDeepCode = 10` - The error code raised when OTIO objects nest deeper than `MaxObjectDepth`.
+- `const int TooManyObjectsCode = 9` - The error code raised when the document holds more OTIO objects than `MaxObjects`.
+- `const int TooManyValuesCode = 11` - The error code raised when the document holds more JSON values than `MaxValues`.
+- `const int TooMuchWorkCode = 12` - The error code raised when the document costs more to parse than `MaxWork`.
 
 
 ## `RationalTime`

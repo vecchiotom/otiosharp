@@ -328,7 +328,7 @@ public unsafe class FixTests
     }
 
     [Fact]
-    public void Downgrade_ignores_unknown_schemas_and_rejects_bad_manifests()
+    public void Downgrade_ignores_unregistered_schemas_and_rejects_bad_manifests()
     {
         using var clip = new Clip { Name = "c" };
 
@@ -342,7 +342,7 @@ public unsafe class FixTests
         Assert.Equal(1, error.Code);
         error = default;
         Assert.Equal(IntPtr.Zero, NativeMethods.WriteStringDowngraded(pin.Handle, 4, "Clip=abc", &error));
-        Assert.Equal(3, error.Code);
+        Assert.Equal(1, error.Code);
     }
 
     [Fact]

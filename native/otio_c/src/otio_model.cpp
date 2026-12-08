@@ -3,6 +3,7 @@
 #include <map>
 #include <optional>
 #include <sstream>
+#include <unordered_set>
 #include <vector>
 
 #include "opentime/rationalTime.h"
@@ -119,12 +120,15 @@ otio::AnyDictionary* dictionary_of(otio_object* object, const char* key)
 bool subtree_contains(SO* root, const SO* target)
 {
     std::vector<SO*> pending{root};
+    std::unordered_set<const SO*> seen;
     while (!pending.empty())
     {
         SO* current = pending.back();
         pending.pop_back();
         if (current == target)
             return true;
+        if (!seen.insert(current).second)
+            continue;
         if (auto* composition = dynamic_cast<otio::Composition*>(current))
         {
             for (auto& child : composition->children())
@@ -158,6 +162,54 @@ bool would_create_cycle(SO* container, SO* child)
     return subtree_contains(child, container);
 }
 
+}
+
+int32_t otio_internal::object_tree_status(otio::SerializableObject* root, int64_t budget)
+{
+    int64_t visits = 0;
+    std::vector<std::pair<SO*, int>> pending{{root, 1}};
+    while (!pending.empty())
+    {
+        auto [current, level] = pending.back();
+        pending.pop_back();
+        if (level > OTIO_MAX_OBJECT_DEPTH)
+            return OTIO_ERR_TOO_DEEP;
+        if (++visits > budget)
+            return OTIO_ERR_TOO_MANY_OBJECTS;
+        auto push = [&](SO* child) {
+            if (child)
+                pending.emplace_back(child, level + 1);
+        };
+        if (auto* composition = dynamic_cast<otio::Composition*>(current))
+        {
+            for (auto& child : composition->children())
+                push(child.value);
+        }
+        else if (auto* collection = dynamic_cast<otio::SerializableCollection*>(current))
+        {
+            for (auto& child : collection->children())
+                push(child.value);
+        }
+        else if (auto* timeline = dynamic_cast<otio::Timeline*>(current))
+            push(timeline->tracks());
+        if (auto* item = dynamic_cast<otio::Item*>(current))
+        {
+            for (auto& effect : item->effects())
+                push(effect.value);
+            for (auto& marker : item->markers())
+                push(marker.value);
+        }
+        if (auto* clip = dynamic_cast<otio::Clip*>(current))
+        {
+            for (auto& reference : clip->media_references())
+                push(reference.second);
+        }
+    }
+    return OTIO_OK;
+}
+
+namespace {
+
 std::vector<SO*> child_pointers(otio::SerializableCollection* collection)
 {
     std::vector<SO*> result;
@@ -178,6 +230,8 @@ char* otio_write_string_downgraded(const otio_object* object, int32_t indent, co
             invalid(error, "object or manifest is null");
             return nullptr;
         }
+        otio::schema_version_map registered;
+        otio::TypeRegistry::instance().type_version_map(registered);
         otio::schema_version_map targets;
         std::stringstream stream(manifest);
         std::string entry;
@@ -189,8 +243,21 @@ char* otio_write_string_downgraded(const otio_object* object, int32_t indent, co
                 invalid(error, "manifest entries must look like Name=version");
                 return nullptr;
             }
-            targets[entry.substr(0, split)] = std::stoi(entry.substr(split + 1));
+            const std::string name = entry.substr(0, split);
+            try
+            {
+                const int version = std::stoi(entry.substr(split + 1));
+                if (registered.find(name) != registered.end())
+                    targets[name] = version;
+            }
+            catch (const std::logic_error&)
+            {
+                invalid(error, "manifest versions must be integers");
+                return nullptr;
+            }
         }
+        if (!tree_within_limits(object->core.value, error))
+            return nullptr;
         otio::ErrorStatus status;
         std::string json = object->core.value->to_json_string(&status, &targets, clamp_indent(indent));
         if (core_status(error, status) != OTIO_OK)
@@ -257,6 +324,8 @@ otio_object* otio_clone(const otio_object* object, otio_error* error)
             invalid(error, "object is null");
             return nullptr;
         }
+        if (!tree_within_limits(object->core.value, error))
+            return nullptr;
         otio::ErrorStatus status;
         SO* copy = object->core.value->clone(&status);
         if (!copy || core_status(error, status) != OTIO_OK)
@@ -291,6 +360,8 @@ int32_t otio_is_equivalent(const otio_object* left, const otio_object* right)
         return 0;
     try
     {
+        if (object_tree_status(left->core.value, OTIO_MAX_COMPARE_VISITS) != OTIO_OK || object_tree_status(right->core.value, OTIO_MAX_COMPARE_VISITS) != OTIO_OK)
+            return 0;
         return left->core.value->is_equivalent_to(*right->core.value) ? 1 : 0;
     }
     catch (...)
@@ -676,11 +747,8 @@ int32_t otio_set_dict_json(otio_object* object, const char* key, const char* jso
         auto* dictionary = dictionary_of(object, key);
         if (!dictionary)
             return unsupported(error, key);
-        if (json_too_deep(json, std::strlen(json)))
-        {
-            set_error(error, OTIO_ERR_TOO_DEEP, "json nesting is too deep");
-            return OTIO_ERR_TOO_DEEP;
-        }
+        if (!within_read_limits(json, std::strlen(json), default_read_limits(), error))
+            return error ? error->code : OTIO_ERR_TOO_DEEP;
         std::any parsed;
         otio::ErrorStatus status;
         if (!otio::deserialize_json_from_string(json, &parsed, &status))
@@ -985,6 +1053,8 @@ int32_t otio_find_clips(const otio_object* object, const otio_time_range* search
         std::optional<opentime_ns::TimeRange> range;
         if (search_range)
             range = to_cpp(*search_range);
+        if (!tree_within_limits(object->core.value, error))
+            return error ? error->code : OTIO_ERR_TOO_DEEP;
         otio::ErrorStatus status;
         std::vector<otio::SerializableObject::Retainer<otio::Clip>> clips;
         if (auto* composition = as<otio::Composition>(object))
