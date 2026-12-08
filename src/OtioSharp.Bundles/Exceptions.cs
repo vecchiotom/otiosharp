@@ -75,7 +75,7 @@ public sealed class BundleDestinationException : BundleException
     }
 }
 
-/// <summary>A media reference does not point at a readable local file (upstream NotAFileOnDisk), or the file changed while it was being copied.</summary>
+/// <summary>A media reference does not name a regular file on disk (upstream NotAFileOnDisk): the path does not exist or is a pipe, device, directory or another non-regular file, or the target is not a local file URL or path. It is also raised when the file changed while it was being checked or copied. A regular file that exists but cannot be opened, for example because permission is denied, raises <see cref="IOException"/> instead.</summary>
 public sealed class NotAFileOnDiskException : BundleException
 {
     /// <summary>Creates the exception.</summary>

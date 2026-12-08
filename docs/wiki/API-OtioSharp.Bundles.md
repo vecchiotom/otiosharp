@@ -17,7 +17,7 @@
 | [`BundleWriteResult`](#bundlewriteresult) | sealed class | What a write call stored, or would store when `DryRun` is set. |
 | [`MediaReferencePolicy`](#mediareferencepolicy) | enum | How media references are treated when a bundle is written. It mirrors upstream `MediaReferencePolicy`. |
 | [`NameCollisionPolicy`](#namecollisionpolicy) | enum | What happens when two different media files have the same file name. |
-| [`NotAFileOnDiskException`](#notafileondiskexception) | sealed class | A media reference does not point at a readable local file (upstream NotAFileOnDisk), or the file changed while it was being copied. |
+| [`NotAFileOnDiskException`](#notafileondiskexception) | sealed class | A media reference does not name a regular file on disk (upstream NotAFileOnDisk): the path does not exist or is a pipe, device, directory or another non-regular file, or the target is not a local file URL or path. It is also raised when the file changed while it was being checked or copied. A regular file that exists but cannot be opened, for example because permission is denied, raises `IOException` instead. |
 | [`OtioBundle`](#otiobundle) | static class | Reads and writes OpenTimelineIO file bundles: .otioz (a zip archive) and .otiod (a directory). Both hold `content.otio`, `version.txt` (OTIOZ) and the local media in a flat `media` directory. |
 
 ## `BundleDestinationException`
@@ -267,7 +267,7 @@ What happens when two different media files have the same file name.
 public sealed class NotAFileOnDiskException : BundleException
 ```
 
-A media reference does not point at a readable local file (upstream NotAFileOnDisk), or the file changed while it was being copied.
+A media reference does not name a regular file on disk (upstream NotAFileOnDisk): the path does not exist or is a pipe, device, directory or another non-regular file, or the target is not a local file URL or path. It is also raised when the file changed while it was being checked or copied. A regular file that exists but cannot be opened, for example because permission is denied, raises `IOException` instead.
 
 ### Constructors
 

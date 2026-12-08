@@ -6,7 +6,7 @@
 | [`FcpxDroppedElement`](#fcpxdroppedelement) | sealed class | An element name the reader skipped because upstream does not read it, with the path of its first occurrence and how often it occurred. |
 | [`FcpxException`](#fcpxexception) | abstract class | The base type of every error the FCPXML adapter raises for its own reasons. `Code` is a stable, machine-readable name for the reason. |
 | [`FcpxLimitException`](#fcpxlimitexception) | sealed class | A configured limit was exceeded: input size, nesting depth, element or attribute counts, string lengths, object counts or number ranges. |
-| [`FcpxParseException`](#fcpxparseexception) | sealed class | The FCPXML text is malformed, or refers to something it does not define (upstream: an uncaught Python error). |
+| [`FcpxParseException`](#fcpxparseexception) | sealed class | The FCPXML text is malformed, or refers to something it does not define (upstream: an uncaught Python error). Code `io-error` means the file could not be opened, or a caller-supplied stream could not be read (an `IOException`, `ObjectDisposedException` or `NotSupportedException` is wrapped, with the original as the inner exception). |
 | [`FcpxReadOptions`](#fcpxreadoptions) | sealed class | Options for reading FCPXML. Immutable; `Default` is a shared read-only instance. Each limit is checked while the document is read, and the size limit is checked before the text is loaded when the size is known up front. The work and copy limits (`MaxWork`, `MaxCopiedChars`) are counted as the conversion runs, and `MaxBytes` on a stream that cannot seek is enforced while reading, so some memory is spent before they trigger. |
 | [`FcpxSecurityException`](#fcpxsecurityexception) | sealed class | The input uses an XML feature that is refused outright because it is a vector for attacks: a DOCTYPE with an internal subset or external identifier (entities, external DTDs). |
 | [`FcpxUnsupportedElements`](#fcpxunsupportedelements) | enum | What to do with FCPXML elements that the upstream adapter does not read (transitions, filters, titles, retimes, collections and so on). |
@@ -85,7 +85,7 @@ A configured limit was exceeded: input size, nesting depth, element or attribute
 public sealed class FcpxParseException : FcpxException
 ```
 
-The FCPXML text is malformed, or refers to something it does not define (upstream: an uncaught Python error).
+The FCPXML text is malformed, or refers to something it does not define (upstream: an uncaught Python error). Code `io-error` means the file could not be opened, or a caller-supplied stream could not be read (an `IOException`, `ObjectDisposedException` or `NotSupportedException` is wrapped, with the original as the inner exception).
 
 ### Constructors
 

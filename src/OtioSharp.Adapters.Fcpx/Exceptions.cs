@@ -14,7 +14,7 @@ public abstract class FcpxException : Exception
     public string Code { get; }
 }
 
-/// <summary>The FCPXML text is malformed, or refers to something it does not define (upstream: an uncaught Python error).</summary>
+/// <summary>The FCPXML text is malformed, or refers to something it does not define (upstream: an uncaught Python error). Code <c>io-error</c> means the file could not be opened, or a caller-supplied stream could not be read (an <see cref="IOException"/>, <see cref="ObjectDisposedException"/> or <see cref="NotSupportedException"/> is wrapped, with the original as the inner exception).</summary>
 public sealed class FcpxParseException : FcpxException
 {
     /// <summary>Creates the exception.</summary>
