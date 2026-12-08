@@ -53,6 +53,19 @@ internal static class ZipInspector
             throw new BundleFormatException("Not a valid zip archive: the end of central directory record is not at the end of the file.");
         }
 
+        for (var position = Math.Max(0, index - 48); position <= index - 20; position++)
+        {
+            var strayLocator = BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(position)) == Zip64Locator;
+            var sentinelPath = BinaryPrimitives.ReadUInt16LittleEndian(tail.AsSpan(index + 4)) == 0xFFFF
+                || BinaryPrimitives.ReadUInt16LittleEndian(tail.AsSpan(index + 10)) == 0xFFFF
+                || BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(index + 12)) == 0xFFFFFFFF
+                || BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(index + 16)) == 0xFFFFFFFF;
+            if (strayLocator && !(position == index - 20 && sentinelPath))
+            {
+                throw new BundleFormatException("Not a valid zip archive: a zip64 locator signature appears where zip readers disagree about it.");
+            }
+        }
+
         var diskNumber = BinaryPrimitives.ReadUInt16LittleEndian(tail.AsSpan(index + 4));
         var directoryDisk = BinaryPrimitives.ReadUInt16LittleEndian(tail.AsSpan(index + 6));
         var entriesOnDisk = BinaryPrimitives.ReadUInt16LittleEndian(tail.AsSpan(index + 8));

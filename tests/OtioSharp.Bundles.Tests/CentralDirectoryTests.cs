@@ -177,4 +177,66 @@ public class CentralDirectoryTests
         using var sandbox = new Sandbox();
         Assert.IsType<Timeline>(Bounded.Run(() => OtioBundle.ReadOtioz(ZipFixture.Save(sandbox, bytes))));
     }
+
+    private static byte[] ClassicWithExtraRecords(int extra, byte[]? trailerInLastComment = null)
+    {
+        var valid = ValidBundle();
+        var directory = valid.Prefix[(int)valid.Offset..].ToArray();
+        var extras = Directory_(Enumerable.Range(0, extra).Select(index => "media/" + index.ToString("x5")));
+        var all = (byte[])[.. directory, .. extras];
+        var count = valid.Entries + extra;
+        if (trailerInLastComment is not null)
+        {
+            var lastStart = 0;
+            for (var next = 0; next < all.Length; next += 46 + BinaryPrimitives.ReadUInt16LittleEndian(all.AsSpan(next + 28)) + BinaryPrimitives.ReadUInt16LittleEndian(all.AsSpan(next + 30)) + BinaryPrimitives.ReadUInt16LittleEndian(all.AsSpan(next + 32)))
+            {
+                lastStart = next;
+            }
+
+            BinaryPrimitives.WriteUInt16LittleEndian(all.AsSpan(lastStart + 32), (ushort)(BinaryPrimitives.ReadUInt16LittleEndian(all.AsSpan(lastStart + 32)) + trailerInLastComment.Length));
+            all = [.. all, .. trailerInLastComment];
+        }
+
+        return [.. valid.Prefix[..(int)valid.Offset], .. all, .. Eocd(0, (ushort)count, (uint)all.Length, valid.Offset)];
+    }
+
+    [Theory]
+    [InlineData(20)]
+    [InlineData(21)]
+    [InlineData(30)]
+    [InlineData(40)]
+    [InlineData(48)]
+    public void AFakeZip64LocatorAnywhereInTheWindowBeforeTheEndRecordIsRefused(int distance)
+    {
+        var trailer = new byte[48];
+        BinaryPrimitives.WriteUInt32LittleEndian(trailer.AsSpan(48 - distance), 0x07064b50);
+        AssertRefused(ClassicWithExtraRecords(0, trailer), "locator signature");
+    }
+
+    [Fact]
+    public void ALocatorSignatureJustOutsideTheWindowIsNotMistakenForOne()
+    {
+        var trailer = new byte[60];
+        BinaryPrimitives.WriteUInt32LittleEndian(trailer.AsSpan(60 - 49), 0x07064b50);
+        using var sandbox = new Sandbox();
+        Assert.IsType<Timeline>(OtioBundle.ReadOtioz(ZipFixture.Save(sandbox, ClassicWithExtraRecords(0, trailer))));
+    }
+
+    [Fact]
+    public void AClassicArchiveWithTheCountSentinelAndNoZip64RecordReads()
+    {
+        using var sandbox = new Sandbox();
+        var bytes = ClassicWithExtraRecords(65_533);
+        Assert.Equal(0xFFFF, BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(bytes.Length - 12)));
+        Assert.IsType<Timeline>(Bounded.Run(() => OtioBundle.ReadOtioz(ZipFixture.Save(sandbox, bytes))));
+    }
+
+    [Fact]
+    public void EntryLimitsCountDirectoryRecordsEvenWhenTheyShareOneLocalHeader()
+    {
+        using var sandbox = new Sandbox();
+        var path = ZipFixture.Save(sandbox, ClassicWithExtraRecords(6));
+        var options = new BundleReadOptions { AllowUnexpectedEntries = true, Limits = BundleLimits.Default with { MaxEntries = 5 } };
+        Assert.Equal("MaxEntries", Assert.Throws<BundleLimitException>(() => OtioBundle.ReadOtioz(path, options)).Limit);
+    }
 }
