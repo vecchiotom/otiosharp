@@ -51,7 +51,7 @@ All derive from `BundleException`.
 | --- | --- |
 | `BundleFormatException` | Not a zip file, no `content.otio`, a size that disagrees with its header, a duplicate or unexpected entry, or an unsupported version. |
 | `BundleUnsafePathException` | An entry name or media path is absolute, has `..`, a drive letter, a backslash, a control character or a reserved Windows name. |
-| `BundleLimitException` | A `BundleLimits` value was exceeded. `Limit` names the property. |
+| `BundleLimitException` | A `BundleLimits` value was exceeded. `Limit` names the property: `MaxEntries`, `MaxEntryBytes`, `MaxTotalBytes`, `MaxCompressionRatio`, `MaxEntryNameBytes`, `MaxPathDepth` or `MaxTotalNameBytes`. |
 | `BundleLinkException` | An archive entry is a symbolic link or special file, a media file is a symbolic link, or the platform cannot check files safely. A media file that is a device or FIFO raises `NotAFileOnDiskException` or becomes a missing reference. |
 | `BundleDestinationException` | The destination exists, or its parent directory is missing. |
 | `NotAFileOnDiskException` | A media reference is not a readable local file, or the file changed while it was copied. |

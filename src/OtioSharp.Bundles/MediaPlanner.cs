@@ -168,6 +168,7 @@ internal static class MediaPlanner
     private static List<Arranged> Arrange(Dictionary<string, List<ExternalReference>> references, BundleWriteOptions options, string[]? roots, Dictionary<string, FileIdentity?> identities)
     {
         var sources = references.Keys.Select(path => new { Path = path, Length = new FileInfo(path).Length, Name = EntryNames.ValidateFileName(System.IO.Path.GetFileName(path)) }).ToList();
+        CheckBeforeHashing(sources.Select(source => source.Length).ToList(), options);
         var canonical = options.DeduplicateIdenticalFiles ? Canonical(sources.Select(source => (source.Path, source.Length)).ToList(), options, roots, identities) : new Dictionary<string, string>(PathComparer);
         var representatives = new List<(string Path, long Length, string Name, List<ExternalReference> References)>();
         var indexByPath = new Dictionary<string, int>(PathComparer);
@@ -204,6 +205,32 @@ internal static class MediaPlanner
         }
 
         return arranged;
+    }
+
+    private static void CheckBeforeHashing(List<long> lengths, BundleWriteOptions options)
+    {
+        var limits = options.Limits;
+        var oversize = lengths.FirstOrDefault(length => length > limits.MaxEntryBytes);
+        if (oversize > 0)
+        {
+            throw new BundleLimitException(nameof(BundleLimits.MaxEntryBytes), $"A media file is {oversize} bytes; the limit is {limits.MaxEntryBytes}.");
+        }
+
+        var kept = options.DeduplicateIdenticalFiles ? lengths.Distinct().ToList() : lengths;
+        if (kept.Count + 2L > limits.MaxEntries)
+        {
+            throw new BundleLimitException(nameof(BundleLimits.MaxEntries), $"The bundle would hold at least {kept.Count + 2L} entries; the limit is {limits.MaxEntries}.");
+        }
+
+        long total = 0;
+        foreach (var length in kept)
+        {
+            total += length;
+            if (total > limits.MaxTotalBytes)
+            {
+                throw new BundleLimitException(nameof(BundleLimits.MaxTotalBytes), $"The media is larger than {limits.MaxTotalBytes} bytes.");
+            }
+        }
     }
 
     private static string Renamed(string name, HashSet<string> used)

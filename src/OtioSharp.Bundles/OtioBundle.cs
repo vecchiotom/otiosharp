@@ -22,7 +22,7 @@ public static class OtioBundle
     private static readonly DateTimeOffset EntryTime = new(1980, 1, 1, 0, 0, 0, TimeSpan.Zero);
     private const int RegularFileAttributes = unchecked((int)0x81A40000);
 
-    /// <summary>Writes the timeline and its local media to an .otioz zip archive. The media references of the written copy point into <c>media/</c>; the input is not changed. The archive is built beside the destination and moved into place, so a failed write normally leaves nothing behind; the removal of the temporary file is best effort.</summary>
+    /// <summary>Writes the timeline and its local media to an .otioz zip archive. The media references of the written copy point into <c>media/</c>; the input is not changed. The archive is built beside the destination and moved into place, so a failed write normally leaves nothing behind; the removal of the temporary file is best effort. When <see cref="BundleWriteOptions.Overwrite"/> replaces an existing regular file on Linux or macOS, the new file gets the existing file's permission bits (not setuid, setgid or sticky) from the moment it is created; owner, group, extended attributes and ACLs are not carried over, and a destination that is a symbolic link is refused, never followed. On Windows the replacement takes the inherited permissions of the directory.</summary>
     public static BundleWriteResult WriteOtioz(OtioObject timeline, string path, BundleWriteOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(timeline);
@@ -41,7 +41,13 @@ public static class OtioBundle
         var temporary = TemporaryName(destination);
         try
         {
-            WriteZip(temporary, content, plan);
+            var mode = ExistingMode(destination, options.Overwrite);
+            WriteZip(temporary, content, plan, mode);
+            if (mode is { } preserved && !OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(temporary, preserved);
+            }
+
             MoveIntoPlace(temporary, destination, options.Overwrite);
         }
         catch
@@ -178,9 +184,10 @@ public static class OtioBundle
         try
         {
             var directory = ZipInspector.CheckCentralDirectory(stream, options.Limits);
+            var scan = ZipInspector.Scan(stream, directory, options.Limits);
             using var archive = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
-            var checksums = ZipInspector.ReadChecksums(stream, directory, archive.Entries);
-            var entries = ZipInspector.Inspect(archive, options, checksums, stream.Length);
+            ZipInspector.Verify(scan, archive.Entries);
+            var entries = ZipInspector.Inspect(archive, options, scan.Checksums, stream.Length);
             var content = entries.FirstOrDefault(entry => !entry.IsDirectory && entry.Segments is [ContentFileName])
                 ?? throw new BundleFormatException($"The archive has no {ContentFileName}.");
             CheckVersion(entries.FirstOrDefault(entry => !entry.IsDirectory && entry.Segments is [VersionFileName]));
@@ -188,7 +195,7 @@ public static class OtioBundle
 
             if (extractTo is not null)
             {
-                Extract(entries, extractTo, stream.Length, options.Limits);
+                Extract(entries, extractTo, stream.Length, options);
             }
 
             return result;
@@ -250,8 +257,9 @@ public static class OtioBundle
         }
     }
 
-    private static void Extract(List<BundleEntry> entries, string destination, long archiveLength, BundleLimits limits)
+    private static void Extract(List<BundleEntry> entries, string destination, long archiveLength, BundleReadOptions options)
     {
+        var limits = options.Limits;
         foreach (var name in entries.Select(entry => entry.Segments[0]).Distinct(StringComparer.Ordinal))
         {
             if (LinkCheck.ExistsOrIsLink(Path.Combine(destination, name)))
@@ -290,8 +298,37 @@ public static class OtioBundle
                 ZipInspector.CheckRunningRatio(written, archiveLength, limits);
             }
 
+            MoveIntoDestination(entries, temporary, destination, options);
+            Directory.Delete(temporary);
+        }
+        catch
+        {
+            TryDeleteDirectory(temporary);
+            throw;
+        }
+    }
+
+    private static UnixFileMode? ExistingMode(string destination, bool overwrite)
+    {
+        if (!overwrite || OperatingSystem.IsWindows() || LinkCheck.IsLink(destination) || !File.Exists(destination))
+        {
+            return null;
+        }
+
+        const UnixFileMode Permissions = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+            | UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute
+            | UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute;
+        return File.GetUnixFileMode(destination) & Permissions;
+    }
+
+    private static void MoveIntoDestination(List<BundleEntry> entries, string temporary, string destination, BundleReadOptions options)
+    {
+        var moved = new List<(string Source, string Target)>();
+        try
+        {
             foreach (var name in entries.Select(entry => entry.Segments[0]).Distinct(StringComparer.Ordinal))
             {
+                options.BeforeMove?.Invoke(name);
                 var source = Path.Combine(temporary, name);
                 var target = Path.Combine(destination, name);
                 if (Directory.Exists(source))
@@ -302,20 +339,48 @@ public static class OtioBundle
                 {
                     File.Move(source, target, false);
                 }
-            }
 
-            Directory.Delete(temporary);
+                moved.Add((source, target));
+            }
         }
         catch
         {
-            TryDeleteDirectory(temporary);
+            for (var index = moved.Count - 1; index >= 0; index--)
+            {
+                MoveBack(moved[index].Target, moved[index].Source);
+            }
+
             throw;
         }
     }
 
-    private static void WriteZip(string temporary, byte[] content, MediaPlan plan)
+    private static void MoveBack(string target, string source)
     {
-        using var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        try
+        {
+            if (Directory.Exists(target))
+            {
+                Directory.Move(target, source);
+            }
+            else
+            {
+                File.Move(target, source, false);
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    private static void WriteZip(string temporary, byte[] content, MediaPlan plan, UnixFileMode? mode)
+    {
+        var streamOptions = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+        if (mode is { } createMode && !OperatingSystem.IsWindows())
+        {
+            streamOptions.UnixCreateMode = createMode;
+        }
+
+        using var file = new FileStream(temporary, streamOptions);
         using (var archive = new ZipArchive(file, ZipArchiveMode.Create, leaveOpen: true))
         {
             AddBytes(archive, VersionFileName, Encoding.ASCII.GetBytes(Version));

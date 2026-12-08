@@ -3,7 +3,12 @@ using System.IO.Compression;
 
 namespace OtioSharp.Bundles;
 
-internal sealed record BundleEntry(ZipArchiveEntry Entry, string[] Segments, bool IsDirectory, string FullName, uint Crc);
+internal sealed record BundleEntry(ZipArchiveEntry Entry, bool IsDirectory, string FullName, uint Crc)
+{
+    internal string[] Segments => (IsDirectory ? FullName[..^1] : FullName).Split('/');
+}
+
+internal readonly record struct CentralDirectoryScan(uint[] Checksums, uint[] Sizes);
 
 internal readonly record struct CentralDirectory(long Offset, long Size, long Entries);
 
@@ -65,37 +70,87 @@ internal static class ZipInspector
         return new CentralDirectory(directoryOffset, directorySize, entries);
     }
 
-    internal static uint[] ReadChecksums(Stream stream, CentralDirectory directory, IReadOnlyList<ZipArchiveEntry> entries)
+    internal static CentralDirectoryScan Scan(Stream stream, CentralDirectory directory, BundleLimits limits)
     {
-        var checksums = new uint[entries.Count];
-        if (directory.Entries != entries.Count || directory.Offset < 0 || directory.Offset + directory.Size > stream.Length)
+        if (directory.Offset < 0 || directory.Size < 0 || directory.Offset + directory.Size > stream.Length)
         {
             throw new BundleFormatException("The central directory is inconsistent.");
         }
 
-        var data = new byte[directory.Size];
+        var checksums = new uint[directory.Entries];
+        var sizes = new uint[directory.Entries];
+        var header = new byte[46];
+        var name = new byte[limits.MaxEntryNameBytes];
+        long position = 0;
+        long totalNameBytes = 0;
         stream.Position = directory.Offset;
-        stream.ReadExactly(data);
-        var position = 0;
-        for (var index = 0; index < entries.Count; index++)
+        for (var index = 0; index < directory.Entries; index++)
         {
-            if (position + 46 > data.Length || BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(position)) != 0x02014b50)
+            if (position + 46 > directory.Size)
             {
                 throw new BundleFormatException("The central directory is inconsistent.");
             }
 
-            checksums[index] = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(position + 16));
-            var declared = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(position + 24));
-            if (declared != 0xFFFFFFFF && declared != entries[index].Length)
+            stream.ReadExactly(header);
+            if (BinaryPrimitives.ReadUInt32LittleEndian(header) != 0x02014b50)
             {
                 throw new BundleFormatException("The central directory is inconsistent.");
             }
 
-            position += 46 + BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(position + 28)) + BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(position + 30)) + BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(position + 32));
+            checksums[index] = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(16));
+            sizes[index] = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(24));
+            int nameLength = BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(28));
+            long rest = BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(30)) + (long)BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(32));
+            if (nameLength > limits.MaxEntryNameBytes)
+            {
+                throw new BundleLimitException(nameof(BundleLimits.MaxEntryNameBytes), $"An entry name is {nameLength} bytes; the limit is {limits.MaxEntryNameBytes}.");
+            }
+
+            totalNameBytes += nameLength;
+            if (totalNameBytes > limits.MaxTotalNameBytes)
+            {
+                throw new BundleLimitException(nameof(BundleLimits.MaxTotalNameBytes), $"The entry names total more than {limits.MaxTotalNameBytes} bytes.");
+            }
+
+            position += 46 + nameLength + rest;
+            if (position > directory.Size)
+            {
+                throw new BundleFormatException("The central directory is inconsistent.");
+            }
+
+            stream.ReadExactly(name.AsSpan(0, nameLength));
+            var depth = name.AsSpan(0, nameLength).Count((byte)'/') + 1;
+            if (nameLength > 0 && name[nameLength - 1] == (byte)'/')
+            {
+                depth--;
+            }
+
+            if (depth > limits.MaxPathDepth)
+            {
+                throw new BundleLimitException(nameof(BundleLimits.MaxPathDepth), $"An entry name is {depth} levels deep; the limit is {limits.MaxPathDepth}.");
+            }
+
+            stream.Seek(rest, SeekOrigin.Current);
         }
 
         stream.Position = 0;
-        return checksums;
+        return new CentralDirectoryScan(checksums, sizes);
+    }
+
+    internal static void Verify(CentralDirectoryScan scan, IReadOnlyList<ZipArchiveEntry> entries)
+    {
+        if (scan.Checksums.Length != entries.Count)
+        {
+            throw new BundleFormatException("The central directory is inconsistent.");
+        }
+
+        for (var index = 0; index < entries.Count; index++)
+        {
+            if (scan.Sizes[index] != 0xFFFFFFFF && scan.Sizes[index] != entries[index].Length)
+            {
+                throw new BundleFormatException("The central directory is inconsistent.");
+            }
+        }
     }
 
     internal static void CheckRunningRatio(long written, long archiveLength, BundleLimits limits)
@@ -116,32 +171,32 @@ internal static class ZipInspector
         }
 
         var result = new List<BundleEntry>(entries.Count);
-        var keys = new HashSet<string>(StringComparer.Ordinal);
+        var keys = new HashSet<string>(entries.Count, StringComparer.Ordinal);
+        var keyList = new List<string>(entries.Count);
         var files = new HashSet<string>(StringComparer.Ordinal);
-        var directories = new HashSet<string>(StringComparer.Ordinal);
         long total = 0;
         var position = 0;
         foreach (var entry in entries)
         {
             var name = entry.FullName;
-            var segments = EntryNames.SplitPath(name, true, out var isDirectory);
+            var segments = EntryNames.SplitPath(name, true, out var isDirectory, limits.MaxEntryNameBytes);
             CheckLayout(name, segments, isDirectory, options);
             CheckKind(entry, name);
             CheckSizes(entry, name, isDirectory, limits);
             total = AddChecked(total, entry.Length, limits);
-            var key = EntryNames.Key(string.Join('/', segments));
+            var key = EntryNames.Key(isDirectory ? name[..^1] : name);
             if (!keys.Add(key))
             {
                 throw new BundleFormatException($"The archive holds the entry '{EntryNames.Printable(name)}' more than once.");
             }
 
-            for (var depth = 1; depth < segments.Length; depth++)
+            keyList.Add(key);
+            if (!isDirectory)
             {
-                directories.Add(EntryNames.Key(string.Join('/', segments[..depth])));
+                files.Add(key);
             }
 
-            (isDirectory ? directories : files).Add(key);
-            result.Add(new BundleEntry(entry, segments, isDirectory, name, checksums[position++]));
+            result.Add(new BundleEntry(entry, isDirectory, name, checksums[position++]));
         }
 
         if (total >= AggregateRatioFloor && total / Math.Max(1, archiveLength) > limits.MaxCompressionRatio)
@@ -149,12 +204,49 @@ internal static class ZipInspector
             throw new BundleLimitException(nameof(BundleLimits.MaxCompressionRatio), $"The archive expands more than {limits.MaxCompressionRatio} to 1 in total.");
         }
 
-        if (files.Overlaps(directories))
+        if (files.Count > 0)
         {
-            throw new BundleFormatException("The archive holds an entry that is both a file and a directory.");
+            CheckFilesAreNotDirectories(keyList, files);
         }
 
         return result;
+    }
+
+    private static void CheckFilesAreNotDirectories(List<string> keys, HashSet<string> files)
+    {
+        keys.Sort(SeparatorFirst.Instance);
+        for (var index = 0; index + 1 < keys.Count; index++)
+        {
+            var key = keys[index];
+            var next = keys[index + 1];
+            if (next.Length > key.Length && next[key.Length] == '/' && next.StartsWith(key, StringComparison.Ordinal) && files.Contains(key))
+            {
+                throw new BundleFormatException("The archive holds an entry that is both a file and a directory.");
+            }
+        }
+    }
+
+    private sealed class SeparatorFirst : IComparer<string>
+    {
+        internal static readonly SeparatorFirst Instance = new();
+
+        public int Compare(string? x, string? y)
+        {
+            var left = x!;
+            var right = y!;
+            var shared = Math.Min(left.Length, right.Length);
+            for (var index = 0; index < shared; index++)
+            {
+                if (left[index] != right[index])
+                {
+                    return Rank(left[index]).CompareTo(Rank(right[index]));
+                }
+            }
+
+            return left.Length.CompareTo(right.Length);
+        }
+
+        private static int Rank(char character) => character == '/' ? -1 : character;
     }
 
     private static void CheckLayout(string name, string[] segments, bool isDirectory, BundleReadOptions options)

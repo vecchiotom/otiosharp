@@ -33,8 +33,11 @@ public sealed record BundleLimits
     private readonly long maxEntryBytes = 64L * 1024 * 1024 * 1024;
     private readonly long maxTotalBytes = 256L * 1024 * 1024 * 1024;
     private readonly int maxCompressionRatio = 100;
+    private readonly int maxEntryNameBytes = 1024;
+    private readonly int maxPathDepth = 64;
+    private readonly long maxTotalNameBytes = 16L * 1024 * 1024;
 
-    /// <summary>The limits used when a call does not pass its own: 100,000 entries, 64 GiB per entry, 256 GiB in total, a compression ratio of 100.</summary>
+    /// <summary>The limits used when a call does not pass its own: 100,000 entries, 64 GiB per entry, 256 GiB in total, a compression ratio of 100, entry names of 1,024 bytes and 64 levels, and 16 MiB of entry names in total.</summary>
     public static BundleLimits Default => SharedDefault;
 
     /// <summary>The largest number of archive entries, or, when writing, media files plus 2 for the two fixed files (counted the same for an .otiod directory, which has one fixed file). Default 100,000; valid values 1 to 10,000,000, otherwise the setter throws <see cref="ArgumentOutOfRangeException"/>. Exceeding it throws <see cref="BundleLimitException"/> whose <see cref="BundleLimitException.Limit"/> is "MaxEntries".</summary>
@@ -72,6 +75,33 @@ public sealed record BundleLimits
             ? value
             : throw new ArgumentOutOfRangeException(nameof(MaxCompressionRatio), value, "MaxCompressionRatio must be between 1 and 100,000.");
     }
+
+    /// <summary>The largest length of one archive entry name, in bytes as stored in the central directory. Default 1,024; valid values 1 to 65,535, otherwise the setter throws <see cref="ArgumentOutOfRangeException"/>. Checked on the central directory before any entry is materialised when reading an .otioz archive. Exceeding it throws <see cref="BundleLimitException"/> whose <see cref="BundleLimitException.Limit"/> is "MaxEntryNameBytes".</summary>
+    public int MaxEntryNameBytes
+    {
+        get => maxEntryNameBytes;
+        init => maxEntryNameBytes = value is > 0 and <= 65_535
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(MaxEntryNameBytes), value, "MaxEntryNameBytes must be between 1 and 65,535.");
+    }
+
+    /// <summary>The largest number of path levels in one archive entry name, so "media/a/b.mov" is 3 levels deep. Default 64; valid values 1 to 65,535, otherwise the setter throws <see cref="ArgumentOutOfRangeException"/>. Checked on the central directory before any entry is materialised when reading an .otioz archive. Exceeding it throws <see cref="BundleLimitException"/> whose <see cref="BundleLimitException.Limit"/> is "MaxPathDepth".</summary>
+    public int MaxPathDepth
+    {
+        get => maxPathDepth;
+        init => maxPathDepth = value is > 0 and <= 65_535
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(MaxPathDepth), value, "MaxPathDepth must be between 1 and 65,535.");
+    }
+
+    /// <summary>The largest sum of the lengths of all archive entry names, in bytes. Memory used for the names is proportional to this sum. Default 16 MiB; must be positive, otherwise the setter throws <see cref="ArgumentOutOfRangeException"/>. Checked on the central directory before any entry is materialised when reading an .otioz archive. Exceeding it throws <see cref="BundleLimitException"/> whose <see cref="BundleLimitException.Limit"/> is "MaxTotalNameBytes".</summary>
+    public long MaxTotalNameBytes
+    {
+        get => maxTotalNameBytes;
+        init => maxTotalNameBytes = value > 0
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(MaxTotalNameBytes), value, "MaxTotalNameBytes must be positive.");
+    }
 }
 
 /// <summary>Options for reading a bundle.</summary>
@@ -93,6 +123,8 @@ public sealed record BundleReadOptions
 
     /// <summary>OTIOZ only: accept entries other than version.txt, content.otio and media/. They are validated like all others and extracted by <see cref="OtioBundle.ExtractOtioz"/>. Default false.</summary>
     public bool AllowUnexpectedEntries { get; init; }
+
+    internal Action<string>? BeforeMove { get; init; }
 }
 
 /// <summary>Options for writing a bundle. Names follow the upstream adapter arguments.</summary>
