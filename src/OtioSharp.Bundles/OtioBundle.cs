@@ -22,7 +22,7 @@ public static class OtioBundle
     private static readonly DateTimeOffset EntryTime = new(1980, 1, 1, 0, 0, 0, TimeSpan.Zero);
     private const int RegularFileAttributes = unchecked((int)0x81A40000);
 
-    /// <summary>Writes the timeline and its local media to an .otioz zip archive. The media references of the written copy point into <c>media/</c>; the input is not changed. The archive is built beside the destination and moved into place, so a failed write normally leaves nothing behind; the removal of the temporary file is best effort.</summary>
+    /// <summary>Writes the timeline and its local media to an .otioz zip archive. The media references of the written copy point into <c>media/</c>; the input is not changed. The archive is built beside the destination and moved into place, so a failed write normally leaves nothing behind; the removal of the temporary file is best effort. When <see cref="BundleWriteOptions.Overwrite"/> replaces an existing regular file on Linux or macOS, the new file gets the existing file's permission bits (not setuid, setgid or sticky) from the moment it is created; owner, group, extended attributes and ACLs are not carried over, and a destination that is a symbolic link is refused, never followed. On Windows the replacement takes the inherited permissions of the directory.</summary>
     public static BundleWriteResult WriteOtioz(OtioObject timeline, string path, BundleWriteOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(timeline);
@@ -41,7 +41,9 @@ public static class OtioBundle
         var temporary = TemporaryName(destination);
         try
         {
-            WriteZip(temporary, content, plan);
+            var mode = ExistingMode(destination, options.Overwrite);
+            WriteZip(temporary, content, plan, mode);
+            options.AfterTemporaryWritten?.Invoke(temporary);
             MoveIntoPlace(temporary, destination, options.Overwrite);
         }
         catch
@@ -178,9 +180,10 @@ public static class OtioBundle
         try
         {
             var directory = ZipInspector.CheckCentralDirectory(stream, options.Limits);
+            var scan = ZipInspector.Scan(stream, directory, options.Limits);
             using var archive = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
-            var checksums = ZipInspector.ReadChecksums(stream, directory, archive.Entries);
-            var entries = ZipInspector.Inspect(archive, options, checksums, stream.Length);
+            ZipInspector.Verify(scan, archive.Entries);
+            var entries = ZipInspector.Inspect(archive, options, scan.Checksums, stream.Length);
             var content = entries.FirstOrDefault(entry => !entry.IsDirectory && entry.Segments is [ContentFileName])
                 ?? throw new BundleFormatException($"The archive has no {ContentFileName}.");
             CheckVersion(entries.FirstOrDefault(entry => !entry.IsDirectory && entry.Segments is [VersionFileName]));
@@ -188,7 +191,7 @@ public static class OtioBundle
 
             if (extractTo is not null)
             {
-                Extract(entries, extractTo, stream.Length, options.Limits);
+                Extract(entries, extractTo, stream.Length, options);
             }
 
             return result;
@@ -250,8 +253,9 @@ public static class OtioBundle
         }
     }
 
-    private static void Extract(List<BundleEntry> entries, string destination, long archiveLength, BundleLimits limits)
+    private static void Extract(List<BundleEntry> entries, string destination, long archiveLength, BundleReadOptions options)
     {
+        var limits = options.Limits;
         foreach (var name in entries.Select(entry => entry.Segments[0]).Distinct(StringComparer.Ordinal))
         {
             if (LinkCheck.ExistsOrIsLink(Path.Combine(destination, name)))
@@ -290,20 +294,7 @@ public static class OtioBundle
                 ZipInspector.CheckRunningRatio(written, archiveLength, limits);
             }
 
-            foreach (var name in entries.Select(entry => entry.Segments[0]).Distinct(StringComparer.Ordinal))
-            {
-                var source = Path.Combine(temporary, name);
-                var target = Path.Combine(destination, name);
-                if (Directory.Exists(source))
-                {
-                    Directory.Move(source, target);
-                }
-                else
-                {
-                    File.Move(source, target, false);
-                }
-            }
-
+            MoveIntoDestination(entries, temporary, destination, options);
             Directory.Delete(temporary);
         }
         catch
@@ -313,9 +304,126 @@ public static class OtioBundle
         }
     }
 
-    private static void WriteZip(string temporary, byte[] content, MediaPlan plan)
+    internal static UnixFileMode? ExistingMode(string destination, bool overwrite)
     {
-        using var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        const UnixFileMode Private = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        const UnixFileMode Kept = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+            | UnixFileMode.GroupRead | UnixFileMode.GroupExecute
+            | UnixFileMode.OtherRead | UnixFileMode.OtherExecute;
+        if (!overwrite || OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+
+        try
+        {
+            using var existing = NoFollowFile.OpenRead(destination, null, null, null, out _);
+            return existing is null ? (File.Exists(destination) ? Private : null) : File.GetUnixFileMode(existing.SafeFileHandle) & Kept;
+        }
+        catch (Exception error) when (error is BundleException or IOException or UnauthorizedAccessException)
+        {
+            return Private;
+        }
+    }
+
+    private sealed record MovedItem(string Source, string Target, bool IsDirectory, DateTime Written, long Length);
+
+    private static MovedItem Describe(string source, string target, bool isDirectory)
+    {
+        if (isDirectory)
+        {
+            return new MovedItem(source, target, true, default, Directory.EnumerateFileSystemEntries(target).Count());
+        }
+
+        var info = new FileInfo(target);
+        return new MovedItem(source, target, false, info.LastWriteTimeUtc, info.Length);
+    }
+
+    private static void MoveIntoDestination(List<BundleEntry> entries, string temporary, string destination, BundleReadOptions options)
+    {
+        var moved = new List<MovedItem>();
+        try
+        {
+            foreach (var name in entries.Select(entry => entry.Segments[0]).Distinct(StringComparer.Ordinal))
+            {
+                options.BeforeMove?.Invoke(name);
+                var source = Path.Combine(temporary, name);
+                var target = Path.Combine(destination, name);
+                var isDirectory = Directory.Exists(source);
+                var snapshot = Describe(source, source, isDirectory);
+                if (isDirectory)
+                {
+                    Directory.Move(source, target);
+                }
+                else
+                {
+                    File.Move(source, target, false);
+                }
+
+                moved.Add(snapshot with { Target = target });
+            }
+        }
+        catch (Exception error)
+        {
+            var leftBehind = new List<string>();
+            for (var index = moved.Count - 1; index >= 0; index--)
+            {
+                if (!MoveBack(moved[index]))
+                {
+                    leftBehind.Add(moved[index].Target);
+                }
+            }
+
+            if (leftBehind.Count > 0)
+            {
+                throw new BundleRollbackException($"Extraction failed and {leftBehind.Count} extracted name(s) could not be removed from the destination: {string.Join(", ", leftBehind.Select(EntryNames.Printable))}.", leftBehind, error);
+            }
+
+            throw;
+        }
+    }
+
+    private static bool MoveBack(MovedItem item)
+    {
+        try
+        {
+            var current = Describe(item.Target, item.Target, item.IsDirectory);
+            if (current.Written != item.Written || current.Length != item.Length)
+            {
+                return false;
+            }
+
+            if (item.IsDirectory)
+            {
+                Directory.Move(item.Target, item.Source);
+            }
+            else
+            {
+                File.Move(item.Target, item.Source, false);
+            }
+
+            return true;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static void WriteZip(string temporary, byte[] content, MediaPlan plan, UnixFileMode? mode)
+    {
+        var streamOptions = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+        if (mode is { } createMode && !OperatingSystem.IsWindows())
+        {
+            streamOptions.UnixCreateMode = createMode;
+        }
+
+        using var file = new FileStream(temporary, streamOptions);
+        if (mode is { } exactMode && !OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(file.SafeFileHandle, exactMode);
+        }
+
         using (var archive = new ZipArchive(file, ZipArchiveMode.Create, leaveOpen: true))
         {
             AddBytes(archive, VersionFileName, Encoding.ASCII.GetBytes(Version));

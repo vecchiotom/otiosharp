@@ -11,6 +11,7 @@
 | [`BundleMediaOutsideRootException`](#bundlemediaoutsiderootexception) | sealed class | A media file lies outside every directory of `MediaRoots`, a media root cannot be resolved, or no roots are set and `AllowAnyLocalFile` is false. |
 | [`BundleNameCollisionException`](#bundlenamecollisionexception) | sealed class | Two different media files would get the same name inside the bundle. |
 | [`BundleReadOptions`](#bundlereadoptions) | sealed class | Options for reading a bundle. |
+| [`BundleRollbackException`](#bundlerollbackexception) | sealed class | Extracting an .otioz archive failed while its names were being moved into the destination, and some of the names already moved could not be taken back. `InnerException` is the original failure. |
 | [`BundleUnsafePathException`](#bundleunsafepathexception) | sealed class | An entry name or media path would leave the bundle or cannot be used safely on every platform: absolute, with "..", a drive letter, a backslash, a control character or a reserved Windows name. |
 | [`BundleWriteOptions`](#bundlewriteoptions) | sealed class | Options for writing a bundle. Names follow the upstream adapter arguments. |
 | [`BundleWriteResult`](#bundlewriteresult) | sealed class | What a write call stored, or would store when `DryRun` is set. |
@@ -85,11 +86,14 @@ Limits that protect against hostile archives and runaway media sets. The shared 
 
 ### Properties
 
-- `static BundleLimits Default { get; }` - The limits used when a call does not pass its own: 100,000 entries, 64 GiB per entry, 256 GiB in total, a compression ratio of 100.
+- `static BundleLimits Default { get; }` - The limits used when a call does not pass its own: 100,000 entries, 64 GiB per entry, 256 GiB in total, a compression ratio of 100, entry names of 1,024 bytes and 64 levels, and 16 MiB of entry names in total.
 - `int MaxCompressionRatio { get; init; }` - The largest ratio of uncompressed to compressed size accepted: for one entry of at least 256 bytes, and for the whole archive once it holds at least 1 MiB. Default 100; valid values 1 to 100,000, otherwise the setter throws `ArgumentOutOfRangeException`. Exceeding it throws `BundleLimitException` whose `Limit` is "MaxCompressionRatio". It is checked when reading and extracting an .otioz archive, never when writing.
 - `int MaxEntries { get; init; }` - The largest number of archive entries, or, when writing, media files plus 2 for the two fixed files (counted the same for an .otiod directory, which has one fixed file). Default 100,000; valid values 1 to 10,000,000, otherwise the setter throws `ArgumentOutOfRangeException`. Exceeding it throws `BundleLimitException` whose `Limit` is "MaxEntries".
 - `long MaxEntryBytes { get; init; }` - The largest uncompressed size of one entry or one media file, in bytes. Default 64 GiB; must be positive, otherwise the setter throws `ArgumentOutOfRangeException`. Exceeding it throws `BundleLimitException` whose `Limit` is "MaxEntryBytes".
+- `int MaxEntryNameBytes { get; init; }` - The largest length of one archive entry name, in bytes as stored in the central directory. Default 1,024; valid values 1 to 65,535, otherwise the setter throws `ArgumentOutOfRangeException`. Checked on the central directory before any entry is materialised when reading an .otioz archive. Exceeding it throws `BundleLimitException` whose `Limit` is "MaxEntryNameBytes".
+- `int MaxPathDepth { get; init; }` - The largest number of path levels in one archive entry name, so "media/a/b.mov" is 3 levels deep. Default 64; valid values 1 to 65,535, otherwise the setter throws `ArgumentOutOfRangeException`. Checked on the central directory before any entry is materialised when reading an .otioz archive. Exceeding it throws `BundleLimitException` whose `Limit` is "MaxPathDepth".
 - `long MaxTotalBytes { get; init; }` - The largest sum of uncompressed entry sizes, in bytes. Default 256 GiB; must be positive, otherwise the setter throws `ArgumentOutOfRangeException`. Exceeding it throws `BundleLimitException` whose `Limit` is "MaxTotalBytes".
+- `long MaxTotalNameBytes { get; init; }` - The largest sum of the lengths of all archive entry names, in bytes. Memory used for the names is proportional to this sum. Default 16 MiB; must be positive, otherwise the setter throws `ArgumentOutOfRangeException`. Checked on the central directory before any entry is materialised when reading an .otioz archive. Exceeding it throws `BundleLimitException` whose `Limit` is "MaxTotalNameBytes".
 
 
 ## `BundleLinkException`
@@ -150,6 +154,23 @@ Options for reading a bundle.
 - `OtioReadOptions ContentOptions { get; init; }` - The size and depth limits applied to content.otio. Default `Default`.
 - `static BundleReadOptions Default { get; }` - The options used when a call does not pass its own.
 - `BundleLimits Limits { get; init; }` - The archive limits. They apply to .otioz reading and extraction only; reading an .otiod directory does not use them. Default `Default`.
+
+
+## `BundleRollbackException`
+
+```csharp
+public sealed class BundleRollbackException : BundleException
+```
+
+Extracting an .otioz archive failed while its names were being moved into the destination, and some of the names already moved could not be taken back. `InnerException` is the original failure.
+
+### Constructors
+
+- `BundleRollbackException(string message, IReadOnlyList<string> leftBehind, Exception inner)` - Creates the exception.
+
+### Properties
+
+- `IReadOnlyList<string> LeftBehind { get; }` - The paths in the destination that this call created and could not remove.
 
 
 ## `BundleUnsafePathException`
@@ -264,7 +285,7 @@ Reads and writes OpenTimelineIO file bundles: .otioz (a zip archive) and .otiod 
 ### Methods
 
 - `static BundleWriteResult WriteOtiod(OtioObject timeline, string path, BundleWriteOptions options = null)` - Writes the timeline and its local media to an .otiod directory. The directory must not exist; it is built beside the destination and moved into place; on failure the removal of the temporary directory is best effort.
-- `static BundleWriteResult WriteOtioz(OtioObject timeline, string path, BundleWriteOptions options = null)` - Writes the timeline and its local media to an .otioz zip archive. The media references of the written copy point into `media/`; the input is not changed. The archive is built beside the destination and moved into place, so a failed write normally leaves nothing behind; the removal of the temporary file is best effort.
+- `static BundleWriteResult WriteOtioz(OtioObject timeline, string path, BundleWriteOptions options = null)` - Writes the timeline and its local media to an .otioz zip archive. The media references of the written copy point into `media/`; the input is not changed. The archive is built beside the destination and moved into place, so a failed write normally leaves nothing behind; the removal of the temporary file is best effort. When `Overwrite` replaces an existing regular file on Linux or macOS, the new file gets the existing file's permission bits (not setuid, setgid or sticky) from the moment it is created; owner, group, extended attributes and ACLs are not carried over, and a destination that is a symbolic link is refused, never followed. On Windows the replacement takes the inherited permissions of the directory.
 - `static OtioObject ExtractOtioz(string path, string directory, BundleReadOptions options = null)` - Reads the timeline of an .otioz archive and extracts its contents into an existing directory (upstream `extract_to_directory`). Nothing is overwritten: if the media directory or any extracted name already exists, the call throws before writing.
 - `static OtioObject ReadOtiod(string directory, BundleReadOptions options = null)` - Reads the timeline of an .otiod directory. With `AbsoluteMediaReferencePaths` the media references become absolute file URLs inside the directory; a reference that is not a safe relative path throws `BundleUnsafePathException`.
 - `static OtioObject ReadOtioz(string path, BundleReadOptions options = null)` - Reads the timeline of an .otioz archive. Only content.otio is decompressed; the archive is checked against the limits and every entry name is validated first.

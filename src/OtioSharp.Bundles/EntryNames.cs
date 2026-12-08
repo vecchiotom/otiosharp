@@ -18,7 +18,7 @@ internal static class EntryNames
 
     private const string ForbiddenCharacters = ":*?\"<>|\\";
 
-    internal static string[] SplitPath(string name, bool allowDirectoryMarker, out bool isDirectory)
+    internal static string[] SplitPath(string name, bool allowDirectoryMarker, out bool isDirectory, int maxNameBytes = MaxNameBytes)
     {
         isDirectory = false;
         if (string.IsNullOrEmpty(name))
@@ -26,9 +26,9 @@ internal static class EntryNames
             throw Unsafe(name, "the name is empty");
         }
 
-        if (Encoding.UTF8.GetByteCount(name) > MaxNameBytes)
+        if (Encoding.UTF8.GetByteCount(name) > maxNameBytes)
         {
-            throw Unsafe(name, $"the name is longer than {MaxNameBytes} bytes");
+            throw Unsafe(name, $"the name is longer than {maxNameBytes} bytes");
         }
 
         if (name[0] == '/')
