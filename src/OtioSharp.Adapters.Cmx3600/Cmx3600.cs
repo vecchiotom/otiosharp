@@ -196,10 +196,13 @@ public static class Cmx3600
         }
     }
 
-    /// <summary>Writes the first track of the timeline as EDL text. The timeline passed in is not modified. Every child of <c>Tracks</c> must be a <see cref="Track"/>, and the timeline must hold exactly one enabled Video track and at most two enabled Audio tracks; otherwise <see cref="EdlNotSupportedException"/> is thrown. Only the first child of <c>Tracks</c> is written, so put the video track first. A null timeline throws <see cref="ArgumentNullException"/>.</summary>
-    public static string Write(Timeline timeline, Cmx3600WriteOptions? options = null)
+    /// <summary>Writes the first track of the timeline as EDL text. The timeline passed in is not modified. Every child of <c>Tracks</c> must be a <see cref="Track"/>, and the timeline must hold exactly one enabled Video track and at most two enabled Audio tracks; otherwise <see cref="EdlNotSupportedException"/> is thrown. Only the first child of <c>Tracks</c> is written, so put the video track first. A null timeline throws <see cref="ArgumentNullException"/>. The writer reads the timeline directly and makes no copy unless the style is Premiere or the first track holds a transition, so the caller must not modify the timeline from another thread during the call: the native lock keeps that memory-safe, but the output may mix old and new values or an exception may be raised.</summary>
+    public static string Write(Timeline timeline, Cmx3600WriteOptions? options = null) =>
+        WriteText(timeline, options, false);
+
+    internal static string WriteText(Timeline timeline, Cmx3600WriteOptions? options, bool forceCopy)
     {
-        var prepared = Prepare(timeline, options);
+        var prepared = Prepare(timeline, options, forceCopy);
         using var output = new StringWriter(System.Globalization.CultureInfo.InvariantCulture);
         Render(prepared, output);
         return output.ToString();
@@ -221,7 +224,7 @@ public static class Cmx3600
         }
     }
 
-    private static PreparedEdl Prepare(Timeline timeline, Cmx3600WriteOptions? options)
+    private static PreparedEdl Prepare(Timeline timeline, Cmx3600WriteOptions? options, bool forceCopy = false)
     {
         ArgumentNullException.ThrowIfNull(timeline);
         var effective = options ?? new Cmx3600WriteOptions();
@@ -245,7 +248,7 @@ public static class Cmx3600
             throw new ArgumentOutOfRangeException(nameof(options), effective.MaxFallbackChildren, "MaxFallbackChildren must be positive.");
         }
 
-        var copy = EdlWriter.NeedsPrivateCopy(timeline, effective.Style) ? (Timeline)timeline.Clone() : timeline;
+        var copy = forceCopy || EdlWriter.NeedsPrivateCopy(timeline, effective.Style) ? (Timeline)timeline.Clone() : timeline;
         try
         {
             return EdlWriter.Prepare(copy, effective);
@@ -260,7 +263,7 @@ public static class Cmx3600
         }
     }
 
-    /// <summary>Writes the timeline as EDL text to a file, encoded as UTF-8 without a byte order mark, through a temporary file in the same directory that replaces the destination when the write completes. The text is rendered into the temporary file as it is produced; every refusal and limit is checked before the temporary file is created, so a refused write leaves the destination and the directory unchanged. The destination is replaced, not written through: a symbolic link at the path is replaced by the new file and its target is left alone. The new file takes the permissions of the file it replaces without the set-user-ID, set-group-ID and sticky bits and without group or other write permission, or owner-only (0600) when there was none or the path is a symbolic link; on Windows it inherits the permissions of the directory. An <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/> is thrown when the destination cannot be replaced, for example when it is a directory or is locked, and the original is then left as it was.</summary>
+    /// <summary>Writes the timeline as EDL text to a file, encoded as UTF-8 without a byte order mark, through a temporary file in the same directory that replaces the destination when the write completes. The text is rendered into the temporary file as it is produced; every refusal and limit is checked before the temporary file is created, so a refused write leaves the destination and the directory unchanged. The destination is replaced, not written through: a symbolic link at the path is replaced by the new file and its target is left alone. The new file takes the permissions of the file it replaces without the set-user-ID, set-group-ID and sticky bits and without group or other write permission, or owner-only (0600) when there was none or the path is a symbolic link; on Windows it inherits the permissions of the directory. An <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/> is thrown when the destination cannot be replaced, for example when it is a directory or is locked, and the original is then left as it was. The writer reads the timeline directly and makes no copy unless the style is Premiere or the first track holds a transition, so the caller must not modify the timeline from another thread during the call: the native lock keeps that memory-safe, but the output may mix old and new values or an exception may be raised.</summary>
     public static void WriteFile(Timeline timeline, string path, Cmx3600WriteOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(path);

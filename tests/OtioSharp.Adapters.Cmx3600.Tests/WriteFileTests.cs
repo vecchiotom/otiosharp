@@ -36,29 +36,87 @@ public sealed class WriteFileTests : IDisposable
 
     private string PathOf(string name) => Path.Combine(directory, name);
 
-    [Theory]
-    [InlineData("dissolve_test.edl")]
-    [InlineData("avid_example.edl")]
-    [InlineData("speed_effects.edl")]
-    public void Writing_leaves_the_input_timeline_unchanged_and_repeats_byte_for_byte(string fixture)
+    [Fact]
+    public void The_direct_write_equals_the_forced_copy_write_for_every_fixture_and_style()
     {
-        using var timeline = TestSupport.ReadFixture(fixture, ignoreMismatch: true);
-        var before = timeline.ToJson();
-        foreach (var style in Enum.GetValues<Cmx3600Style>())
+        var tests = Path.GetFullPath(Path.Combine(ParityManifest.Root, ".."));
+        var files = Directory.EnumerateFiles(tests, "*.*", SearchOption.AllDirectories)
+            .Where(file => (file.EndsWith(".otio", StringComparison.Ordinal) || file.EndsWith(".edl", StringComparison.Ordinal))
+                && !file.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+                && !file.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            .Order(StringComparer.Ordinal);
+        var compared = 0;
+        foreach (var file in files)
         {
-            var options = new Cmx3600WriteOptions { Style = style };
-            string first;
+            Timeline timeline;
             try
             {
-                first = Cmx3600.Write(timeline, options);
+                timeline = file.EndsWith(".edl", StringComparison.Ordinal)
+                    ? Cmx3600.ReadFile(file, new Cmx3600ReadOptions { Rate = 24, IgnoreTimecodeMismatch = true })
+                    : (Timeline)OtioObject.ReadFile(file);
             }
-            catch (EdlNotSupportedException)
+            catch (Exception)
             {
                 continue;
             }
 
-            Assert.Equal(first, Cmx3600.Write(timeline, options));
-            Assert.Equal(before, timeline.ToJson());
+            using (timeline)
+            {
+                var before = timeline.ToJson();
+                foreach (var style in Enum.GetValues<Cmx3600Style>())
+                {
+                    var options = new Cmx3600WriteOptions { Style = style };
+                    Assert.Equal(Outcome(timeline, options, true), Outcome(timeline, options, false));
+                    Assert.Equal(before, timeline.ToJson());
+                    compared++;
+                }
+            }
+        }
+
+        Assert.True(compared > 100);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_stack_nested_too_deeply_is_refused_with_the_native_error_as_before(bool inSecondDisabledTrack)
+    {
+        var timeline = MakeTimeline("deep", MakeClip("clip", "/var/tmp/clip.mov", 0, 24));
+        Composable nested = new Stack();
+        for (var level = 0; level < 70; level++)
+        {
+            var outer = new Stack();
+            outer.Children.Add(nested);
+            nested = outer;
+        }
+
+        if (inSecondDisabledTrack)
+        {
+            var second = new Track { Name = "V2", Kind = "Video", Enabled = false };
+            second.Children.Add(nested);
+            timeline.Tracks.Children.Add(second);
+        }
+        else
+        {
+            ((Track)timeline.Tracks.Children[0]).Children.Add(nested);
+        }
+
+        var direct = Assert.Throws<OtioException>(() => Cmx3600.Write(timeline));
+        var copied = Assert.Throws<OtioException>(() => Cmx3600.WriteText(timeline, null, true));
+        Assert.Equal(copied.Code, direct.Code);
+        Assert.Equal(copied.Message, direct.Message);
+        Assert.Equal(OtioReadOptions.NestingTooDeepCode, direct.Code);
+    }
+
+    private static string Outcome(Timeline timeline, Cmx3600WriteOptions options, bool forceCopy)
+    {
+        try
+        {
+            return "ok:" + Cmx3600.WriteText(timeline, options, forceCopy);
+        }
+        catch (Exception error)
+        {
+            return error.GetType().Name + ":" + error.Message;
         }
     }
 

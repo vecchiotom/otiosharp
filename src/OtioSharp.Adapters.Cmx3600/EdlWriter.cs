@@ -249,12 +249,26 @@ internal static class EdlWriter
         return output.ToString();
     }
 
+    private static void RefuseOversizedTree(Timeline input)
+    {
+        var beyondAnyClip = new TimeRange(new RationalTime(1e15, 1), new RationalTime(0, 1));
+        try
+        {
+            input.FindClips(beyondAnyClip, true);
+        }
+        catch (OtioException error) when (error.Code is not (OtioReadOptions.NestingTooDeepCode or OtioReadOptions.TooManyObjectsCode))
+        {
+        }
+    }
+
     internal static bool NeedsPrivateCopy(Timeline input, Cmx3600Style style)
     {
         if (style == Cmx3600Style.Premiere)
         {
             return true;
         }
+
+        RefuseOversizedTree(input);
 
         using var tracks = input.Tracks;
         var trackList = tracks.Children;
