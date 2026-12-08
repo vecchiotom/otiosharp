@@ -210,7 +210,11 @@ public unsafe class ReadLimitTests
         NativeReadLimits limits = default;
         NativeError error = default;
 
-        var handle = NativeMethods.ReadStringLimited("{}", &limits, &error);
+        IntPtr handle;
+        fixed (byte* document = "{}\0"u8)
+        {
+            handle = NativeMethods.ReadStringLimited(document, &limits, &error);
+        }
 
         Assert.Equal(IntPtr.Zero, handle);
         Assert.Equal(1, error.Code);
@@ -398,7 +402,11 @@ public unsafe class ReadLimitTests
         limits.Reserved = 1;
         NativeError error = default;
 
-        var handle = NativeMethods.ReadStringLimited("{}", &limits, &error);
+        IntPtr handle;
+        fixed (byte* document = "{}\0"u8)
+        {
+            handle = NativeMethods.ReadStringLimited(document, &limits, &error);
+        }
 
         Assert.Equal(IntPtr.Zero, handle);
         Assert.Equal(1, error.Code);

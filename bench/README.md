@@ -12,6 +12,8 @@ Compares OtioSharp with the Python `opentimelineio` package on the same inputs a
 
 Write operations time the write of an already loaded timeline to a file on both sides. Reads include parsing the file.
 
+The two read rows do not do equal work. `OtioObject.ReadFile` includes the read-limit guard: the size limit, a UTF-8 and NUL check, the nesting depth scan, and the native pre-scan that enforces the object, value and work limits before parsing. Python's `read_from_file` has no such guard and only parses. Compare the read rows with that in mind: the OtioSharp number pays for the protection against hostile input.
+
 ## Run it
 
 Needs the native library in `runtimes/<rid>/native/` (build it as in `.github/workflows/ci.yml`), the .NET SDK from `global.json` and Python 3.12.
@@ -44,7 +46,7 @@ Set `BENCH_SIZES` (for example `10`) to restrict the sizes; the 50,000 clip run 
 
 ## Read limit
 
-The default 64 MiB read limit refuses the 50,000-clip `.otio` file, so the benchmark raises it: every read of a generated input passes explicit options derived from `OtioReadOptions.Default` and `Cmx3600ReadOptions` with `MaxBytes` set to 512 MiB. This keeps the benchmark measuring parsing and not the guard; real inputs of this size need `MaxBytes` raised. The table reports the size of each input file.
+The default 64 MiB read limit refuses the 50,000-clip `.otio` file, so the benchmark raises it: every read of a generated input passes explicit options derived from `OtioReadOptions.Default` and `Cmx3600ReadOptions` with `MaxBytes` set to 512 MiB. Only the size limit is raised; the depth, object, value and work limits stay at their defaults. The table reports the size of each input file.
 
 ## Python run time
 
