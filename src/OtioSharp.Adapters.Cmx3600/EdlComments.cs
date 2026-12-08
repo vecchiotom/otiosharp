@@ -9,9 +9,9 @@ internal static class EdlComments
 
     private static readonly Regex InvalidReelCharacters = PyCompat.Compile(@"[^ a-zA-Z0-9]+");
 
-    internal static IDictionary<string, object?>? Cmx3600Metadata(Item item)
+    internal static IDictionary<string, object?>? Cmx3600Metadata(Item item, IDictionary<string, object?>? snapshot = null)
     {
-        var metadata = item.Metadata;
+        var metadata = snapshot ?? item.Metadata;
         if (!metadata.TryGetValue("cmx_3600", out var value) || value is null)
         {
             return null;
@@ -21,8 +21,19 @@ internal static class EdlComments
             ?? throw new EdlNotSupportedException($"The cmx_3600 metadata of '{item.Name}' must be a dictionary.");
     }
 
-    internal static bool HasReel(Item item) =>
-        Cmx3600Metadata(item) is { } cmx && cmx.TryGetValue("reel", out var reel) && PyCompat.IsTruthy(reel);
+    private static Dictionary<string, object?> Snapshot(Item item)
+    {
+        var copy = new Dictionary<string, object?>();
+        foreach (var entry in item.Metadata)
+        {
+            copy[entry.Key] = entry.Value;
+        }
+
+        return copy;
+    }
+
+    internal static bool HasReel(Item item, IDictionary<string, object?>? snapshot = null) =>
+        Cmx3600Metadata(item, snapshot) is { } cmx && cmx.TryGetValue("reel", out var reel) && PyCompat.IsTruthy(reel);
 
     internal static IReadOnlyList<Effect> EffectsOf(Clip clip)
     {
@@ -114,6 +125,7 @@ internal static class EdlComments
             return lines;
         }
 
+        var snapshot = style == Cmx3600Style.Premiere ? null : Snapshot(clip);
         PyCompat.RejectLineBreaks(clip.Name, "clip name");
         string? url = null;
         var suffix = string.Empty;
@@ -194,7 +206,7 @@ internal static class EdlComments
                 : $"* OTIO REFERENCE {fromOrTo}: {flipped}");
         }
 
-        if (reelNameLength is > 0 && !HasReel(clip))
+        if (reelNameLength is > 0 && !HasReel(clip, snapshot))
         {
             var source = !string.IsNullOrEmpty(url) ? url : clip.Name;
             lines.Add("* OTIO TRUNCATED REEL NAME FROM: " + PyCompat.Basename(PyCompat.FlipWindowsSlashes(source)));
@@ -207,10 +219,10 @@ internal static class EdlComments
             clip.Metadata["cmx_3600"] = cmx;
         }
 
-        AddCdlLines(clip, lines);
+        AddCdlLines(clip, lines, snapshot);
         AddMarkerLines(clip, edlRate, lines);
 
-        if (Cmx3600Metadata(clip) is { } extra && extra.TryGetValue("comments", out var comments) && comments is System.Collections.IEnumerable list and not string)
+        if (Cmx3600Metadata(clip, snapshot) is { } extra && extra.TryGetValue("comments", out var comments) && comments is System.Collections.IEnumerable list and not string)
         {
             foreach (var comment in list)
             {
@@ -223,9 +235,9 @@ internal static class EdlComments
         return lines;
     }
 
-    private static void AddCdlLines(Clip clip, List<string> lines)
+    private static void AddCdlLines(Clip clip, List<string> lines, IDictionary<string, object?>? snapshot)
     {
-        if (!clip.Metadata.TryGetValue("cdl", out var cdlValue) || !PyCompat.IsTruthy(cdlValue))
+        if (!(snapshot ?? clip.Metadata).TryGetValue("cdl", out var cdlValue) || !PyCompat.IsTruthy(cdlValue))
         {
             return;
         }

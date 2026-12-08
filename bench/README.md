@@ -5,7 +5,7 @@ Compares OtioSharp with the Python `opentimelineio` package on the same inputs a
 | Operation | OtioSharp | Python |
 |---|---|---|
 | Read `.otio` | `OtioObject.ReadFile` | `adapters.read_from_file` |
-| Write `.otio` | `ToJson` and `File.WriteAllText` | `adapters.write_to_file` |
+| Write `.otio` | `WriteFile` | `adapters.write_to_file` |
 | Walk all clips | `FindClips`, then `Name` and `SourceRange` of each clip | `find_clips`, then `name` and `source_range` |
 | Read EDL | `Cmx3600.ReadFile`, rate 24 | `read_from_file` with `cmx_3600`, rate 24 |
 | Write EDL | `Cmx3600.WriteFile`, Avid style | `write_to_file` with `cmx_3600` |

@@ -55,7 +55,7 @@ public static class Snippets
         };
         track.Children.Add(clip);
 
-        File.WriteAllText("my_cut.otio", timeline.ToJson());
+        timeline.WriteFile("my_cut.otio");
         Console.WriteLine($"duration: {timeline.Duration.ToSeconds()} s");
         #endregion
     }

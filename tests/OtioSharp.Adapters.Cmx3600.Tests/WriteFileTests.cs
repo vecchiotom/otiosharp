@@ -48,6 +48,21 @@ public sealed class WriteFileTests : IDisposable
         Assert.Equal(new[] { target }, Directory.GetFileSystemEntries(directory));
     }
 
+    [Theory]
+    [InlineData(Cmx3600Style.Avid)]
+    [InlineData(Cmx3600Style.Nucoda)]
+    [InlineData(Cmx3600Style.Premiere)]
+    public void The_file_holds_the_UTF8_bytes_of_the_returned_text(Cmx3600Style style)
+    {
+        var target = PathOf("bytes.edl");
+        var options = new Cmx3600WriteOptions { Style = style };
+        var timeline = MakeTimeline("t\u00edtulo \ud83c\udfac", MakeClip("cl\u00edp", "/var/tmp/cl\u00edp.mov", 0, 24), MakeClip("two", "/var/tmp/two.mov", 24, 48));
+
+        Cmx3600.WriteFile(timeline, target, options);
+
+        Assert.Equal(new System.Text.UTF8Encoding(false).GetBytes(Cmx3600.Write(timeline, options)), File.ReadAllBytes(target));
+    }
+
     [Fact]
     public void A_successful_write_replaces_the_file_and_leaves_no_temporary_file()
     {
@@ -114,5 +129,21 @@ public sealed class WriteFileTests : IDisposable
         var target = PathOf("new.edl");
         Cmx3600.WriteFile(Good(), target);
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(target));
+    }
+
+    [Fact]
+    public void A_stream_that_lies_about_its_length_is_still_read_correctly()
+    {
+        var text = Cmx3600.Write(Good());
+        using var liar = new LyingLengthStream(System.Text.Encoding.UTF8.GetBytes(text), long.MaxValue / 2);
+
+        var timeline = Cmx3600.ReadStream(liar, new Cmx3600ReadOptions { MaxBytes = 4L * 1024 * 1024 * 1024 });
+
+        Assert.Equal("title", timeline.Name);
+    }
+
+    private sealed class LyingLengthStream(byte[] content, long claimed) : MemoryStream(content)
+    {
+        public override long Length => claimed;
     }
 }

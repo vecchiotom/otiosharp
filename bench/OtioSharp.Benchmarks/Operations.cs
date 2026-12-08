@@ -35,7 +35,7 @@ public static class Operations
 
     public static Timeline ReadEdlFile(string path) => Cmx3600.ReadFile(path, new Cmx3600ReadOptions { Rate = 24, MaxBytes = ReadLimitBytes });
 
-    public static void WriteTimeline(Timeline timeline, string path) => File.WriteAllText(path, timeline.ToJson());
+    public static void WriteTimeline(Timeline timeline, string path) => timeline.WriteFile(path);
 
     public static void WriteEdlFile(Timeline timeline, string path) => Cmx3600.WriteFile(timeline, path, new Cmx3600WriteOptions { Style = Cmx3600Style.Avid });
 
