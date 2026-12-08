@@ -22,6 +22,20 @@ public class OverwriteTests
         Assert.Equal(["out.otioz"], Directory.EnumerateFileSystemEntries(sandbox.Path).Select(Path.GetFileName));
     }
 
+    [SkippableTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [UnsupportedOSPlatform("windows")]
+    public void ANewBundleIsOwnerOnlyWhateverTheUmask(bool overwrite)
+    {
+        Skip.If(OperatingSystem.IsWindows(), "permission bits are Unix only");
+        using var sandbox = new Sandbox();
+        var target = sandbox.Combine("fresh.otioz");
+        OtioBundle.WriteOtioz(Fixtures.MixedTimeline(), target, Fixtures.Options() with { Overwrite = overwrite });
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(target));
+        Assert.NotNull(OtioBundle.ReadOtioz(target));
+    }
+
     [SkippableFact]
     public void OverwriteNeverFollowsALinkAtTheDestination()
     {
@@ -112,7 +126,7 @@ public class OverwriteTests
         File.CreateSymbolicLink(link, real);
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, OtioBundle.ExistingMode(link, true));
         Assert.Equal((UnixFileMode)targetMode, File.GetUnixFileMode(real));
-        Assert.Null(OtioBundle.ExistingMode(sandbox.Combine("missing.otioz"), true));
-        Assert.Null(OtioBundle.ExistingMode(real, false));
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, OtioBundle.ExistingMode(sandbox.Combine("missing.otioz"), true));
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, OtioBundle.ExistingMode(real, false));
     }
 }

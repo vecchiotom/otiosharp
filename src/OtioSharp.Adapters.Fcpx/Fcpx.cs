@@ -1,6 +1,8 @@
 // Derived from the OpenTimelineIO fcpx_xml adapter, Copyright Contributors to the OpenTimelineIO project, Apache-2.0.
 using System.Text;
 
+using OtioSharp.Internal;
+
 namespace OtioSharp.Adapters.Fcpx;
 
 /// <summary>Reads and writes Final Cut Pro X (FCPXML) documents as OtioSharp objects. A port of the OpenTimelineIO fcpx_xml adapter.</summary>
@@ -104,49 +106,11 @@ public static class Fcpx
     public static void WriteFile(OtioObject root, string path, FcpxWriteOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(path);
-        var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
-        var temporary = Path.Combine(directory, "." + Guid.NewGuid().ToString("N")[..8] + ".tmp");
-        try
+        RunWriter(root, options, writer => SafeFileWriter.Write(path, stream =>
         {
-            RunWriter(root, options, writer =>
-            {
-                var create = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
-                if (!OperatingSystem.IsWindows())
-                {
-                    create.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-                }
-
-                using (var stream = new StreamWriter(temporary, Utf8, create))
-                {
-                    writer.WriteTo(stream);
-                }
-
-                if (!OperatingSystem.IsWindows())
-                {
-                    File.SetUnixFileMode(temporary, ReplacementMode(path));
-                }
-            });
-            File.Move(temporary, path, true);
-        }
-        finally
-        {
-            File.Delete(temporary);
-        }
-    }
-
-    private static UnixFileMode ReplacementMode(string path)
-    {
-        const UnixFileMode OwnerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-        const UnixFileMode Ceiling = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
-            | UnixFileMode.GroupRead | UnixFileMode.GroupExecute
-            | UnixFileMode.OtherRead | UnixFileMode.OtherExecute;
-        var info = new FileInfo(path);
-        if (OperatingSystem.IsWindows() || info.LinkTarget is not null || !info.Exists)
-        {
-            return OwnerOnly;
-        }
-
-        return File.GetUnixFileMode(path) & Ceiling;
+            using var text = new StreamWriter(stream, Utf8, 4096, true);
+            writer.WriteTo(text);
+        }));
     }
 
     private static FcpxReadOptions Validate(FcpxReadOptions? options)

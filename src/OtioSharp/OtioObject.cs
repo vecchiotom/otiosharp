@@ -1,5 +1,7 @@
 using System.Runtime.InteropServices;
 
+using OtioSharp.Internal;
+
 namespace OtioSharp;
 
 /// <summary>A retained handle to an OpenTimelineIO serializable object. Every wrapper owns one native reference.</summary>
@@ -134,59 +136,16 @@ public abstract class OtioObject : SafeHandle
     /// <summary>Serializes the object to OTIO JSON and writes it to the file as UTF-8 (no byte order mark), identical to the UTF-8 encoding of <see cref="ToJson(int)"/>, without a managed or native copy of the whole document. The bytes are streamed to a temporary file in the destination folder, which is flushed and moved over the destination only when the whole document was written, so a refusal or a failure (including a full disk) leaves any existing file unchanged. The native library is locked against other OtioSharp calls while the temporary file is written, which is local disk I/O only. A symbolic link at the path is replaced, not followed, and on Unix the new file is created owner-only (0600) and takes the permissions of the regular file it replaces without set-user-ID, set-group-ID, sticky or group and other write bits, or stays 0600 when there is none or the path is a link.</summary>
     public void WriteFile(string path, int indent = 4) => WriteFile(path, indent, null);
 
-    internal void WriteFile(string path, int indent, Func<Stream, Stream>? wrap, string? temporaryName = null)
+    internal void WriteFile(string path, int indent, Func<Stream, Stream>? wrap, string? temporaryName = null, Action<string>? beforeModeRead = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
-        var fullPath = Path.GetFullPath(path);
-        var directory = Path.GetDirectoryName(fullPath) ?? throw new ArgumentException("The path has no directory.", nameof(path));
-        var temporary = Path.Combine(directory, temporaryName ?? $".{Guid.NewGuid():N}.tmp");
-        var created = false;
-        try
-        {
-            var create = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None, BufferSize = 1 };
-            if (!OperatingSystem.IsWindows())
-            {
-                create.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-            }
-
-            using (var stream = new FileStream(temporary, create))
-            {
-                created = true;
-                NativeSink.Write(this, wrap?.Invoke(stream) ?? stream, ClampIndent(indent));
-                stream.Flush(true);
-            }
-
-            if (!OperatingSystem.IsWindows())
-            {
-                File.SetUnixFileMode(temporary, ReplacementMode(fullPath));
-            }
-
-            File.Move(temporary, fullPath, true);
-            created = false;
-        }
-        finally
-        {
-            if (created)
-            {
-                File.Delete(temporary);
-            }
-        }
-    }
-
-    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
-    private static UnixFileMode ReplacementMode(string path)
-    {
-        const UnixFileMode OwnerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-        const UnixFileMode Ceiling = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
-            | UnixFileMode.GroupRead | UnixFileMode.GroupExecute
-            | UnixFileMode.OtherRead | UnixFileMode.OtherExecute;
-        var info = new FileInfo(path);
-        if (info.LinkTarget is not null || !info.Exists)
-        {
-            return OwnerOnly;
-        }
-
-        return File.GetUnixFileMode(path) & Ceiling;
+        var clamped = ClampIndent(indent);
+        SafeFileWriter.Write(
+            path,
+            stream => NativeSink.Write(this, wrap?.Invoke(stream) ?? stream, clamped),
+            1,
+            temporaryName is null ? null : _ => temporaryName,
+            beforeModeRead);
     }
 
     /// <summary>Serializes the object, downgrading each named schema to the given version. A name that is not a registered schema (for example the upstream family names Adapter, HookScript, MediaLinker, PluginManifest, SchemaDef and Test) is ignored.</summary>

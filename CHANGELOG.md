@@ -44,6 +44,23 @@ follow the git tags (`vX.Y.Z-preview.N`).
 
 ### Fixed
 
+- `OtioObject.WriteFile`, `Cmx3600.WriteFile`, `Fcpx.WriteFile` and `OtioBundle.WriteOtioz` share one
+  safe-write rule, and the three text writers run it from one internal helper. `Cmx3600.WriteFile`
+  and `Fcpx.WriteFile` no longer delete a file that already has their temporary name when creating
+  their own failed on that collision (the name was 32 random bits); the name is now 128 bits from the
+  system random number generator, a collision is retried with a new name, at most 3 attempts in all,
+  and then throws `IOException`. Only a temporary file the call created is removed.
+- The mode of the file being replaced is read from the destination opened once with `O_NOFOLLOW`
+  instead of checking for a link and then reading the mode by path, so a link swapped in between
+  cannot lend its target's permission bits to the new file, and the final mode is set through the
+  open handle of the temporary file instead of by path. The mode is 0600 when there is no file, the
+  path is a link, a directory or a FIFO, the file cannot be opened for reading, or the platform is
+  not linux-x64, linux-arm64 or osx-arm64; a block or character device keeps its masked mode (the
+  rename replaces the device node, never writing through it).
+- Breaking: `OtioBundle.WriteOtioz` creates a new `.otioz` owner-only (0600) on Linux and macOS
+  instead of with the default mode of the process (normally 0644), like the other writers. Replacing
+  an existing file with `Overwrite` still keeps its mode, at most 0755. Call `File.SetUnixFileMode`
+  afterwards when a bundle must be group or world readable.
 - `OtioSharp.Bundles`: a failed move of extracted names puts back the names already moved when they
   still look unchanged (same size and modification time); any that cannot be taken back are listed in
   a `BundleRollbackException`.
@@ -214,18 +231,12 @@ The native packages and `OtioSharp` must all be preview.3; see the ABI note abov
 
 These are accepted and documented; see the wiki page "Security notes and limits".
 
-- `WriteFile` reads the destination's mode by path after checking that it is not a link, so a link swapped
-  in between the two steps can give the new file the target's mode, capped at 0755. A new `.otioz` gets
-  the default mode of the process, not 0600.
 - The opt-in `OtioReadOptions.MaxDepth` values above the default 256 (up to 1,024) are not proven on a
   default 1 MiB Windows stack.
 - `OtioObject.ReadFile` opens the path as an ordinary file, so a FIFO blocks the calling thread (not the
   native lock). Do not pass paths that users choose.
 - Objects nested inside metadata dictionaries sit outside the 64-level cap on write and clone; they are
   bounded by the read limits that apply when the metadata is set.
-- `Cmx3600.WriteFile` and `Fcpx.WriteFile` delete their temporary name when creating it failed on a name
-  collision, so a pre-existing file with that name (`.xxxxxxxx.tmp` for EDL) can be removed. A later change
-  is planned to share one safe-write helper.
 - OpenTimelineIO 0.18.1 leaks about 1 KiB for each failed read of a known schema with a version that is too
   high (for example `Clip.99`).
 - Releasing a very deep object tree built through the API recurses and is not guarded.
