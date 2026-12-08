@@ -68,7 +68,7 @@ public abstract class OtioObject : SafeHandle
         FileStream stream;
         try
         {
-            stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.SequentialScan);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
@@ -78,7 +78,7 @@ public abstract class OtioObject : SafeHandle
         using (stream)
         {
             var effective = options ?? OtioReadOptions.Default;
-            return ReadCheckedString(effective.ReadChecked(stream), effective);
+            return ReadCheckedBuffer(effective.ReadChecked(stream, out _), effective);
         }
     }
 
@@ -87,23 +87,25 @@ public abstract class OtioObject : SafeHandle
     {
         ArgumentNullException.ThrowIfNull(stream);
         var effective = options ?? OtioReadOptions.Default;
-        return ReadCheckedString(effective.ReadChecked(stream), effective);
+        return ReadCheckedBuffer(effective.ReadChecked(stream, out _), effective);
     }
 
-    /// <summary>Parses an OTIO JSON document and returns the root object as its typed wrapper. The text is checked against <paramref name="options"/> (default <see cref="OtioReadOptions.Default"/>) first.</summary>
+    /// <summary>Parses an OTIO JSON document and returns the root object as its typed wrapper. The text is checked against <paramref name="options"/> (default <see cref="OtioReadOptions.Default"/>) first. A NUL character in the text is not rejected; the native parser stops there and ignores what follows.</summary>
     public static unsafe OtioObject ReadString(string json, OtioReadOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(json);
         var effective = options ?? OtioReadOptions.Default;
-        effective.CheckText(json);
-        return ReadCheckedString(json, effective);
+        return ReadCheckedBuffer(effective.EncodeChecked(json, out _), effective);
     }
 
-    private static unsafe OtioObject ReadCheckedString(string json, OtioReadOptions options)
+    private static unsafe OtioObject ReadCheckedBuffer(byte[] terminated, OtioReadOptions options)
     {
         NativeError error = default;
         var limits = options.ToNativeLimits();
-        return Wrap(NativeMethods.ReadStringLimited(json, &limits, &error), error);
+        fixed (byte* json = terminated)
+        {
+            return Wrap(NativeMethods.ReadStringLimited(json, &limits, &error), error);
+        }
     }
 
     /// <summary>The largest indent accepted by <see cref="ToJson(int)"/>; larger values are clamped.</summary>

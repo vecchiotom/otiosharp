@@ -14,6 +14,8 @@ The `bench` workflow runs the same five operations on the same generated inputs 
 
 The default 64 MiB read limit refuses the 50,000-clip file, so the benchmark raises `MaxBytes`; the other limits are left at their defaults, which read this file; real inputs of this size need `MaxBytes` raised. The 50,000-clip Python timing uses fewer worker processes than the other sizes to keep the run short; the method is otherwise the same.
 
+The read rows compare unequal work. OtioSharp's read includes the read-limit guard (size, nesting depth, object, value and work limits, checked before the document is parsed) and Python's `read_from_file` does not have one. The OtioSharp read reads the input once into a single buffer, checks it there and hands that same buffer to the native parser; the guard still costs time and memory that Python does not spend.
+
 Numbers vary by runner, so compare rows within one run.
 
 ## Environment of the run
