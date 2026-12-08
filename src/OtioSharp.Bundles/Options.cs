@@ -166,6 +166,8 @@ public sealed record BundleWriteOptions
 
     internal Action<string>? BeforeOpen { get; init; }
 
+    internal Action<string>? AfterTemporaryWritten { get; init; }
+
     /// <summary>When true, nothing is written and the result reports what would be written (upstream <c>dryrun</c>). Default false.</summary>
     public bool DryRun { get; init; }
 }

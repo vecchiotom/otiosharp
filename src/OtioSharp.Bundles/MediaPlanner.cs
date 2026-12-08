@@ -172,6 +172,12 @@ internal static class MediaPlanner
         var canonical = options.DeduplicateIdenticalFiles ? Canonical(sources.Select(source => (source.Path, source.Length)).ToList(), options, roots, identities) : new Dictionary<string, string>(PathComparer);
         var representatives = new List<(string Path, long Length, string Name, List<ExternalReference> References)>();
         var indexByPath = new Dictionary<string, int>(PathComparer);
+        var sourceByPath = new Dictionary<string, (string Path, long Length, string Name)>(PathComparer);
+        foreach (var candidate in sources)
+        {
+            sourceByPath.TryAdd(candidate.Path, (candidate.Path, candidate.Length, candidate.Name));
+        }
+
         foreach (var source in sources)
         {
             var path = canonical.GetValueOrDefault(source.Path, source.Path);
@@ -182,7 +188,7 @@ internal static class MediaPlanner
             }
 
             indexByPath[path] = representatives.Count;
-            var origin = sources.First(candidate => PathComparer.Equals(candidate.Path, path));
+            var origin = sourceByPath[path];
             representatives.Add((path, origin.Length, origin.Name, [.. references[source.Path]]));
         }
 

@@ -11,6 +11,7 @@
 | [`BundleMediaOutsideRootException`](#bundlemediaoutsiderootexception) | sealed class | A media file lies outside every directory of `MediaRoots`, a media root cannot be resolved, or no roots are set and `AllowAnyLocalFile` is false. |
 | [`BundleNameCollisionException`](#bundlenamecollisionexception) | sealed class | Two different media files would get the same name inside the bundle. |
 | [`BundleReadOptions`](#bundlereadoptions) | sealed class | Options for reading a bundle. |
+| [`BundleRollbackException`](#bundlerollbackexception) | sealed class | Extracting an .otioz archive failed while its names were being moved into the destination, and some of the names already moved could not be taken back. `InnerException` is the original failure. |
 | [`BundleUnsafePathException`](#bundleunsafepathexception) | sealed class | An entry name or media path would leave the bundle or cannot be used safely on every platform: absolute, with "..", a drive letter, a backslash, a control character or a reserved Windows name. |
 | [`BundleWriteOptions`](#bundlewriteoptions) | sealed class | Options for writing a bundle. Names follow the upstream adapter arguments. |
 | [`BundleWriteResult`](#bundlewriteresult) | sealed class | What a write call stored, or would store when `DryRun` is set. |
@@ -153,6 +154,23 @@ Options for reading a bundle.
 - `OtioReadOptions ContentOptions { get; init; }` - The size and depth limits applied to content.otio. Default `Default`.
 - `static BundleReadOptions Default { get; }` - The options used when a call does not pass its own.
 - `BundleLimits Limits { get; init; }` - The archive limits. They apply to .otioz reading and extraction only; reading an .otiod directory does not use them. Default `Default`.
+
+
+## `BundleRollbackException`
+
+```csharp
+public sealed class BundleRollbackException : BundleException
+```
+
+Extracting an .otioz archive failed while its names were being moved into the destination, and some of the names already moved could not be taken back. `InnerException` is the original failure.
+
+### Constructors
+
+- `BundleRollbackException(string message, IReadOnlyList<string> leftBehind, Exception inner)` - Creates the exception.
+
+### Properties
+
+- `IReadOnlyList<string> LeftBehind { get; }` - The paths in the destination that this call created and could not remove.
 
 
 ## `BundleUnsafePathException`

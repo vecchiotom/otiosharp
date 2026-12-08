@@ -43,11 +43,7 @@ public static class OtioBundle
         {
             var mode = ExistingMode(destination, options.Overwrite);
             WriteZip(temporary, content, plan, mode);
-            if (mode is { } preserved && !OperatingSystem.IsWindows())
-            {
-                File.SetUnixFileMode(temporary, preserved);
-            }
-
+            options.AfterTemporaryWritten?.Invoke(temporary);
             MoveIntoPlace(temporary, destination, options.Overwrite);
         }
         catch
@@ -321,9 +317,22 @@ public static class OtioBundle
         return File.GetUnixFileMode(destination) & Permissions;
     }
 
+    private sealed record MovedItem(string Source, string Target, bool IsDirectory, DateTime Written, long Length);
+
+    private static MovedItem Describe(string source, string target, bool isDirectory)
+    {
+        if (isDirectory)
+        {
+            return new MovedItem(source, target, true, default, Directory.EnumerateFileSystemEntries(target).Count());
+        }
+
+        var info = new FileInfo(target);
+        return new MovedItem(source, target, false, info.LastWriteTimeUtc, info.Length);
+    }
+
     private static void MoveIntoDestination(List<BundleEntry> entries, string temporary, string destination, BundleReadOptions options)
     {
-        var moved = new List<(string Source, string Target)>();
+        var moved = new List<MovedItem>();
         try
         {
             foreach (var name in entries.Select(entry => entry.Segments[0]).Distinct(StringComparer.Ordinal))
@@ -331,7 +340,9 @@ public static class OtioBundle
                 options.BeforeMove?.Invoke(name);
                 var source = Path.Combine(temporary, name);
                 var target = Path.Combine(destination, name);
-                if (Directory.Exists(source))
+                var isDirectory = Directory.Exists(source);
+                var snapshot = Describe(source, source, isDirectory);
+                if (isDirectory)
                 {
                     Directory.Move(source, target);
                 }
@@ -340,35 +351,53 @@ public static class OtioBundle
                     File.Move(source, target, false);
                 }
 
-                moved.Add((source, target));
+                moved.Add(snapshot with { Target = target });
             }
         }
-        catch
+        catch (Exception error)
         {
+            var leftBehind = new List<string>();
             for (var index = moved.Count - 1; index >= 0; index--)
             {
-                MoveBack(moved[index].Target, moved[index].Source);
+                if (!MoveBack(moved[index]))
+                {
+                    leftBehind.Add(moved[index].Target);
+                }
+            }
+
+            if (leftBehind.Count > 0)
+            {
+                throw new BundleRollbackException($"Extraction failed and {leftBehind.Count} extracted name(s) could not be removed from the destination: {string.Join(", ", leftBehind.Select(EntryNames.Printable))}.", leftBehind, error);
             }
 
             throw;
         }
     }
 
-    private static void MoveBack(string target, string source)
+    private static bool MoveBack(MovedItem item)
     {
         try
         {
-            if (Directory.Exists(target))
+            var current = Describe(item.Target, item.Target, item.IsDirectory);
+            if (current.Written != item.Written || current.Length != item.Length)
             {
-                Directory.Move(target, source);
+                return false;
+            }
+
+            if (item.IsDirectory)
+            {
+                Directory.Move(item.Target, item.Source);
             }
             else
             {
-                File.Move(target, source, false);
+                File.Move(item.Target, item.Source, false);
             }
+
+            return true;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
+            return false;
         }
     }
 
@@ -381,6 +410,11 @@ public static class OtioBundle
         }
 
         using var file = new FileStream(temporary, streamOptions);
+        if (mode is { } exactMode && !OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(file.SafeFileHandle, exactMode);
+        }
+
         using (var archive = new ZipArchive(file, ZipArchiveMode.Create, leaveOpen: true))
         {
             AddBytes(archive, VersionFileName, Encoding.ASCII.GetBytes(Version));

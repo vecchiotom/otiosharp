@@ -110,3 +110,20 @@ public sealed class BundleMediaOutsideRootException : BundleException
     {
     }
 }
+
+/// <summary>Extracting an .otioz archive failed while its names were being moved into the destination, and some of the names already moved could not be taken back. <see cref="Exception.InnerException"/> is the original failure.</summary>
+public sealed class BundleRollbackException : BundleException
+{
+    /// <summary>Creates the exception.</summary>
+    /// <param name="message">The message.</param>
+    /// <param name="leftBehind">The paths in the destination that this call created and could not remove.</param>
+    /// <param name="inner">The original failure.</param>
+    public BundleRollbackException(string message, IReadOnlyList<string> leftBehind, Exception inner)
+        : base(message, inner)
+    {
+        LeftBehind = leftBehind;
+    }
+
+    /// <summary>The paths in the destination that this call created and could not remove.</summary>
+    public IReadOnlyList<string> LeftBehind { get; }
+}

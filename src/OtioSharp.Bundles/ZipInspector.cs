@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
+using System.Text;
 
 namespace OtioSharp.Bundles;
 
@@ -33,10 +34,9 @@ internal static class ZipInspector
         stream.Position = length - tailLength;
         stream.ReadExactly(tail);
         var index = -1;
-        for (var candidate = tailLength - 22; candidate >= 0; candidate--)
+        for (var candidate = tailLength - 4; candidate >= 0; candidate--)
         {
-            if (BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(candidate)) == EndOfCentralDirectory
-                && candidate + 22 + BinaryPrimitives.ReadUInt16LittleEndian(tail.AsSpan(candidate + 20)) <= tailLength)
+            if (BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(candidate)) == EndOfCentralDirectory)
             {
                 index = candidate;
                 break;
@@ -48,12 +48,25 @@ internal static class ZipInspector
             throw new BundleFormatException("Not a zip archive: no end of central directory record.");
         }
 
+        if (index + 22 > tailLength || index + 22 + BinaryPrimitives.ReadUInt16LittleEndian(tail.AsSpan(index + 20)) != tailLength)
+        {
+            throw new BundleFormatException("Not a valid zip archive: the end of central directory record is not at the end of the file.");
+        }
+
+        var diskNumber = BinaryPrimitives.ReadUInt16LittleEndian(tail.AsSpan(index + 4));
+        var directoryDisk = BinaryPrimitives.ReadUInt16LittleEndian(tail.AsSpan(index + 6));
+        var entriesOnDisk = BinaryPrimitives.ReadUInt16LittleEndian(tail.AsSpan(index + 8));
         long entries = BinaryPrimitives.ReadUInt16LittleEndian(tail.AsSpan(index + 10));
         long directorySize = BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(index + 12));
         long directoryOffset = BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(index + 16));
+        if (diskNumber != 0 || directoryDisk != 0 || entriesOnDisk != entries)
+        {
+            throw new BundleFormatException("Not a valid zip archive: multi-disk archives are not supported.");
+        }
+
         if (entries == 0xFFFF || directorySize == 0xFFFFFFFF || directoryOffset == 0xFFFFFFFF)
         {
-            ReadZip64(stream, index, length - tailLength, ref entries, ref directorySize, ref directoryOffset);
+            ReadZip64(stream, index, length - tailLength, ref entries, ref directorySize, ref directoryOffset, (entries == 0xFFFF, directorySize == 0xFFFFFFFF, directoryOffset == 0xFFFFFFFF));
         }
 
         if (entries > limits.MaxEntries)
@@ -64,6 +77,11 @@ internal static class ZipInspector
         if (directorySize > limits.MaxEntries * 2048L + 65536L || directorySize > length)
         {
             throw new BundleLimitException(nameof(BundleLimits.MaxEntries), $"The central directory is {directorySize} bytes, too large for the entry limit.");
+        }
+
+        if (directoryOffset < 0 || directoryOffset > length || directorySize > length - directoryOffset)
+        {
+            throw new BundleFormatException("The central directory is inconsistent.");
         }
 
         stream.Position = 0;
@@ -171,6 +189,7 @@ internal static class ZipInspector
         }
 
         var result = new List<BundleEntry>(entries.Count);
+        CheckNames(entries, limits);
         var keys = new HashSet<string>(entries.Count, StringComparer.Ordinal);
         var keyList = new List<string>(entries.Count);
         var files = new HashSet<string>(StringComparer.Ordinal);
@@ -210,6 +229,32 @@ internal static class ZipInspector
         }
 
         return result;
+    }
+
+    private static void CheckNames(IReadOnlyList<ZipArchiveEntry> entries, BundleLimits limits)
+    {
+        long totalNameBytes = 0;
+        foreach (var entry in entries)
+        {
+            var name = entry.FullName;
+            var bytes = Encoding.UTF8.GetByteCount(name);
+            if (bytes > limits.MaxEntryNameBytes)
+            {
+                throw new BundleLimitException(nameof(BundleLimits.MaxEntryNameBytes), $"An entry name is {bytes} bytes; the limit is {limits.MaxEntryNameBytes}.");
+            }
+
+            totalNameBytes += bytes;
+            if (totalNameBytes > limits.MaxTotalNameBytes)
+            {
+                throw new BundleLimitException(nameof(BundleLimits.MaxTotalNameBytes), $"The entry names total more than {limits.MaxTotalNameBytes} bytes.");
+            }
+
+            var depth = name.AsSpan().Count('/') + 1 - (name.EndsWith('/') ? 1 : 0);
+            if (depth > limits.MaxPathDepth)
+            {
+                throw new BundleLimitException(nameof(BundleLimits.MaxPathDepth), $"An entry name is {depth} levels deep; the limit is {limits.MaxPathDepth}.");
+            }
+        }
     }
 
     private static void CheckFilesAreNotDirectories(List<string> keys, HashSet<string> files)
@@ -310,20 +355,20 @@ internal static class ZipInspector
             : total;
     }
 
-    private static void ReadZip64(Stream stream, int index, long tailStart, ref long entries, ref long directorySize, ref long directoryOffset)
+    private static void ReadZip64(Stream stream, int index, long tailStart, ref long entries, ref long directorySize, ref long directoryOffset, (bool Entries, bool Size, bool Offset) sentinel)
     {
         var locator = tailStart + index - 20;
         if (locator < 0)
         {
-            return;
+            throw new BundleFormatException("Not a valid zip archive: the zip64 locator is missing.");
         }
 
         var header = new byte[20];
         stream.Position = locator;
         stream.ReadExactly(header);
-        if (BinaryPrimitives.ReadUInt32LittleEndian(header) != Zip64Locator)
+        if (BinaryPrimitives.ReadUInt32LittleEndian(header) != Zip64Locator || BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(4)) != 0 || BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(16)) > 1)
         {
-            return;
+            throw new BundleFormatException("Not a valid zip archive: the zip64 locator is missing.");
         }
 
         var offset = BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(8));
@@ -340,9 +385,18 @@ internal static class ZipInspector
             throw new BundleFormatException("Not a valid zip archive: the zip64 record is damaged.");
         }
 
+        var onDisk = BinaryPrimitives.ReadUInt64LittleEndian(record.AsSpan(24));
         var total = BinaryPrimitives.ReadUInt64LittleEndian(record.AsSpan(32));
         var size = BinaryPrimitives.ReadUInt64LittleEndian(record.AsSpan(40));
         var start = BinaryPrimitives.ReadUInt64LittleEndian(record.AsSpan(48));
+        var mismatch = (!sentinel.Entries && total != (ulong)entries)
+            || (!sentinel.Size && size != (ulong)directorySize)
+            || (!sentinel.Offset && start != (ulong)directoryOffset);
+        if (BinaryPrimitives.ReadUInt32LittleEndian(record.AsSpan(16)) != 0 || BinaryPrimitives.ReadUInt32LittleEndian(record.AsSpan(20)) != 0 || onDisk != total || mismatch)
+        {
+            throw new BundleFormatException("Not a valid zip archive: the zip64 record disagrees with the end of central directory record.");
+        }
+
         entries = total > long.MaxValue ? long.MaxValue : (long)total;
         directorySize = size > long.MaxValue ? long.MaxValue : (long)size;
         directoryOffset = start > long.MaxValue ? long.MaxValue : (long)start;

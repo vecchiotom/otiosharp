@@ -77,4 +77,30 @@ public class PlanAndExtractTests
         Assert.Equal([racer], Directory.EnumerateFileSystemEntries(destination));
         Assert.Equal("racer", File.ReadAllText(racer));
     }
+
+    [SkippableFact]
+    public void ARollbackNeverRemovesWhatAnotherWriterPutInPlaceAndIsReported()
+    {
+        using var sandbox = new Sandbox();
+        var bundle = ZipFixture.Save(sandbox, ZipFixture.WithContent(archive => ZipFixture.Add(archive, "media/clip.bin", Encoding.ASCII.GetBytes("data"))));
+        var destination = sandbox.NewDirectory("dest");
+        var content = Path.Combine(destination, "content.otio");
+        var options = new BundleReadOptions
+        {
+            BeforeMove = name =>
+            {
+                if (name == "media")
+                {
+                    File.WriteAllText(Path.Combine(destination, "media"), "racer");
+                    File.Delete(content);
+                    File.WriteAllText(content, "someone else's file, longer than the original");
+                }
+            },
+        };
+        var error = Assert.Throws<BundleRollbackException>(() => OtioBundle.ExtractOtioz(bundle, destination, options));
+        Assert.IsAssignableFrom<IOException>(error.InnerException);
+        Assert.Contains(content, error.LeftBehind);
+        Assert.Equal("someone else's file, longer than the original", File.ReadAllText(content));
+        Assert.Equal("racer", File.ReadAllText(Path.Combine(destination, "media")));
+    }
 }

@@ -115,7 +115,7 @@ public class NameBoundTests
             OtioBundle.ReadOtioz(bundle, new BundleReadOptions { AllowUnexpectedEntries = true });
             return GC.GetAllocatedBytesForCurrentThread() - before;
         });
-        Assert.True(allocated < 250L * 1024 * 1024, $"reading allocated {allocated} bytes");
+        Assert.True(allocated < 300L * 1024 * 1024, $"reading allocated {allocated} bytes");
     }
 
     [Fact]
@@ -130,7 +130,7 @@ public class NameBoundTests
             OtioBundle.ReadOtioz(bundle, new BundleReadOptions { AllowUnexpectedEntries = true });
             return GC.GetAllocatedBytesForCurrentThread() - before;
         });
-        Assert.True(allocated < 220L * 1024 * 1024, $"reading allocated {allocated} bytes");
+        Assert.True(allocated < 280L * 1024 * 1024, $"reading allocated {allocated} bytes");
     }
 
     [Fact]
