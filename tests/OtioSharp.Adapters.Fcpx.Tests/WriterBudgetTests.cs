@@ -3,6 +3,17 @@ using static OtioSharp.Adapters.Fcpx.Tests.TestSupport;
 
 namespace OtioSharp.Adapters.Fcpx.Tests;
 
+public sealed class UnixTheoryAttribute : TheoryAttribute
+{
+    public UnixTheoryAttribute()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Skip = "Unix permissions only.";
+        }
+    }
+}
+
 public class WriterBudgetTests
 {
     private static Timeline UnsortedParentsTimeline(int primaryCount, int connectedCount)
@@ -468,6 +479,43 @@ public class WriterBudgetTests
             Fcpx.WriteFile(NamedClipTimeline("a", 1), fresh);
             Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(fresh));
             Assert.Equal(2, Directory.GetFiles(directory).Length);
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
+
+    [UnixTheory]
+    [InlineData(0x9ED, 0x1ED, false)]
+    [InlineData(0x1FF, 0x1ED, false)]
+    [InlineData(0x5ED, 0x1ED, false)]
+    [InlineData(0x180, 0x180, false)]
+    [InlineData(0x1B4, 0x1A4, false)]
+    [InlineData(0x9ED, 0x180, true)]
+    [InlineData(0x1B6, 0x180, true)]
+    public void WriteFile_masks_the_mode_it_copies_and_never_reads_it_through_a_link(int destinationMode, int expectedMode, bool viaLink)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var directory = TemporaryDirectory();
+        try
+        {
+            var path = Path.Combine(directory, "out.fcpxml");
+            var real = viaLink ? Path.Combine(directory, "real.fcpxml") : path;
+            File.WriteAllText(real, "original");
+            File.SetUnixFileMode(real, (UnixFileMode)destinationMode);
+            if (viaLink)
+            {
+                File.CreateSymbolicLink(path, real);
+            }
+
+            Fcpx.WriteFile(NamedClipTimeline("a", 1), path);
+            Assert.Equal((UnixFileMode)expectedMode, File.GetUnixFileMode(path));
+            Assert.Null(new FileInfo(path).LinkTarget);
         }
         finally
         {

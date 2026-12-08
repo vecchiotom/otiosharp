@@ -100,7 +100,7 @@ public static class Fcpx
         }
     }
 
-    /// <summary>Writes FCPXML to a file as UTF-8 without a byte order mark, through a temporary file in the same directory that replaces the destination when the write completes. Nothing is written when the timeline is refused, and a refused write leaves the destination and the directory unchanged. The destination is replaced, not written through: a symbolic link at the path is replaced by the new file. The new file takes the permissions of the file it replaces, or owner-only (0600) when there was none; on Windows it inherits the permissions of the directory.</summary>
+    /// <summary>Writes FCPXML to a file as UTF-8 without a byte order mark, through a temporary file in the same directory that replaces the destination when the write completes. Nothing is written when the timeline is refused, and a refused write leaves the destination and the directory unchanged. The destination is replaced, not written through: a symbolic link at the path is replaced by the new file. The new file takes the permissions of the file it replaces without the set-user-ID, set-group-ID and sticky bits and without group or other write permission, or owner-only (0600) when there was none or the path is a symbolic link; on Windows it inherits the permissions of the directory.</summary>
     public static void WriteFile(OtioObject root, string path, FcpxWriteOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(path);
@@ -123,7 +123,7 @@ public static class Fcpx
 
                 if (!OperatingSystem.IsWindows())
                 {
-                    File.SetUnixFileMode(temporary, File.Exists(path) ? File.GetUnixFileMode(path) : UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                    File.SetUnixFileMode(temporary, ReplacementMode(path));
                 }
             });
             File.Move(temporary, path, true);
@@ -132,6 +132,21 @@ public static class Fcpx
         {
             File.Delete(temporary);
         }
+    }
+
+    private static UnixFileMode ReplacementMode(string path)
+    {
+        const UnixFileMode OwnerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        const UnixFileMode Ceiling = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+            | UnixFileMode.GroupRead | UnixFileMode.GroupExecute
+            | UnixFileMode.OtherRead | UnixFileMode.OtherExecute;
+        var info = new FileInfo(path);
+        if (OperatingSystem.IsWindows() || info.LinkTarget is not null || !info.Exists)
+        {
+            return OwnerOnly;
+        }
+
+        return File.GetUnixFileMode(path) & Ceiling;
     }
 
     private static FcpxReadOptions Validate(FcpxReadOptions? options)
