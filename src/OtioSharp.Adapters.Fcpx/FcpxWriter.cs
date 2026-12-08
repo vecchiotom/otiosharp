@@ -290,6 +290,7 @@ internal sealed class FcpxWriter
             }
         }
 
+        string? connectedFormatId = null;
         foreach (var child in lanable)
         {
             if (ItemInCompoundClip(child) && !compound)
@@ -316,7 +317,7 @@ internal sealed class FcpxWriter
             }
 
             var start = CanonicalTime(((Item)child).TrimmedRangeInParent?.StartTime ?? throw Unsupported("unsupported-nesting", "An item has no range in its parent."));
-            var formatId = FindOrCreateFormatFrom(track.Duration).Get("id")!;
+            var formatId = connectedFormatId ??= FindOrCreateFormatFrom(track.Duration).Get("id")!;
             var parentElement = SpineOf(spine).Find(this, start, formatId)
                 ?? throw Unsupported("connected-clip-without-parent", "A clip on an upper track starts where the first video track has no clip; FCPXML needs a clip to connect it to.");
             var offset = OffsetBasedOnParent(childElement, parentElement, formatId);
@@ -831,6 +832,7 @@ internal sealed class FcpxWriter
     {
         private readonly List<(XElem Element, RationalTime Offset, RationalTime Total)> candidates = [];
         private bool sorted = true;
+        private FirstCover? firstCover;
 
         internal void Add(FcpxWriter owner, XElem element)
         {
@@ -851,6 +853,7 @@ internal sealed class FcpxWriter
                 sorted &= offset >= last.Offset && total >= last.Total;
             }
 
+            firstCover = null;
             candidates.Add((element, offset, total));
         }
 
@@ -858,15 +861,7 @@ internal sealed class FcpxWriter
         {
             if (!sorted)
             {
-                foreach (var (element, offset, total) in candidates)
-                {
-                    if (!(offset > time) && total > time)
-                    {
-                        return element;
-                    }
-                }
-
-                return null;
+                return (firstCover ??= FirstCover.Build(candidates)).Find(time) is int found ? candidates[found].Element : null;
             }
 
             int low = 0, high = candidates.Count;
@@ -884,6 +879,138 @@ internal sealed class FcpxWriter
             }
 
             return low < candidates.Count && !(candidates[low].Offset > time) ? candidates[low].Element : null;
+        }
+    }
+
+    private sealed class FirstCover
+    {
+        private readonly RationalTime[] points;
+        private readonly int[] best;
+        private readonly int size;
+
+        private FirstCover(RationalTime[] points)
+        {
+            this.points = points;
+            size = 1;
+            while (size < Math.Max(1, points.Length - 1))
+            {
+                size <<= 1;
+            }
+
+            best = new int[2 * size];
+            Array.Fill(best, int.MaxValue);
+        }
+
+        internal static FirstCover Build(List<(XElem Element, RationalTime Offset, RationalTime Total)> candidates)
+        {
+            var all = new List<RationalTime>(candidates.Count * 2);
+            foreach (var (_, offset, total) in candidates)
+            {
+                if (total > offset)
+                {
+                    all.Add(offset);
+                    all.Add(total);
+                }
+            }
+
+            all.Sort(Compare);
+            var distinct = new List<RationalTime>(all.Count);
+            foreach (var point in all)
+            {
+                if (distinct.Count == 0 || Compare(distinct[^1], point) != 0)
+                {
+                    distinct.Add(point);
+                }
+            }
+
+            var cover = new FirstCover([.. distinct]);
+            for (var index = 0; index < candidates.Count; index++)
+            {
+                var (_, offset, total) = candidates[index];
+                if (total > offset)
+                {
+                    cover.Paint(cover.SlotOf(offset), cover.SlotOf(total) - 1, index);
+                }
+            }
+
+            return cover;
+        }
+
+        internal int? Find(RationalTime time)
+        {
+            var slot = LastAtMost(time);
+            if (slot < 0 || slot >= points.Length - 1)
+            {
+                return null;
+            }
+
+            var result = int.MaxValue;
+            for (var node = slot + size; node >= 1; node >>= 1)
+            {
+                result = Math.Min(result, best[node]);
+            }
+
+            return result == int.MaxValue ? null : result;
+        }
+
+        private static int Compare(RationalTime left, RationalTime right) => left > right ? 1 : right > left ? -1 : 0;
+
+        private int SlotOf(RationalTime point)
+        {
+            var low = 0;
+            var high = points.Length - 1;
+            while (low < high)
+            {
+                var middle = (low + high) / 2;
+                if (Compare(points[middle], point) < 0)
+                {
+                    low = middle + 1;
+                }
+                else
+                {
+                    high = middle;
+                }
+            }
+
+            return low;
+        }
+
+        private int LastAtMost(RationalTime time)
+        {
+            var low = 0;
+            var high = points.Length;
+            while (low < high)
+            {
+                var middle = (low + high) / 2;
+                if (Compare(points[middle], time) <= 0)
+                {
+                    low = middle + 1;
+                }
+                else
+                {
+                    high = middle;
+                }
+            }
+
+            return low - 1;
+        }
+
+        private void Paint(int from, int to, int index)
+        {
+            for (int left = from + size, right = to + size + 1; left < right; left >>= 1, right >>= 1)
+            {
+                if ((left & 1) == 1)
+                {
+                    best[left] = Math.Min(best[left], index);
+                    left++;
+                }
+
+                if ((right & 1) == 1)
+                {
+                    right--;
+                    best[right] = Math.Min(best[right], index);
+                }
+            }
         }
     }
 }

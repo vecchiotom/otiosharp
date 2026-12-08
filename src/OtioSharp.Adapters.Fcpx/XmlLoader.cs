@@ -163,6 +163,16 @@ internal static class XmlLoader
         {
             if (reader.NamespaceURI == XmlnsNamespace)
             {
+                if (reader.Value.Length > options.MaxAttributeLength)
+                {
+                    throw new FcpxLimitException("attribute-too-long", $"An attribute value is longer than the limit of {options.MaxAttributeLength} characters.");
+                }
+
+                if (++total > options.MaxAttributes)
+                {
+                    throw new FcpxLimitException("too-many-attributes", $"The document has more than {options.MaxAttributes} attributes.");
+                }
+
                 continue;
             }
 
