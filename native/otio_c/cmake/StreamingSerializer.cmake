@@ -4,10 +4,12 @@ set(OTIOSHARP_PINNED_SERIALIZATION_SHA256
 function(otiosharp_add_streaming_serializer core_target)
   get_filename_component(core_serialization
     "${CMAKE_CURRENT_SOURCE_DIR}/../OpenTimelineIO/src/opentimelineio/serialization.cpp" ABSOLUTE)
-  file(SHA256 "${core_serialization}" actual_sha256)
+  file(READ "${core_serialization}" core_text)
+  string(REPLACE "\r\n" "\n" core_text "${core_text}")
+  string(SHA256 actual_sha256 "${core_text}")
   if(NOT actual_sha256 STREQUAL OTIOSHARP_PINNED_SERIALIZATION_SHA256)
     message(FATAL_ERROR
-      "The OpenTimelineIO serialization.cpp changed (sha256 ${actual_sha256}, pinned "
+      "The OpenTimelineIO serialization.cpp changed (sha256 of its LF-normalized text ${actual_sha256}, pinned "
       "${OTIOSHARP_PINNED_SERIALIZATION_SHA256}). Review native/otio_c/patches/serialization_sink.inc "
       "against it, then update OTIOSHARP_PINNED_SERIALIZATION_SHA256.")
   endif()

@@ -9,12 +9,23 @@ internal sealed unsafe class NativeSink
     private const int Continue = 0;
     private const int Stop = 1;
 
+    [ThreadStatic]
+    private static bool receiving;
+
     private readonly Stream destination;
     private Exception? failure;
 
     private NativeSink(Stream destination)
     {
         this.destination = destination;
+    }
+
+    internal static void ThrowIfReceiving()
+    {
+        if (receiving)
+        {
+            throw new InvalidOperationException("An OtioSharp object cannot be used from the stream that WriteTo or WriteFile is writing to.");
+        }
     }
 
     internal static void Write(OtioObject source, Stream destination, int indent)
@@ -55,6 +66,7 @@ internal sealed unsafe class NativeSink
             return Stop;
         }
 
+        receiving = true;
         try
         {
             sink.destination.Write(new ReadOnlySpan<byte>(data, checked((int)size)));
@@ -64,6 +76,10 @@ internal sealed unsafe class NativeSink
         {
             sink.failure = exception;
             return Stop;
+        }
+        finally
+        {
+            receiving = false;
         }
     }
 }

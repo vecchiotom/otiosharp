@@ -108,4 +108,10 @@ Native binaries are built with stack protector, `_FORTIFY_SOURCE`, full RELRO an
 
 ## Threading
 
-The OpenTimelineIO object graph is not thread-safe. See [Reading and writing](Reading-and-writing#behavior-notes).
+The OpenTimelineIO object graph is not thread-safe, and native calls are serialized by one lock (see [Locking while writing](#locking-while-writing)). See [Reading and writing](Reading-and-writing#behavior-notes).
+
+### Locking while writing
+
+- Every native call, including a write, runs under one process-wide lock. `WriteTo` keeps that lock for the whole write, including each `Stream.Write` of the caller's stream, because the tree must not change while it is serialized. A slow stream (a network or pipe stream) therefore stalls every other OtioSharp call in the process, and a stream that waits for another thread that uses OtioSharp deadlocks. Pass a fast stream, or use `WriteFile`, which holds the lock only while it writes a local temporary file.
+- A stream that calls OtioSharp on the same thread while it is being written to (for example one that edits the object being serialized) is refused: the call throws `InvalidOperationException` and `WriteTo` rethrows it. The guard covers every call that goes through an `OtioObject`; it is a diagnostic for honest mistakes, not a security boundary against code that already runs in your process.
+- When the stream makes the write stop, the native library reports code 3 with the message "the output sink stopped the write"; managed code never shows it, because `WriteTo` rethrows the stream's own exception.

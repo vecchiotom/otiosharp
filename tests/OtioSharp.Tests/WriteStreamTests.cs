@@ -152,6 +152,54 @@ public class WriteStreamTests : IDisposable
     }
 
     [Fact]
+    public void A_write_failing_after_the_first_chunk_leaves_the_destination_and_no_temporary_file()
+    {
+        using var document = Large();
+        var path = Path.Combine(work, "kept.otio");
+        File.WriteAllText(path, "original");
+
+        Assert.Throws<IOException>(() => document.WriteFile(path, 4, stream => new FailAfterStream(1, new IOException("disk full"))));
+
+        Assert.Equal("original", File.ReadAllText(path));
+        Assert.Equal([path], Directory.GetFileSystemEntries(work));
+    }
+
+    [Fact]
+    public void A_stream_that_uses_the_object_being_written_is_refused()
+    {
+        using var document = Large();
+        var stream = new CallbackStream(() => document.ToJson());
+
+        Assert.Throws<InvalidOperationException>(() => document.WriteTo(stream));
+
+        Assert.StartsWith("{", document.ToJson(0));
+    }
+
+    [Fact]
+    public async Task WriteTo_holds_the_native_lock_until_the_stream_returns()
+    {
+        using var document = Large();
+        using var other = Empty();
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var stream = new CallbackStream(() =>
+        {
+            entered.Set();
+            release.Wait();
+        });
+        var writer = Task.Run(() => document.WriteTo(stream));
+        Assert.True(await Task.Run(() => entered.Wait(TimeSpan.FromSeconds(30))));
+
+        var reader = Task.Run(() => other.ToJson());
+
+        var first = await Task.WhenAny(reader, Task.Delay(500));
+        Assert.NotSame(reader, first);
+        release.Set();
+        await reader.WaitAsync(TimeSpan.FromSeconds(30));
+        await writer;
+    }
+
+    [Fact]
     public void A_document_nested_past_the_cap_is_refused_before_the_destination_is_touched()
     {
         using var deep = Chain(OtioReadOptions.MaxSupportedObjectDepth + 1);
@@ -522,6 +570,41 @@ public class WriteStreamTests : IDisposable
             if (Attempts > succeedingWrites)
             {
                 throw failure;
+            }
+        }
+    }
+
+    private sealed class CallbackStream(Action onWrite) : Stream
+    {
+        private int writes;
+
+        public override bool CanRead => false;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => true;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+        public override void Flush()
+        {
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => Write(buffer.AsSpan(offset, count));
+
+        public override void Write(ReadOnlySpan<byte> buffer)
+        {
+            if (writes++ == 0)
+            {
+                onWrite();
             }
         }
     }

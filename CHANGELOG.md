@@ -20,8 +20,9 @@ follow the git tags (`vX.Y.Z-preview.N`).
   `ToJson`. The native library has one new function, `otio_write_stream`, which feeds a callback.
   The OpenTimelineIO serializer is extended at build time by `native/otio_c/patches`, applied to a
   generated translation unit that includes the unmodified submodule file after a SHA-256 check. In a
-  cold process, writing a 50,000-clip timeline (125 MB of JSON) now grows the peak resident set by
-  about 4 MiB instead of about 355 MiB.
+  fresh process, writing a 50,000-clip timeline (125 MB of JSON) with `WriteFile` now grows the peak
+  resident set by about 4 MiB. The baselines are about 355 MiB for `ToJson` plus `File.WriteAllText`
+  in preview.2 and about 236 MiB for the buffered `otio_write_buffer` version of this feature.
 - Wiki pages "Known differences from the Python adapters" and "Errors and exception types".
 - `THIRD-PARTY-NOTICES.txt` at the root of all nine packages: the notices and licence texts of
   OpenTimelineIO (Apache-2.0), Imath (BSD-3-Clause) and RapidJSON (MIT), which the native packages
