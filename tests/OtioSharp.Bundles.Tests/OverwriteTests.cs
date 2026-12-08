@@ -40,9 +40,9 @@ public class OverwriteTests
     [InlineData(UnixFileMode.SetUser | UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.OtherRead, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.OtherRead)]
     [InlineData(UnixFileMode.SetGroup | UnixFileMode.UserRead | UnixFileMode.UserWrite, UnixFileMode.UserRead | UnixFileMode.UserWrite)]
     [InlineData(UnixFileMode.StickyBit | UnixFileMode.UserRead | UnixFileMode.UserWrite, UnixFileMode.UserRead | UnixFileMode.UserWrite)]
-    [InlineData(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.OtherRead | UnixFileMode.OtherWrite, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.OtherRead | UnixFileMode.OtherWrite)]
+    [InlineData(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.OtherRead | UnixFileMode.OtherWrite, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead)]
     [UnsupportedOSPlatform("windows")]
-    public void SpecialBitsAreDroppedAndModesWiderThanTheUmaskAreRestored(UnixFileMode existing, UnixFileMode expected)
+    public void SpecialBitsAndGroupAndOtherWriteAreDropped(UnixFileMode existing, UnixFileMode expected)
     {
         Skip.If(OperatingSystem.IsWindows(), "permission bits are Unix only");
         using var sandbox = new Sandbox();
@@ -77,5 +77,42 @@ public class OverwriteTests
         OtioBundle.WriteOtioz(Fixtures.MixedTimeline(), target, options);
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(victim));
         Assert.Equal("mine", File.ReadAllText(victim));
+    }
+
+    [SkippableTheory]
+    [InlineData(0x1FF, 0x1ED)]
+    [InlineData(0x9ED, 0x1ED)]
+    [InlineData(0x5ED, 0x1ED)]
+    [InlineData(0x1B4, 0x1A4)]
+    [InlineData(0x180, 0x180)]
+    [UnsupportedOSPlatform("windows")]
+    public void TheKeptModeIsAtMostWorldReadableAndNeverGroupOrOtherWritable(int existing, int expected)
+    {
+        Skip.If(OperatingSystem.IsWindows(), "permission bits are Unix only");
+        using var sandbox = new Sandbox();
+        var target = sandbox.Combine("out.otioz");
+        File.WriteAllText(target, "precious");
+        File.SetUnixFileMode(target, (UnixFileMode)existing);
+        OtioBundle.WriteOtioz(Fixtures.MixedTimeline(), target, Fixtures.Options() with { Overwrite = true });
+        Assert.Equal((UnixFileMode)expected, File.GetUnixFileMode(target));
+    }
+
+    [SkippableTheory]
+    [InlineData(0x9ED)]
+    [InlineData(0x1B6)]
+    [UnsupportedOSPlatform("windows")]
+    public void ALinkAtTheDestinationGivesAPrivateModeAndItsTargetIsNotTouched(int targetMode)
+    {
+        Skip.If(OperatingSystem.IsWindows(), "creating links needs privileges on Windows");
+        using var sandbox = new Sandbox();
+        var real = sandbox.Combine("real.bin");
+        File.WriteAllText(real, "precious");
+        File.SetUnixFileMode(real, (UnixFileMode)targetMode);
+        var link = sandbox.Combine("link.otioz");
+        File.CreateSymbolicLink(link, real);
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, OtioBundle.ExistingMode(link, true));
+        Assert.Equal((UnixFileMode)targetMode, File.GetUnixFileMode(real));
+        Assert.Null(OtioBundle.ExistingMode(sandbox.Combine("missing.otioz"), true));
+        Assert.Null(OtioBundle.ExistingMode(real, false));
     }
 }

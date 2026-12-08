@@ -304,17 +304,26 @@ public static class OtioBundle
         }
     }
 
-    private static UnixFileMode? ExistingMode(string destination, bool overwrite)
+    internal static UnixFileMode? ExistingMode(string destination, bool overwrite)
     {
-        if (!overwrite || OperatingSystem.IsWindows() || LinkCheck.IsLink(destination) || !File.Exists(destination))
+        const UnixFileMode Private = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        const UnixFileMode Kept = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+            | UnixFileMode.GroupRead | UnixFileMode.GroupExecute
+            | UnixFileMode.OtherRead | UnixFileMode.OtherExecute;
+        if (!overwrite || OperatingSystem.IsWindows())
         {
             return null;
         }
 
-        const UnixFileMode Permissions = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
-            | UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute
-            | UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute;
-        return File.GetUnixFileMode(destination) & Permissions;
+        try
+        {
+            using var existing = NoFollowFile.OpenRead(destination, null, null, null, out _);
+            return existing is null ? (File.Exists(destination) ? Private : null) : File.GetUnixFileMode(existing.SafeFileHandle) & Kept;
+        }
+        catch (Exception error) when (error is BundleException or IOException or UnauthorizedAccessException)
+        {
+            return Private;
+        }
     }
 
     private sealed record MovedItem(string Source, string Target, bool IsDirectory, DateTime Written, long Length);
