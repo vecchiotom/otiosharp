@@ -36,6 +36,7 @@ internal sealed class FcpxWriter
     private readonly Dictionary<XElem, SpineState> spines = [];
     private int resourceCount;
     private int itemCount;
+    private long work;
 
     internal FcpxWriter(OtioObject input, FcpxWriteOptions options)
     {
@@ -53,6 +54,8 @@ internal sealed class FcpxWriter
 
         eventResource = timelines.Count > 1 ? fcpxml.Add("event", ("name", EventName())) : fcpxml;
     }
+
+    internal long Work => work;
 
     internal string ToXml()
     {
@@ -199,8 +202,18 @@ internal sealed class FcpxWriter
 
     private string NextResourceId() => "r" + (++resourceCount).ToString(CultureInfo.InvariantCulture);
 
+    private void Charge(long units)
+    {
+        work += units;
+        if (work > options.MaxWork)
+        {
+            throw new FcpxLimitException("work-limit-exceeded", $"Writing needs more than the limit of {options.MaxWork} work units.");
+        }
+    }
+
     private void CountItem()
     {
+        Charge(1);
         if (++itemCount > options.MaxItems)
         {
             throw new FcpxLimitException("too-many-items", $"The timeline has more than {options.MaxItems} items.");
@@ -275,9 +288,10 @@ internal sealed class FcpxWriter
 
     private void TrackForSpine(Track track, int laneId, XElem spine, bool compound, int depth)
     {
-        var lanable = new List<Composable>();
-        foreach (var descendant in Descendants(track))
+        var lanable = new List<(Composable Item, RationalTime? Start)>();
+        foreach (var (descendant, start) in DescendantsWithStarts(track))
         {
+            Charge(1);
             switch (descendant)
             {
                 case Transition:
@@ -285,20 +299,20 @@ internal sealed class FcpxWriter
                 case Track nested when nested.Parent is Track:
                     throw Unsupported("unsupported-nesting", "A track is nested inside another track.");
                 case Clip or Gap or Stack:
-                    lanable.Add((Composable)descendant);
+                    lanable.Add(((Composable)descendant, start));
                     break;
             }
         }
 
         string? connectedFormatId = null;
-        foreach (var child in lanable)
+        foreach (var (child, knownStart) in lanable)
         {
             if (ItemInCompoundClip(child) && !compound)
             {
                 continue;
             }
 
-            var childElement = ElementForItem((Item)child, laneId, false, compound, depth)!;
+            var childElement = ElementForItem((Item)child, laneId, false, compound, depth, knownStart)!;
             if (laneId == 0)
             {
                 spine.Append(childElement);
@@ -316,7 +330,7 @@ internal sealed class FcpxWriter
                 throw Unsupported("unsupported-nesting", "A connected clip inside a compound clip is nested more than one level below its track.");
             }
 
-            var start = CanonicalTime(((Item)child).TrimmedRangeInParent?.StartTime ?? throw Unsupported("unsupported-nesting", "An item has no range in its parent."));
+            var start = CanonicalTime(knownStart ?? NativeStart((Item)child, "An item has no range in its parent."));
             var formatId = connectedFormatId ??= FindOrCreateFormatFrom(track.Duration).Get("id")!;
             var parentElement = SpineOf(spine).Find(this, start, formatId)
                 ?? throw Unsupported("connected-clip-without-parent", "A clip on an upper track starts where the first video track has no clip; FCPXML needs a clip to connect it to.");
@@ -331,12 +345,88 @@ internal sealed class FcpxWriter
             ? new RationalTime(ExactTime.SnapToFrame(time.Value), ExactTime.CanonicalNtscRate(ntsc))
             : time;
 
+    private RationalTime NativeStart(Item item, string message)
+    {
+        Charge(item.Parent is Composition composition ? composition.Children.Count + 1 : 1);
+        return (item.TrimmedRangeInParent ?? throw Unsupported("unsupported-nesting", message)).StartTime;
+    }
+
+    private IEnumerable<(OtioObject Item, RationalTime? Start)> DescendantsWithStarts(OtioObject root)
+    {
+        var pending = new Stack<(OtioObject Item, RationalTime? Start)>();
+        foreach (var entry in ChildrenWithStarts(root).AsEnumerable().Reverse())
+        {
+            pending.Push(entry);
+        }
+
+        while (pending.Count > 0)
+        {
+            var next = pending.Pop();
+            yield return next;
+            foreach (var entry in ChildrenWithStarts(next.Item).AsEnumerable().Reverse())
+            {
+                pending.Push(entry);
+            }
+        }
+    }
+
+    internal List<(OtioObject Item, RationalTime? Start)> ChildrenWithStarts(OtioObject parent)
+    {
+        var children = ChildrenOf(parent).ToList();
+        var result = new List<(OtioObject Item, RationalTime? Start)>(children.Count);
+        if (parent is not Track { SourceRange: null } track)
+        {
+            foreach (var child in children)
+            {
+                result.Add((child, null));
+            }
+
+            return result;
+        }
+
+        var durations = new List<RationalTime?>(children.Count);
+        double? rate = null;
+        var uniform = true;
+        foreach (var child in children)
+        {
+            Charge(1);
+            if (child is Item item)
+            {
+                var duration = item.Duration;
+                durations.Add(duration);
+                rate ??= duration.Rate;
+                uniform &= duration.Rate == rate;
+            }
+            else
+            {
+                durations.Add(null);
+                uniform &= child is Transition;
+            }
+        }
+
+        var sum = 0.0;
+        for (var index = 0; index < children.Count; index++)
+        {
+            RationalTime? start = null;
+            if (uniform && durations[index] is { } own)
+            {
+                start = new RationalTime(sum, own.Rate);
+                sum += own.Value;
+            }
+
+            result.Add((children[index], start));
+        }
+
+        return result;
+    }
+
     private bool ItemInCompoundClip(Composable item)
     {
         var stackCount = 0;
         var parent = item.Parent;
         while (parent is not null)
         {
+            Charge(1);
             if (parent is Stack)
             {
                 stackCount++;
@@ -348,7 +438,7 @@ internal sealed class FcpxWriter
         return stackCount > 1;
     }
 
-    private XElem? ElementForItem(Item item, int lane, bool refOnly, bool compound, int depth)
+    private XElem? ElementForItem(Item item, int lane, bool refOnly, bool compound, int depth, RationalTime? knownStart = null)
     {
         CountItem();
         RejectUnsupported(item);
@@ -358,13 +448,13 @@ internal sealed class FcpxWriter
         {
             case Clip clip:
                 var assetId = AddAsset(clip, compound);
-                element = ElementForClip(clip, assetId, duration, lane);
+                element = ElementForClip(clip, assetId, duration, lane, knownStart);
                 break;
             case Gap gap:
-                element = ElementForGap(gap, duration);
+                element = ElementForGap(gap, duration, knownStart);
                 break;
             case Stack stack:
-                element = ElementForStack(stack, duration, refOnly, depth);
+                element = ElementForStack(stack, duration, refOnly, depth, knownStart);
                 break;
             default:
                 return null;
@@ -398,12 +488,12 @@ internal sealed class FcpxWriter
         return element;
     }
 
-    private XElem ElementForClip(Clip item, string assetId, string duration, int lane)
+    private XElem ElementForClip(Clip item, string assetId, string duration, int lane, RationalTime? knownStart)
     {
-        var range = item.TrimmedRangeInParent ?? throw Unsupported("unsupported-nesting", $"The clip '{Text.Truncate(item.Name)}' has no range in a parent.");
+        var rangeStart = knownStart ?? NativeStart(item, $"The clip '{Text.Truncate(item.Name)}' has no range in a parent.");
         var element = new XElem("clip");
         element.Attributes.Add(new KeyValuePair<string, string>("name", item.Name));
-        element.Attributes.Add(new KeyValuePair<string, string>("offset", FromRational(range.StartTime)));
+        element.Attributes.Add(new KeyValuePair<string, string>("offset", FromRational(rangeStart)));
         element.Attributes.Add(new KeyValuePair<string, string>("duration", duration));
         var source = item.SourceRange ?? throw Unsupported("missing-source-range", $"The clip '{Text.Truncate(item.Name)}' has no source range.");
         var start = FromRational(source.StartTime);
@@ -430,18 +520,18 @@ internal sealed class FcpxWriter
         return element;
     }
 
-    private XElem ElementForGap(Gap item, string duration)
+    private XElem ElementForGap(Gap item, string duration, RationalTime? knownStart)
     {
-        var range = item.TrimmedRangeInParent ?? throw Unsupported("unsupported-nesting", "A gap has no range in a parent.");
+        var rangeStart = knownStart ?? NativeStart(item, "A gap has no range in a parent.");
         var element = new XElem("gap");
         element.Attributes.Add(new KeyValuePair<string, string>("name", "Gap"));
         element.Attributes.Add(new KeyValuePair<string, string>("duration", duration));
-        element.Attributes.Add(new KeyValuePair<string, string>("offset", FromRational(range.StartTime)));
+        element.Attributes.Add(new KeyValuePair<string, string>("offset", FromRational(rangeStart)));
         element.Attributes.Add(new KeyValuePair<string, string>("start", "3600s"));
         return element;
     }
 
-    private XElem ElementForStack(Stack item, string duration, bool refOnly, int depth)
+    private XElem ElementForStack(Stack item, string duration, bool refOnly, int depth, RationalTime? knownStart)
     {
         var mediaElement = AddCompoundClip(item, depth);
         var element = new XElem("ref-clip");
@@ -450,8 +540,8 @@ internal sealed class FcpxWriter
         element.Attributes.Add(new KeyValuePair<string, string>("ref", mediaElement.Get("id")!));
         if (!refOnly)
         {
-            var range = item.TrimmedRangeInParent ?? throw Unsupported("unsupported-nesting", "A stack has no range in a parent.");
-            element.Set("offset", FromRational(range.StartTime));
+            var rangeStart = knownStart ?? NativeStart(item, "A stack has no range in a parent.");
+            element.Set("offset", FromRational(rangeStart));
             var source = item.SourceRange ?? throw Unsupported("missing-source-range", $"The stack '{Text.Truncate(item.Name)}' has no source range.");
             element.Set("start", FromRational(source.StartTime));
         }
@@ -861,7 +951,7 @@ internal sealed class FcpxWriter
         {
             if (!sorted)
             {
-                return (firstCover ??= FirstCover.Build(candidates)).Find(time) is int found ? candidates[found].Element : null;
+                return (firstCover ??= FirstCover.Build([.. candidates.Select(candidate => (candidate.Offset, candidate.Total))])).Find(time) is int found ? candidates[found].Element : null;
             }
 
             int low = 0, high = candidates.Count;
@@ -882,7 +972,7 @@ internal sealed class FcpxWriter
         }
     }
 
-    private sealed class FirstCover
+    internal sealed class FirstCover
     {
         private readonly RationalTime[] points;
         private readonly int[] best;
@@ -901,10 +991,10 @@ internal sealed class FcpxWriter
             Array.Fill(best, int.MaxValue);
         }
 
-        internal static FirstCover Build(List<(XElem Element, RationalTime Offset, RationalTime Total)> candidates)
+        internal static FirstCover Build(IReadOnlyList<(RationalTime Offset, RationalTime Total)> candidates)
         {
             var all = new List<RationalTime>(candidates.Count * 2);
-            foreach (var (_, offset, total) in candidates)
+            foreach (var (offset, total) in candidates)
             {
                 if (total > offset)
                 {
@@ -926,7 +1016,7 @@ internal sealed class FcpxWriter
             var cover = new FirstCover([.. distinct]);
             for (var index = 0; index < candidates.Count; index++)
             {
-                var (_, offset, total) = candidates[index];
+                var (offset, total) = candidates[index];
                 if (total > offset)
                 {
                     cover.Paint(cover.SlotOf(offset), cover.SlotOf(total) - 1, index);

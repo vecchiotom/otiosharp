@@ -147,6 +147,8 @@ internal static class XmlLoader
         pending = null;
     }
 
+    private const string DeclaredUriMarker = "\0declared-uri";
+
     private static void ReadAttributes(XmlReader reader, XElem element, FcpxReadOptions options, Dictionary<(string, string), string> names, ref int total)
     {
         if (!reader.HasAttributes)
@@ -173,6 +175,8 @@ internal static class XmlLoader
                     throw new FcpxLimitException("too-many-attributes", $"The document has more than {options.MaxAttributes} attributes.");
                 }
 
+                QualifiedName(reader, options, names);
+                DeclaredUri(reader.Value, options, names);
                 continue;
             }
 
@@ -196,6 +200,27 @@ internal static class XmlLoader
         }
 
         reader.MoveToElement();
+    }
+
+    private static void DeclaredUri(string uri, FcpxReadOptions options, Dictionary<(string, string), string> names)
+    {
+        var key = (DeclaredUriMarker, uri);
+        if (names.ContainsKey(key))
+        {
+            return;
+        }
+
+        if (uri.Length > options.MaxNameLength)
+        {
+            throw new FcpxLimitException("name-too-long", $"A namespace name is longer than the limit of {options.MaxNameLength} characters.");
+        }
+
+        if (names.Count >= options.MaxDistinctNames)
+        {
+            throw new FcpxLimitException("too-many-names", $"The document uses more than {options.MaxDistinctNames} distinct element, attribute and namespace names.");
+        }
+
+        names[key] = uri;
     }
 
     private static string QualifiedName(XmlReader reader, FcpxReadOptions options, Dictionary<(string, string), string> names)

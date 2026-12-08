@@ -24,6 +24,10 @@ catch (OtioException error) when (error.Code == OtioReadOptions.DocumentTooLarge
 
 `OtioSharp.Adapters.Fcpx` treats FCPXML as hostile. DTD processing is off and no resolver is set, so entities, external DTDs and XInclude are never processed; a DOCTYPE with anything beyond its name is refused with `FcpxSecurityException`. `FcpxReadOptions` bounds the input size, element depth, element and attribute counts, string lengths, the number of objects built, the total work (`MaxWork`) and the characters copied for every reference to a shared value (`MaxCopiedChars`), and stream reads stop at the limit. Time values are parsed by hand with checked ranges. Media URLs inside a document are data and are never opened. See [FCPXML adapter](FCPXML-adapter).
 
+### FCPXML writing
+
+`Fcpx.Write` costs time in proportion to the number of items it writes, plus the nesting of compound clips: a stack nested inside stacks is walked again at each level, up to `MaxNesting` (64). A single track whose children all share one frame rate is written in one pass. A track that mixes frame rates, or that has its own source range, makes the writer ask the native library for each item's range in its parent, which costs time in proportion to the item's position in the track. `FcpxWriteOptions.MaxWork` (default 10,000,000, code `work-limit-exceeded`) counts that work and refuses a timeline that would cost more. Measured on one core: 990,000 gaps in one track write in about 8 s (4.95 million work units), and 32 nested compound clips of 300 gaps each in about 9 s (8.0 million units). `MaxItems` (1,000,000) and `MaxWork` together bound the CPU a hostile timeline can cost; neither bounds memory below the size of the output.
+
 ## File bundles
 
 `OtioSharp.Bundles` reads archives that may be hostile.

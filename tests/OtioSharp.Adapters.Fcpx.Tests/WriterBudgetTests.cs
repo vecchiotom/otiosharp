@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Xunit;
 using static OtioSharp.Adapters.Fcpx.Tests.TestSupport;
 
@@ -6,8 +5,6 @@ namespace OtioSharp.Adapters.Fcpx.Tests;
 
 public class WriterBudgetTests
 {
-    private static readonly TimeSpan Generous = TimeSpan.FromSeconds(120);
-
     private static Timeline UnsortedParentsTimeline(int primaryCount, int connectedCount)
     {
         var lower = new Track { Name = "A", Kind = "Video" };
@@ -40,14 +37,115 @@ public class WriterBudgetTests
         return MakeTimeline("t", compound);
     }
 
-    [Fact]
-    public void Connected_clips_over_unsorted_parent_candidates_are_written_in_bounded_time()
+    private static long WorkOf(Timeline timeline)
     {
-        var timeline = UnsortedParentsTimeline(40_000, 50_000);
-        var watch = Stopwatch.StartNew();
-        var xml = Fcpx.Write(timeline);
-        Assert.True(watch.Elapsed < Generous, $"Took {watch.Elapsed}.");
-        Assert.Contains("lane=\"1\"", xml);
+        var writer = new FcpxWriter(timeline, new FcpxWriteOptions { MaxWork = long.MaxValue });
+        writer.ToXml();
+        return writer.Work;
+    }
+
+    [Fact]
+    public void Writing_work_grows_in_proportion_to_the_number_of_items()
+    {
+        var small = WorkOf(UnsortedParentsTimeline(2_500, 3_000));
+        var large = WorkOf(UnsortedParentsTimeline(10_000, 12_000));
+        Assert.True(large <= small * 5, $"Work grew from {small} to {large} for four times the items.");
+    }
+
+    [Fact]
+    public void The_work_limit_stops_a_write_and_is_validated()
+    {
+        var timeline = UnsortedParentsTimeline(500, 500);
+        Assert.Equal("work-limit-exceeded", Assert.Throws<FcpxLimitException>(() => Fcpx.Write(timeline, new FcpxWriteOptions { MaxWork = 100 })).Code);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Fcpx.Write(timeline, new FcpxWriteOptions { MaxWork = 0 }));
+        Assert.Equal(10_000_000L, FcpxWriteOptions.Default.MaxWork);
+    }
+
+    [Fact]
+    public void The_parent_lookup_returns_the_first_covering_candidate_for_random_candidates()
+    {
+        var random = new Random(7);
+        for (var round = 0; round < 200; round++)
+        {
+            var count = random.Next(1, 40);
+            var candidates = new List<(RationalTime Offset, RationalTime Total)>();
+            for (var index = 0; index < count; index++)
+            {
+                var offset = random.Next(0, 30);
+                var length = random.Next(-2, 12);
+                candidates.Add((Frames(offset), Frames(offset + length)));
+            }
+
+            var cover = FcpxWriter.FirstCover.Build(candidates);
+            for (var time = -2; time < 45; time++)
+            {
+                var at = Frames(time);
+                int? expected = null;
+                for (var index = 0; index < candidates.Count && expected is null; index++)
+                {
+                    if (!(candidates[index].Offset > at) && candidates[index].Total > at)
+                    {
+                        expected = index;
+                    }
+                }
+
+                Assert.Equal(expected, cover.Find(at));
+            }
+        }
+    }
+
+    [Fact]
+    public void Cached_child_starts_equal_the_native_range_in_parent_for_random_tracks()
+    {
+        var random = new Random(11);
+        for (var round = 0; round < 150; round++)
+        {
+            var mixedRates = round % 3 == 0;
+            var track = new Track { Name = "T", Kind = "Video" };
+            for (var index = 0; index < random.Next(1, 25); index++)
+            {
+                var rate = mixedRates && random.Next(2) == 0 ? 25.0 : 24.0;
+                switch (random.Next(4))
+                {
+                    case 0:
+                        track.Children.Add(MakeClip("c" + index, "file:///a.mov", 0, random.Next(1, 100), rate));
+                        break;
+                    case 1:
+                        track.Children.Add(new Gap { SourceRange = Range(0, random.Next(1, 100), rate) });
+                        break;
+                    case 2:
+                        if (index > 0)
+                        {
+                            track.Children.Add(new Transition { InOffset = Frames(random.Next(0, 5), rate), OutOffset = Frames(random.Next(0, 5), rate) });
+                        }
+
+                        break;
+                    default:
+                        var inner = new Track { Name = "I", Kind = "Video" };
+                        inner.Children.Add(new Gap { SourceRange = Range(0, random.Next(1, 50), rate) });
+                        var stack = new Stack { Name = "s" };
+                        stack.Children.Add(inner);
+                        track.Children.Add(stack);
+                        break;
+                }
+            }
+
+            var writer = new FcpxWriter(track, FcpxWriteOptions.Default);
+            foreach (var (child, start) in writer.ChildrenWithStarts(track))
+            {
+                if (child is Item item)
+                {
+                    if (start is { } cached)
+                    {
+                        Assert.Equal(item.TrimmedRangeInParent!.Value.StartTime, cached);
+                    }
+                    else
+                    {
+                        Assert.True(mixedRates);
+                    }
+                }
+            }
+        }
     }
 
     [Fact]
@@ -62,9 +160,10 @@ public class WriterBudgetTests
     [Fact]
     public void Namespace_declarations_count_toward_the_attribute_limit()
     {
-        var declarations = string.Concat(Enumerable.Range(0, 200).Select(index => $"<asset-clip name=\"A\" ref=\"r2\" format=\"r1\" offset=\"{index}s\" duration=\"1s\" xmlns:p{index}=\"urn:{index}\"/>"));
-        var document = Project(declarations, Resources());
-        var failure = Assert.Throws<FcpxLimitException>(() => Fcpx.ReadString(document, new FcpxReadOptions { MaxAttributes = 100, UnsupportedElements = FcpxUnsupportedElements.Drop }));
+        var declarations = string.Join(" ", Enumerable.Range(0, 150).Select(index => $"xmlns:p{index}=\"urn:{index}\""));
+        var document = Minimal().Replace("<fcpxml version=\"1.8\">", "<fcpxml version=\"1.8\" " + declarations + ">");
+        Assert.NotNull(Fcpx.ReadString(Minimal(), new FcpxReadOptions { MaxAttributes = 100 }));
+        var failure = Assert.Throws<FcpxLimitException>(() => Fcpx.ReadString(document, new FcpxReadOptions { MaxAttributes = 100 }));
         Assert.Equal("too-many-attributes", failure.Code);
     }
 
@@ -83,5 +182,14 @@ public class WriterBudgetTests
         var document = Project("<asset-clip name=\"A\" ref=\"r2\" format=\"r3\" offset=\"900000000000s\" duration=\"2s\"/>", resources);
         var failure = Assert.Throws<FcpxLimitException>(() => Fcpx.ReadString(document, new FcpxReadOptions { ExactRates = true }));
         Assert.Equal("number-out-of-range", failure.Code);
+    }
+
+    [Fact]
+    public void Namespace_prefixes_and_uris_count_toward_the_distinct_name_limit()
+    {
+        var declarations = string.Concat(Enumerable.Range(0, 150).Select(index => $"<asset-clip name=\"A\" ref=\"r2\" format=\"r1\" offset=\"{index}s\" duration=\"1s\" xmlns:p{index}=\"urn:{index}\"/>"));
+        var document = Project(declarations, Resources());
+        var failure = Assert.Throws<FcpxLimitException>(() => Fcpx.ReadString(document, new FcpxReadOptions { MaxDistinctNames = 100 }));
+        Assert.Equal("too-many-names", failure.Code);
     }
 }

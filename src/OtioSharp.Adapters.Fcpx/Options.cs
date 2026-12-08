@@ -132,9 +132,12 @@ public sealed record FcpxWriteOptions
     /// <summary>The largest magnitude of a time value written, in frames and in seconds. Default 1,000,000,000,000. Exceeding it throws <see cref="FcpxLimitException"/> with code <c>number-out-of-range</c>. Must be positive, otherwise the write throws <see cref="ArgumentOutOfRangeException"/>.</summary>
     public long MaxFrames { get; init; } = 1_000_000_000_000L;
 
+    /// <summary>The total work allowed for one write, counted in written items, descendants visited, parent-chain steps and the cost of every range looked up natively. Stops a timeline that is cheap to build but costly to write. Default 10,000,000. Exceeding it throws <see cref="FcpxLimitException"/> with code <c>work-limit-exceeded</c>. Must be positive, otherwise the write throws <see cref="ArgumentOutOfRangeException"/>.</summary>
+    public long MaxWork { get; init; } = 10_000_000;
+
     internal void Validate()
     {
-        if (MaxItems <= 0 || MaxNesting <= 0 || MaxStringLength <= 0 || MaxFrames <= 0)
+        if (MaxItems <= 0 || MaxWork <= 0 || MaxNesting <= 0 || MaxStringLength <= 0 || MaxFrames <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(MaxItems), "Every limit must be positive.");
         }
