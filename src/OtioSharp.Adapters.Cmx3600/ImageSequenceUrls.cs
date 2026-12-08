@@ -3,9 +3,10 @@ namespace OtioSharp.Adapters.Cmx3600;
 
 internal static class ImageSequenceUrls
 {
-    internal static string ForClip(Clip clip)
+    internal static string ForClip(Clip clip) => ForClip(clip, (ImageSequenceReference)clip.MediaReference!);
+
+    internal static string ForClip(Clip clip, ImageSequenceReference reference)
     {
-        var reference = (ImageSequenceReference)clip.MediaReference!;
         var range = Items.TrimmedRange(clip);
         var start = FrameForTime(reference, range.StartTime);
         var end = FrameForTime(reference, range.EndTimeInclusive);
@@ -69,6 +70,87 @@ internal static class Items
             current = parent;
         }
 
+        return new TimeRange(start, range.Duration);
+    }
+}
+
+internal sealed class RecordRanges
+{
+    private const int MaxDistinctRates = 16;
+
+    private readonly RationalTime[] offsets;
+    private readonly Track track;
+    private (RationalTime TrimmedStart, RationalTime StartInParent)? trackStart;
+
+    private RecordRanges(RationalTime[] offsets, Track track)
+    {
+        this.offsets = offsets;
+        this.track = track;
+    }
+
+    internal static RecordRanges? TryCreate(Stack stack, Track track)
+    {
+        if (track.Parent?.IsSameObject(stack) != true)
+        {
+            return null;
+        }
+
+        var children = track.Children;
+        var durations = new RationalTime?[children.Count];
+        var running = new Dictionary<double, RationalTime>();
+        for (var index = 0; index < children.Count; index++)
+        {
+            using var child = children[index];
+            if (child is Transition)
+            {
+                continue;
+            }
+
+            if (child is not Item item)
+            {
+                return null;
+            }
+
+            var duration = item.Duration;
+            durations[index] = duration;
+            if (!running.ContainsKey(duration.Rate))
+            {
+                if (running.Count >= MaxDistinctRates)
+                {
+                    return null;
+                }
+
+                running[duration.Rate] = new RationalTime(0, duration.Rate);
+            }
+        }
+
+        var rates = running.Keys.ToArray();
+        var offsets = new RationalTime[children.Count];
+        for (var index = 0; index < children.Count; index++)
+        {
+            if (durations[index] is not { } duration)
+            {
+                offsets[index] = RationalTime.Zero;
+                continue;
+            }
+
+            offsets[index] = running[duration.Rate];
+            foreach (var rate in rates)
+            {
+                running[rate] = running[rate] + duration;
+            }
+        }
+
+        return new RecordRanges(offsets, track);
+    }
+
+    internal TimeRange Of(Item item, int index)
+    {
+        var range = Items.TrimmedRange(item);
+        var start = range.StartTime;
+        start = start - range.StartTime + offsets[index];
+        trackStart ??= (Items.TrimmedRange(track).StartTime, track.RangeInParent.StartTime);
+        start = start - trackStart.Value.TrimmedStart + trackStart.Value.StartInParent;
         return new TimeRange(start, range.Duration);
     }
 }

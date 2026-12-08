@@ -9,24 +9,23 @@ internal static class PyCompat
 {
     private static readonly char[] LineBreaks = ['\n', '\r', '\v', '\f', '\u001c', '\u001d', '\u001e', '\u0085', '\u2028', '\u2029'];
 
-    internal static List<string> SplitLines(string text)
+    internal static List<string> SplitLines(string text) => EnumerateLines(text).ToList();
+
+    internal static IEnumerable<string> EnumerateLines(string text)
     {
-        var lines = new List<string>();
         var start = 0;
         while (start < text.Length)
         {
             var end = text.IndexOfAny(LineBreaks, start);
             if (end < 0)
             {
-                lines.Add(text[start..]);
-                break;
+                yield return text[start..];
+                yield break;
             }
 
-            lines.Add(text[start..end]);
+            yield return text[start..end];
             start = text[end] == '\r' && end + 1 < text.Length && text[end + 1] == '\n' ? end + 2 : end + 1;
         }
-
-        return lines;
     }
 
     internal static string Basename(string path) => path[(path.LastIndexOf('/') + 1)..];

@@ -34,9 +34,9 @@ All derive from `EdlException`.
 
 | Type | When |
 | --- | --- |
-| `EdlParseException` | The EDL text is malformed or inconsistent, or exceeds `MaxBytes` or `MaxEvents`. Also raised when a stream or reader you pass in fails with an `IOException`, is disposed, or cannot be read; the original exception is the inner exception. |
+| `EdlParseException` | The EDL text is malformed or inconsistent, or exceeds a read limit (`MaxBytes`, `MaxEvents`, `MaxCommentLines`, `MaxCommentLinesPerEvent`, `MaxMarkers`, `MaxMarkersPerEvent`, `MaxObjects` or the line length), or is not valid text (`EdlLimit.InvalidText`). `EdlParseException.Limit` says which. Also raised when a stream or reader you pass in fails with an `IOException`, is disposed, or cannot be read; the original exception is the inner exception. |
 | `EdlTimecodeException` | A timecode or frame number is invalid at the rate in use. |
-| `EdlNotSupportedException` | The timeline or options cannot be written as an EDL. |
+| `EdlNotSupportedException` | The timeline or options cannot be written as an EDL, or the track to write has more than `Cmx3600WriteOptions.MaxEvents` children, or more than `MaxFallbackChildren` children that need a slow position lookup (more than 16 distinct rates). |
 
 ## FCPXML
 

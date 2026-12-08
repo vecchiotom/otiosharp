@@ -40,6 +40,8 @@ Other differences: input larger than `MaxBytes` raises `input-too-large`; the XM
 | Writing a clip without a source range raises. | `EdlNotSupportedException` | Set `SourceRange` on every clip. |
 | Writing refuses line breaks and control characters in any value. Tabs are allowed, except in reel names. | `EdlNotSupportedException` | Clean the name or comment. |
 | Reading refuses input over `Cmx3600ReadOptions.MaxBytes` (64 MiB) and more than `MaxEvents` (1,000,000) events. | `EdlParseException` | Raise the limit for a trusted file, or split the EDL. |
+| Reading also refuses more comment lines, locators, markers and work than the other read limits allow (see the EDL page). | `EdlParseException` | Raise the matching option for a trusted file. |
+| Reading refuses bytes that are not valid text. Upstream 0.18.1 decodes strictly as UTF-8 too, but fails on a byte order mark and on UTF-16 or UTF-32 files; this port skips a UTF-8 byte order mark and reads UTF-16 and UTF-32 files that start with one. | `EdlParseException` (`EdlLimit.InvalidText`) | Set `InvalidBytes` to `Replace` to read with U+FFFD in place of invalid bytes. |
 | Overlapping or disagreeing record timecode raises. | `EdlParseException` | Set `IgnoreTimecodeMismatch` to repair it. |
 | An invalid timecode or frame number at the rate in use raises, where upstream raises a Python `ValueError`. | `EdlTimecodeException` | Pass the right `Cmx3600ReadOptions.Rate`. |
 

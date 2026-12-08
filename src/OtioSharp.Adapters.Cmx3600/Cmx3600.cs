@@ -1,4 +1,5 @@
 // Derived from the OpenTimelineIO cmx_3600 adapter, Copyright Contributors to the OpenTimelineIO project, Apache-2.0.
+using System.Runtime.Versioning;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -7,12 +8,12 @@ namespace OtioSharp.Adapters.Cmx3600;
 /// <summary>Reads and writes CMX 3600 edit decision lists as OtioSharp timelines. A port of the OpenTimelineIO cmx_3600 adapter.</summary>
 public static class Cmx3600
 {
-    /// <summary>Reads EDL text. An <see cref="EdlParseException"/>, <see cref="EdlTimecodeException"/> or <see cref="OtioException"/> is thrown when the text cannot be read; nothing is skipped silently. Text larger than <see cref="Cmx3600ReadOptions.MaxBytes"/> is refused before it is split.</summary>
+    /// <summary>Reads EDL text. An <see cref="EdlParseException"/>, <see cref="EdlTimecodeException"/> or <see cref="OtioException"/> is thrown when the text cannot be read or exceeds a read limit (see <see cref="EdlParseException.Limit"/>). Text larger than <see cref="Cmx3600ReadOptions.MaxBytes"/> is refused before it is split.</summary>
     public static Timeline ReadString(string edl, Cmx3600ReadOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(edl);
         var effective = Validate(options);
-        if ((long)edl.Length * 3 > effective.MaxBytes && Encoding.UTF8.GetByteCount(edl) > effective.MaxBytes)
+        if (ByteCount(edl, effective) > effective.MaxBytes)
         {
             throw TooLarge(effective);
         }
@@ -20,7 +21,7 @@ public static class Cmx3600
         return Parse(edl, effective);
     }
 
-    /// <summary>Reads an EDL file, decoded as UTF-8 (a byte order mark selects the matching encoding). The size is checked against <see cref="Cmx3600ReadOptions.MaxBytes"/> while reading, never loading more than the limit.</summary>
+    /// <summary>Reads an EDL file, decoded as UTF-8 (a byte order mark selects the matching encoding; invalid bytes are refused unless <see cref="Cmx3600ReadOptions.InvalidBytes"/> says otherwise). The size is checked against <see cref="Cmx3600ReadOptions.MaxBytes"/> while reading, never loading more than the limit.</summary>
     public static Timeline ReadFile(string path, Cmx3600ReadOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(path);
@@ -46,9 +47,60 @@ public static class Cmx3600
             buffer.Write(chunk, 0, read);
         }
 
-        using var reader = new StreamReader(new MemoryStream(buffer.GetBuffer(), 0, (int)buffer.Length), Encoding.UTF8, true);
-        return Parse(reader.ReadToEnd(), effective);
+        return Parse(Decode(buffer.GetBuffer(), (int)buffer.Length, effective), effective);
     }
+
+    private static long ByteCount(string text, Cmx3600ReadOptions options)
+    {
+        try
+        {
+            return new UTF8Encoding(false, options.InvalidBytes == EdlInvalidBytes.Refuse).GetByteCount(text);
+        }
+        catch (EncoderFallbackException error)
+        {
+            throw InvalidText(error);
+        }
+    }
+
+    private static string Decode(byte[] bytes, int length, Cmx3600ReadOptions options)
+    {
+        var strict = options.InvalidBytes == EdlInvalidBytes.Refuse;
+        var skip = 0;
+        Encoding encoding;
+        if (length >= 4 && bytes[0] == 0xFF && bytes[1] == 0xFE && bytes[2] == 0 && bytes[3] == 0)
+        {
+            (encoding, skip) = (new UTF32Encoding(false, false, strict), 4);
+        }
+        else if (length >= 4 && bytes[0] == 0 && bytes[1] == 0 && bytes[2] == 0xFE && bytes[3] == 0xFF)
+        {
+            (encoding, skip) = (new UTF32Encoding(true, false, strict), 4);
+        }
+        else if (length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
+        {
+            (encoding, skip) = (new UnicodeEncoding(false, false, strict), 2);
+        }
+        else if (length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
+        {
+            (encoding, skip) = (new UnicodeEncoding(true, false, strict), 2);
+        }
+        else
+        {
+            skip = length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF ? 3 : 0;
+            encoding = new UTF8Encoding(false, strict);
+        }
+
+        try
+        {
+            return encoding.GetString(bytes, skip, length - skip);
+        }
+        catch (DecoderFallbackException error)
+        {
+            throw InvalidText(error);
+        }
+    }
+
+    private static EdlParseException InvalidText(Exception error) =>
+        new("The EDL is not valid text: " + error.Message + " Set Cmx3600ReadOptions.InvalidBytes to Replace to read it anyway.", EdlLimit.InvalidText, error);
 
     /// <summary>Reads EDL text from a reader, refusing more than <see cref="Cmx3600ReadOptions.MaxBytes"/> characters.</summary>
     public static Timeline Read(TextReader reader, Cmx3600ReadOptions? options = null)
@@ -89,7 +141,20 @@ public static class Cmx3600
             throw new ArgumentOutOfRangeException(nameof(options), effective.MaxEvents, "MaxEvents must be positive.");
         }
 
+        RequirePositive(effective.MaxCommentLines, nameof(effective.MaxCommentLines), options);
+        RequirePositive(effective.MaxCommentLinesPerEvent, nameof(effective.MaxCommentLinesPerEvent), options);
+        RequirePositive(effective.MaxMarkers, nameof(effective.MaxMarkers), options);
+        RequirePositive(effective.MaxMarkersPerEvent, nameof(effective.MaxMarkersPerEvent), options);
+        RequirePositive(effective.MaxObjects, nameof(effective.MaxObjects), options);
         return effective;
+    }
+
+    private static void RequirePositive(long value, string name, Cmx3600ReadOptions? options)
+    {
+        if (value <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), value, name + " must be positive.");
+        }
     }
 
     private static int ReadChunk(Func<int> read)
@@ -105,13 +170,13 @@ public static class Cmx3600
     }
 
     private static EdlParseException TooLarge(Cmx3600ReadOptions options) =>
-        new($"The EDL is larger than the limit of {options.MaxBytes} bytes.");
+        new($"The EDL is larger than the limit of {options.MaxBytes} bytes.", EdlLimit.MaxBytes);
 
     private static Timeline Parse(string edl, Cmx3600ReadOptions options)
     {
         try
         {
-            return new EdlParser(edl, options.Rate, options.IgnoreTimecodeMismatch, options.MaxEvents).Timeline;
+            return new EdlParser(edl, options).Timeline;
         }
         catch (RegexMatchTimeoutException error)
         {
@@ -134,6 +199,16 @@ public static class Cmx3600
             throw new ArgumentOutOfRangeException(nameof(options), rate, "The rate must be finite.");
         }
 
+        if (effective.MaxEvents <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), effective.MaxEvents, "MaxEvents must be positive.");
+        }
+
+        if (effective.MaxFallbackChildren <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), effective.MaxFallbackChildren, "MaxFallbackChildren must be positive.");
+        }
+
         var copy = (Timeline)timeline.Clone();
         try
         {
@@ -149,10 +224,52 @@ public static class Cmx3600
         }
     }
 
-    /// <summary>Writes the timeline as EDL text to a file, encoded as UTF-8 without a byte order mark.</summary>
+    /// <summary>Writes the timeline as EDL text to a file, encoded as UTF-8 without a byte order mark, through a temporary file in the same directory that replaces the destination when the write completes. The whole text is rendered first, so a refused write leaves the destination and the directory unchanged. The destination is replaced, not written through: a symbolic link at the path is replaced by the new file and its target is left alone. The new file takes the permissions of the file it replaces without the set-user-ID, set-group-ID and sticky bits and without group or other write permission, or owner-only (0600) when there was none or the path is a symbolic link; on Windows it inherits the permissions of the directory. An <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/> is thrown when the destination cannot be replaced, for example when it is a directory or is locked, and the original is then left as it was.</summary>
     public static void WriteFile(Timeline timeline, string path, Cmx3600WriteOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(path);
-        File.WriteAllText(path, Write(timeline, options), new UTF8Encoding(false));
+        var text = Write(timeline, options);
+        var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        var temporary = Path.Combine(directory, "." + Guid.NewGuid().ToString("N")[..8] + ".tmp");
+        try
+        {
+            var create = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+            if (!OperatingSystem.IsWindows())
+            {
+                create.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            }
+
+            using (var stream = new StreamWriter(temporary, new UTF8Encoding(false), create))
+            {
+                stream.Write(text);
+            }
+
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(temporary, ReplacementMode(path));
+            }
+
+            File.Move(temporary, path, true);
+        }
+        finally
+        {
+            File.Delete(temporary);
+        }
+    }
+
+    [UnsupportedOSPlatform("windows")]
+    private static UnixFileMode ReplacementMode(string path)
+    {
+        const UnixFileMode OwnerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        const UnixFileMode Ceiling = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
+            | UnixFileMode.GroupRead | UnixFileMode.GroupExecute
+            | UnixFileMode.OtherRead | UnixFileMode.OtherExecute;
+        var info = new FileInfo(path);
+        if (info.LinkTarget is not null || !info.Exists)
+        {
+            return OwnerOnly;
+        }
+
+        return File.GetUnixFileMode(path) & Ceiling;
     }
 }
