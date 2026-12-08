@@ -119,8 +119,8 @@ public abstract class OtioObject : SafeHandle
         return TakeString(NativeMethods.WriteString(pin.Handle, ClampIndent(indent), &error), error);
     }
 
-    /// <summary>Serializes the object to OTIO JSON as UTF-8 bytes (no byte order mark) and writes it to the stream in bounded chunks, so no managed copy of the whole document exists. The bytes are identical to the UTF-8 encoding of <see cref="ToJson(int)"/>. The stream is not flushed or closed. A document that cannot be serialized is refused before anything is written.</summary>
-    public unsafe void WriteTo(Stream destination, int indent = 4)
+    /// <summary>Serializes the object to OTIO JSON as UTF-8 bytes (no byte order mark) and streams it to the stream in chunks of at most 64 KiB, so neither a managed nor a native copy of the whole document exists. The bytes are identical to the UTF-8 encoding of <see cref="ToJson(int)"/>. The stream is not flushed or closed. A document that exceeds the write limits is refused before anything is written. The native library is locked against every other OtioSharp call in the process for the whole write, so use a fast stream, never call OtioSharp from the stream (that throws <see cref="InvalidOperationException"/>), and do not wait on another thread that uses OtioSharp from inside it; prefer <see cref="WriteFile(string, int)"/> for a slow destination. If the stream throws, the write stops and the same exception is rethrown; bytes already handed to the stream stay there.</summary>
+    public void WriteTo(Stream destination, int indent = 4)
     {
         ArgumentNullException.ThrowIfNull(destination);
         if (!destination.CanWrite)
@@ -128,17 +128,15 @@ public abstract class OtioObject : SafeHandle
             throw new ArgumentException("The stream does not support writing.", nameof(destination));
         }
 
-        using var buffer = SerializeToBuffer(indent);
-        buffer.CopyTo(destination);
+        NativeSink.Write(this, destination, ClampIndent(indent));
     }
 
-    /// <summary>Serializes the object to OTIO JSON and writes it to the file as UTF-8 (no byte order mark), identical to the UTF-8 encoding of <see cref="ToJson(int)"/>, without a managed copy of the whole document. The document is serialized before the destination is touched, written to a temporary file in the destination folder and moved over the destination, so a failure leaves any existing file unchanged. A symbolic link at the path is replaced, not followed, and on Unix the new file is created owner-only (0600) and takes the permissions of the regular file it replaces without set-user-ID, set-group-ID, sticky or group and other write bits, or stays 0600 when there is none or the path is a link.</summary>
+    /// <summary>Serializes the object to OTIO JSON and writes it to the file as UTF-8 (no byte order mark), identical to the UTF-8 encoding of <see cref="ToJson(int)"/>, without a managed or native copy of the whole document. The bytes are streamed to a temporary file in the destination folder, which is flushed and moved over the destination only when the whole document was written, so a refusal or a failure (including a full disk) leaves any existing file unchanged. The native library is locked against other OtioSharp calls while the temporary file is written, which is local disk I/O only. A symbolic link at the path is replaced, not followed, and on Unix the new file is created owner-only (0600) and takes the permissions of the regular file it replaces without set-user-ID, set-group-ID, sticky or group and other write bits, or stays 0600 when there is none or the path is a link.</summary>
     public void WriteFile(string path, int indent = 4) => WriteFile(path, indent, null);
 
     internal void WriteFile(string path, int indent, Func<Stream, Stream>? wrap, string? temporaryName = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
-        using var buffer = SerializeToBuffer(indent);
         var fullPath = Path.GetFullPath(path);
         var directory = Path.GetDirectoryName(fullPath) ?? throw new ArgumentException("The path has no directory.", nameof(path));
         var temporary = Path.Combine(directory, temporaryName ?? $".{Guid.NewGuid():N}.tmp");
@@ -154,7 +152,7 @@ public abstract class OtioObject : SafeHandle
             using (var stream = new FileStream(temporary, create))
             {
                 created = true;
-                buffer.CopyTo(wrap?.Invoke(stream) ?? stream);
+                NativeSink.Write(this, wrap?.Invoke(stream) ?? stream, ClampIndent(indent));
                 stream.Flush(true);
             }
 
@@ -189,19 +187,6 @@ public abstract class OtioObject : SafeHandle
         }
 
         return File.GetUnixFileMode(path) & Ceiling;
-    }
-
-    private unsafe NativeBuffer SerializeToBuffer(int indent)
-    {
-        using var pin = Pin();
-        NativeError error = default;
-        var handle = NativeMethods.WriteBuffer(pin.Handle, ClampIndent(indent), &error);
-        if (handle == IntPtr.Zero)
-        {
-            throw new OtioException(error.Code, error.GetMessage());
-        }
-
-        return new NativeBuffer(handle);
     }
 
     /// <summary>Serializes the object, downgrading each named schema to the given version. A name that is not a registered schema (for example the upstream family names Adapter, HookScript, MediaLinker, PluginManifest, SchemaDef and Test) is ignored.</summary>
@@ -269,7 +254,11 @@ public abstract class OtioObject : SafeHandle
 
     private static int ClampIndent(int indent) => Math.Clamp(indent, 0, MaxIndent);
 
-    internal Pinned Pin() => new(this);
+    internal Pinned Pin()
+    {
+        NativeSink.ThrowIfReceiving();
+        return new Pinned(this);
+    }
 
     internal static string TakeString(IntPtr text, NativeError error)
     {

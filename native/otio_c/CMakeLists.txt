@@ -39,11 +39,15 @@ set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
 
 add_subdirectory(../OpenTimelineIO "${CMAKE_BINARY_DIR}/OpenTimelineIO" EXCLUDE_FROM_ALL)
 
+include(cmake/StreamingSerializer.cmake)
+otiosharp_add_streaming_serializer(opentimelineio)
+
 add_library(otiosharp_native SHARED src/otio_c.cpp src/otio_model.cpp)
 target_include_directories(otiosharp_native PUBLIC include)
 target_compile_definitions(otiosharp_native PRIVATE OTIO_C_BUILDING)
 get_filename_component(OTIO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../OpenTimelineIO" ABSOLUTE)
 target_include_directories(otiosharp_native PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/patches"
   "${OTIO_ROOT}/src"
   "${OTIO_ROOT}/src/deps/Imath/src"
   "${OTIO_ROOT}/src/deps/rapidjson/include"

@@ -54,7 +54,7 @@ The 50,000-clip size dominates the Python timing, so the workflow runs it with 6
 
 ## Memory
 
-Peak memory is the growth in resident set size of a fresh process while one operation runs, measured the same way on both sides and including native memory. Before the peak counter is reset, each process warms its runtime for every operation, reads included: Python imports `opentimelineio` and the EDL adapter, and .NET loads the native library and JIT-compiles the code paths, by running all five operations three times on the smallest input. A row can therefore show no measurable growth at small sizes. Each row is a single measurement. BenchmarkDotNet's managed allocation per operation is shown as well and does not include native memory.
+Peak memory is the growth in resident set size of a fresh process while one operation runs, measured the same way on both sides and including native memory. Before the peak counter is reset, each process warms its runtime for every operation, reads included: Python imports `opentimelineio` and the EDL adapter, and .NET loads the native library and JIT-compiles the code paths, by running all five operations three times on the smallest input. A row can therefore show no measurable growth at small sizes. Each row is a single measurement. The write `.otio` row measures `WriteFile`, which streams the document, so its native memory no longer grows with the document size. BenchmarkDotNet's managed allocation per operation is shown as well and does not include native memory.
 
 ## Checks
 

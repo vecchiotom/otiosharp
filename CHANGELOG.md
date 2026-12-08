@@ -14,10 +14,15 @@ follow the git tags (`vX.Y.Z-preview.N`).
 - XML documentation on the whole public API of `OtioSharp`, `OtioSharp.Adapters.Cmx3600`,
   `OtioSharp.Adapters.Fcpx` and `OtioSharp.Bundles`. CS1591 is an error, so every public member is
   documented.
-- `OtioObject.WriteTo(Stream)` and `OtioObject.WriteFile(string)` write the OTIO JSON to a stream in
-  64 KiB chunks or to a file (through a temporary file in the same folder) without a managed copy of
-  the whole document. The bytes equal the UTF-8 encoding of `ToJson`. The native library has four new
-  functions, `otio_write_buffer`, `otio_buffer_data`, `otio_buffer_size` and `otio_buffer_free`.
+- `OtioObject.WriteTo(Stream)` and `OtioObject.WriteFile(string)` stream the OTIO JSON to a stream in
+  chunks of at most 64 KiB or to a file (through a temporary file in the same folder), so neither a
+  managed nor a native copy of the whole document exists. The bytes equal the UTF-8 encoding of
+  `ToJson`. The native library has one new function, `otio_write_stream`, which feeds a callback.
+  The OpenTimelineIO serializer is extended at build time by `native/otio_c/patches`, applied to a
+  generated translation unit that includes the unmodified submodule file after a SHA-256 check. In a
+  fresh process, writing a 50,000-clip timeline (125 MB of JSON) with `WriteFile` now grows the peak
+  resident set by about 4 MiB. The baselines are about 355 MiB for `ToJson` plus `File.WriteAllText`
+  in preview.2 and about 236 MiB for the buffered `otio_write_buffer` version of this feature.
 - Wiki pages "Known differences from the Python adapters" and "Errors and exception types".
 - `THIRD-PARTY-NOTICES.txt` at the root of all nine packages: the notices and licence texts of
   OpenTimelineIO (Apache-2.0), Imath (BSD-3-Clause) and RapidJSON (MIT), which the native packages

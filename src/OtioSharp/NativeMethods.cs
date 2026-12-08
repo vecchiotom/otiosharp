@@ -80,17 +80,8 @@ internal static unsafe partial class NativeMethods
     [LibraryImport(Library, EntryPoint = "otio_write_string")]
     internal static partial IntPtr WriteString(IntPtr handle, int indent, NativeError* error);
 
-    [LibraryImport(Library, EntryPoint = "otio_write_buffer")]
-    internal static partial IntPtr WriteBuffer(IntPtr handle, int indent, NativeError* error);
-
-    [LibraryImport(Library, EntryPoint = "otio_buffer_data")]
-    internal static partial byte* BufferData(IntPtr buffer);
-
-    [LibraryImport(Library, EntryPoint = "otio_buffer_size")]
-    internal static partial long BufferSize(IntPtr buffer);
-
-    [LibraryImport(Library, EntryPoint = "otio_buffer_free")]
-    internal static partial void BufferFree(IntPtr buffer);
+    [LibraryImport(Library, EntryPoint = "otio_write_stream")]
+    internal static partial int WriteStream(IntPtr handle, int indent, delegate* unmanaged[Cdecl]<IntPtr, byte*, long, int> sink, IntPtr context, NativeError* error);
 
     [LibraryImport(Library, EntryPoint = "otio_write_string_downgraded", StringMarshalling = StringMarshalling.Utf8)]
     internal static partial IntPtr WriteStringDowngraded(IntPtr handle, int indent, string manifest, NativeError* error);
