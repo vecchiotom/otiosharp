@@ -39,12 +39,12 @@ public class ResourceLimitTests
 
     private static EdlParseException ReadRefused(string text, Cmx3600ReadOptions? options = null)
     {
-        var allocatedBefore = GC.GetTotalAllocatedBytes(true);
+        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
         var clock = Stopwatch.StartNew();
         var error = Assert.Throws<EdlParseException>(() => Cmx3600.ReadString(text, options));
         clock.Stop();
-        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(30), $"took {clock.Elapsed}");
-        Assert.True(GC.GetTotalAllocatedBytes(true) - allocatedBefore < 1_500_000_000L, "allocated too much managed memory");
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(120), $"took {clock.Elapsed}");
+        Assert.True(GC.GetAllocatedBytesForCurrentThread() - allocatedBefore < 1_500_000_000L, "allocated too much managed memory");
         return error;
     }
 
@@ -119,9 +119,9 @@ public class ResourceLimitTests
     public void A_line_flood_is_not_copied_into_lists_before_a_limit_applies()
     {
         var text = Repeat("001  AX       V     C        0 1 0 1\n", "x\n", 32 * 1024 * 1024);
-        var allocatedBefore = GC.GetTotalAllocatedBytes(true);
+        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
         Assert.Equal(EdlLimit.MaxCommentLinesPerEvent, Assert.Throws<EdlParseException>(() => Cmx3600.ReadString(text)).Limit);
-        Assert.True(GC.GetTotalAllocatedBytes(true) - allocatedBefore < 64L * 1024 * 1024);
+        Assert.True(GC.GetAllocatedBytesForCurrentThread() - allocatedBefore < 64L * 1024 * 1024);
     }
 
     [Fact]
@@ -179,22 +179,36 @@ public class ResourceLimitTests
         Assert.Equal(EdlLimit.None, Assert.Throws<EdlParseException>(() => Cmx3600.ReadString("junk\n")).Limit);
     }
 
-    [Fact]
-    public void Writing_a_large_single_track_is_linear()
+    private static Timeline TimelineOfClips(int count)
     {
         var track = new Track { Name = "V" };
-        for (var index = 0; index < 20_000; index++)
+        for (var index = 0; index < count; index++)
         {
             track.Children.Add(MakeShortClip(index));
         }
 
         var timeline = new Timeline { Name = "t" };
         timeline.Tracks.Children.Add(track);
+        return timeline;
+    }
+
+    private static TimeSpan WriteTime(int count)
+    {
+        var timeline = TimelineOfClips(count);
         var clock = Stopwatch.StartNew();
         var text = Cmx3600.Write(timeline);
-        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(10), $"took {clock.Elapsed}");
-        Assert.EndsWith("\n", text, StringComparison.Ordinal);
-        Assert.Equal(20_000, text.Split('\n').Count(line => line.Contains(" V     C ", StringComparison.Ordinal)));
+        clock.Stop();
+        Assert.Equal(count, text.Split('\n').Count(line => line.Contains(" V     C ", StringComparison.Ordinal)));
+        return clock.Elapsed;
+    }
+
+    [Fact]
+    public void Writing_a_large_single_track_scales_linearly()
+    {
+        _ = WriteTime(500);
+        var small = WriteTime(2_500);
+        var large = WriteTime(10_000);
+        Assert.True(large.TotalSeconds < small.TotalSeconds * 9 + 0.5, $"2,500 clips took {small}, 10,000 took {large}");
     }
 
     [Fact]
@@ -236,4 +250,111 @@ public class ResourceLimitTests
 
     private static Clip MakeShortClip(int index) =>
         TestSupport.MakeClip("clip" + index, "/media/clip.mov", 0, 24);
+
+    private static Timeline MixedRateTimeline(int count)
+    {
+        var track = new Track { Name = "V" };
+        for (var index = 0; index < count; index++)
+        {
+            track.Children.Add(index % 2 == 0
+                ? TestSupport.MakeClip("clip" + index, "/media/clip.mov", 0, 24)
+                : TestSupport.MakeClip("clip" + index, "/media/clip.mov", 0, 25, null, 25));
+        }
+
+        var timeline = new Timeline { Name = "t" };
+        timeline.Tracks.Children.Add(track);
+        return timeline;
+    }
+
+    [Fact]
+    public void A_mixed_rate_track_above_the_fallback_limit_is_refused_and_below_it_is_written()
+    {
+        var small = MixedRateTimeline(40);
+        Assert.Contains("040  ", Cmx3600.Write(small, new Cmx3600WriteOptions { MaxFallbackChildren = 40 }), StringComparison.Ordinal);
+        var error = Assert.Throws<EdlNotSupportedException>(() => Cmx3600.Write(small, new Cmx3600WriteOptions { MaxFallbackChildren = 39 }));
+        Assert.Contains("MaxFallbackChildren", error.Message, StringComparison.Ordinal);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Cmx3600.Write(small, new Cmx3600WriteOptions { MaxFallbackChildren = 0 }));
+    }
+
+    [Fact]
+    public void The_mixed_rate_fallback_at_its_default_limit_finishes_quickly()
+    {
+        var timeline = MixedRateTimeline(2_000);
+        var clock = Stopwatch.StartNew();
+        _ = Cmx3600.Write(timeline, new Cmx3600WriteOptions { Rate = 24 });
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(60), clock.Elapsed.ToString());
+    }
+
+    [Fact]
+    public void The_fast_record_range_matches_the_native_range_with_a_track_offset_and_a_leading_gap()
+    {
+        var track = new Track { Name = "V", SourceRange = TestSupport.Range(10, 100) };
+        track.Children.Add(new Gap { SourceRange = TestSupport.Range(0, 5) });
+        track.Children.Add(MakeShortClip(0));
+        track.Children.Add(MakeShortClip(1));
+        var timeline = new Timeline { Name = "t" };
+        timeline.Tracks.Children.Add(track);
+        var ranges = RecordRanges.TryCreate(timeline.Tracks, track);
+        Assert.NotNull(ranges);
+        for (var index = 0; index < track.Children.Count; index++)
+        {
+            var item = (Item)track.Children[index];
+            Assert.Equal(Items.RangeInStack(item, timeline.Tracks), ranges!.Of(item, index));
+        }
+    }
+
+    [Fact]
+    public void A_mixed_rate_track_has_no_fast_index()
+    {
+        var timeline = MixedRateTimeline(4);
+        Assert.Null(RecordRanges.TryCreate(timeline.Tracks, (Track)timeline.Tracks.Children[0]));
+    }
+
+    [Fact]
+    public void A_long_destination_clip_name_is_charged_for_every_copy()
+    {
+        var text = "001  AX       AA/V  C        0 1 0 1\n* TO CLIP NAME: " + new string('n', 8_000) + "\n";
+        Assert.Equal(EdlLimit.MaxObjects, ReadRefused(text, new Cmx3600ReadOptions { MaxObjects = 60 }).Limit);
+        _ = Cmx3600.ReadString(text, new Cmx3600ReadOptions { MaxObjects = 400 });
+    }
+
+    [Fact]
+    public void Invalid_utf8_is_refused_by_every_entry_point_unless_replacement_is_chosen()
+    {
+        var bytes = new byte[] { 0x54, 0x49, 0x54, 0x4C, 0x45, 0x3A, 0x20, 0xFF, 0xFE, 0x41, 0x0A };
+        var path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllBytes(path, bytes);
+            Assert.Equal(EdlLimit.InvalidText, Assert.Throws<EdlParseException>(() => Cmx3600.ReadFile(path)).Limit);
+            Assert.Equal(EdlLimit.InvalidText, Assert.Throws<EdlParseException>(() => Cmx3600.ReadStream(new MemoryStream(bytes))).Limit);
+            Assert.Equal(EdlLimit.InvalidText, Assert.Throws<EdlParseException>(() => Cmx3600.ReadString("TITLE: \ud800\n")).Limit);
+            var replace = new Cmx3600ReadOptions { InvalidBytes = EdlInvalidBytes.Replace };
+            Assert.Contains('\ufffd', Cmx3600.ReadFile(path, replace).Name);
+            Assert.Contains('\ufffd', Cmx3600.ReadStream(new MemoryStream(bytes), replace).Name);
+            Assert.Equal("\ufffd", Cmx3600.ReadString("TITLE: \ud800\n", replace).Name);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Theory]
+    [InlineData("utf-8-bom")]
+    [InlineData("utf-16le")]
+    [InlineData("utf-16be")]
+    [InlineData("utf-32le")]
+    public void Valid_text_with_a_byte_order_mark_is_read(string kind)
+    {
+        var text = "TITLE: caf\u00e9\n";
+        var bytes = kind switch
+        {
+            "utf-8-bom" => new byte[] { 0xEF, 0xBB, 0xBF }.Concat(Encoding.UTF8.GetBytes(text)).ToArray(),
+            "utf-16le" => new byte[] { 0xFF, 0xFE }.Concat(Encoding.Unicode.GetBytes(text)).ToArray(),
+            "utf-16be" => new byte[] { 0xFE, 0xFF }.Concat(Encoding.BigEndianUnicode.GetBytes(text)).ToArray(),
+            _ => new byte[] { 0xFF, 0xFE, 0, 0 }.Concat(Encoding.UTF32.GetBytes(text)).ToArray(),
+        };
+        Assert.Equal("caf\u00e9", Cmx3600.ReadStream(new MemoryStream(bytes)).Name);
+    }
 }

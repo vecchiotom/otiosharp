@@ -17,6 +17,7 @@ internal sealed class EdlParser
     private readonly bool ignoreTimecodeMismatch;
     private readonly int maxEvents;
     private readonly EdlBudget budget;
+    private readonly OwnedObjects trackWrappers = new();
     private int events;
 
     internal EdlParser(string edl, Cmx3600ReadOptions options)
@@ -33,6 +34,10 @@ internal sealed class EdlParser
         {
             Timeline.Dispose();
             throw;
+        }
+        finally
+        {
+            trackWrappers.Dispose();
         }
     }
 
@@ -58,8 +63,9 @@ internal sealed class EdlParser
             throw new EdlParseException($"The EDL has more than {maxEvents} events.", EdlLimit.MaxEvents);
         }
 
+        using var owned = new OwnedObjects();
         var commentHandler = new CommentHandler(comments, budget);
-        var clipHandler = new ClipHandler(line, commentHandler.Handled, rate, transitionLine, budget);
+        var clipHandler = new ClipHandler(line, commentHandler.Handled, rate, transitionLine, budget, owned);
         var clip = clipHandler.Clip;
         var transition = clipHandler.Transition;
 
@@ -100,7 +106,7 @@ internal sealed class EdlParser
                 if (freeze is not null)
                 {
                     clipUnits += ChargeUnits(1);
-                    clip.Effects.Add(new FreezeFrame());
+                    clip.Effects.Add(owned.Add(new FreezeFrame()));
                     if (clip.Name.EndsWith(" FF", StringComparison.Ordinal))
                     {
                         clip.Name = clip.Name[..^3];
@@ -110,7 +116,7 @@ internal sealed class EdlParser
                 {
                     var speed = ParseSpeed(motion!);
                     clipUnits += ChargeUnits(1);
-                    clip.Effects.Add(new LinearTimeWarp { EffectName = "LinearTimeWarp", TimeScalar = speed / rate });
+                    clip.Effects.Add(owned.Add(new LinearTimeWarp { EffectName = "LinearTimeWarp", TimeScalar = speed / rate }));
                 }
             }
             else if (!ignoreTimecodeMismatch)
@@ -130,10 +136,10 @@ internal sealed class EdlParser
             {
                 budget.ChargeObjects(clipUnits + clipHandler.TransitionUnits);
                 budget.ChargeMarkers(clipHandler.MarkerCount);
-                trackClip = (Clip)clip.Clone();
+                trackClip = owned.Add((Clip)clip.Clone());
                 if (transition is not null)
                 {
-                    trackTransition = (Transition)transition.Clone();
+                    trackTransition = owned.Add((Transition)transition.Clone());
                 }
             }
 
@@ -159,10 +165,10 @@ internal sealed class EdlParser
             if (recordIn > trackEnd && track.Children.Count > 0)
             {
                 budget.ChargeObjects(1);
-                var gap = new Gap
+                var gap = owned.Add(new Gap
                 {
                     SourceRange = new TimeRange(new RationalTime(0, edlRate), recordIn - trackEnd),
-                };
+                });
                 track.Children.Add(gap);
                 Timecodes.ExtendSourceRangeDuration(track, gap.Duration);
             }
@@ -244,8 +250,8 @@ internal sealed class EdlParser
         {
             if (!tracksByName.ContainsKey(trackName))
             {
-                budget.ChargeObjects(2);
-                var track = new Track { Name = trackName, Kind = KindForTrackName(trackName) };
+                budget.ChargeObjects(1L + EdlBudget.Weight(trackName));
+                var track = trackWrappers.Add(new Track { Name = trackName, Kind = KindForTrackName(trackName) });
                 tracksByName[trackName] = track;
                 Timeline.Tracks.Children.Add(track);
             }

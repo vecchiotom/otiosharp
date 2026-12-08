@@ -36,16 +36,16 @@ Console.WriteLine($"{fromEdl.FindClips().Count} clip, {fromEdl.Duration.ToSecond
 | --- | --- |
 | `rate` (read) | `Cmx3600ReadOptions.Rate` (default 24) |
 | `ignore_timecode_mismatch` | `Cmx3600ReadOptions.IgnoreTimecodeMismatch` |
-| (none) | The read limits below: `MaxBytes`, `MaxEvents`, `MaxCommentLines`, `MaxCommentLinesPerEvent`, `MaxMarkers`, `MaxMarkersPerEvent` and `MaxObjects` on `Cmx3600ReadOptions` |
+| (none) | The read limits below: `MaxBytes`, `MaxEvents`, `MaxCommentLines`, `MaxCommentLinesPerEvent`, `MaxMarkers`, `MaxMarkersPerEvent` and `MaxObjects` on `Cmx3600ReadOptions`, and `InvalidBytes` (default `Refuse`) |
 | `rate` (write) | `Cmx3600WriteOptions.Rate` (default: the rate of the first track) |
 | `style` (`avid`, `nucoda`, `premiere`) | `Cmx3600WriteOptions.Style` |
 | `reelname_len` | `Cmx3600WriteOptions.ReelNameLength` (default 8) |
-| (none) | `Cmx3600WriteOptions.MaxEvents` (default 1,000,000) |
+| (none) | `Cmx3600WriteOptions.MaxEvents` (default 1,000,000) and `MaxFallbackChildren` (default 2,000) |
 
 ## Limits and differences from upstream
 
 - Reading refuses input over a limit with `EdlParseException`, and `EdlParseException.Limit` names the limit (`EdlLimit`). Files and streams are read with a bounded buffer, and lines are read one at a time, so a limit that trips stops the read before the rest of the input is touched.
-- Writing refuses a track with more than `Cmx3600WriteOptions.MaxEvents` children with `EdlNotSupportedException`. A track that mixes clips, gaps and transitions of different rates, or holds other children, is also refused above 20,000 children, because each position then needs a walk over the track.
+- Writing refuses a track with more than `Cmx3600WriteOptions.MaxEvents` children with `EdlNotSupportedException`. A track whose clips, gaps and transitions share one rate is written in linear time. A track that mixes rates, or holds other children, needs one walk over the track per event, so it is refused above `MaxFallbackChildren` children (default 2,000, about 0.3 s of work in the worst case).
 - Writing refuses line breaks and control characters in any value. Tabs are allowed, except in reel names.
 - Writing refuses tracks that contain nested compositions, or a transition next to one. The upstream adapter silently drops such children; this port raises `EdlNotSupportedException`.
 
@@ -64,7 +64,9 @@ Every limit applies at the default options and can be raised for trusted input. 
 | `MaxMarkers` | 250,000 | `MaxMarkers` | Markers created in total, copies for every track and every `SPLIT` event included. |
 | `MaxObjects` | 2,000,000 | `MaxObjects` | Work budget: every native object (clip, media reference, gap, transition, track, marker, effect), every metadata dictionary and every metadata entry created, copies included. A name, URL or comment of more than 255 characters counts one more unit per 256 characters. |
 
-An ordinary event costs about 3 units, so the default budget fits about 600,000 single-track events or 200,000 `AA/V` events; raise `MaxObjects` and `MaxEvents` together for an EDL larger than that. At the defaults the read of any input stays below about 1 GB of memory above the input itself and about 10 seconds of CPU, whatever the shape of the input, because the budget is spent before the objects are created.
+The cost depends on the event. A bare event (reel `AX`, no comments) costs about 3 units. An event with a reel and one source comment costs about 10, so the default budget fits about 200,000 single-track events or about 66,000 `AA/V` events. A 5,000-event feature EDL costs about 50,000 units with single-channel cuts and about 330,000 with `AA/V`, CDL and notes on every event, which is about 6 times under the default. Raise `MaxObjects` (and `MaxEvents`) for a larger list.
+
+At the defaults the work is bounded whatever the input, because the budget is spent before the objects are created. Measured with 64 MiB inputs on Linux x64, in one process that also holds the input text (about 190 MB): `AA/V` events refused after 9.6 s at 951 MB peak, `AA/V` events with dissolves 8.1 s at 767 MB, and the heaviest accepted shape (a `SPLIT` pair followed by 8,000-character comment lines, 1.58 million units) read in 6.2 s at 1.27 GB peak. Plan for about 1.3 GB above the input for the worst accepted input; lower `MaxObjects` to shrink that.
 
 ## Errors
 
@@ -72,7 +74,9 @@ An ordinary event costs about 3 units, so the default budget fits about 600,000 
 - `EdlTimecodeException`: a timecode or frame number is invalid at the rate in use.
 - `EdlNotSupportedException`: the timeline or options cannot be written as an EDL.
 
-All derive from `EdlException`. Unreadable structure is refused, with these exceptions that the upstream adapter shares: record timecode is repaired when `IgnoreTimecodeMismatch` is set; a `LOC` line that does not carry a timecode, and a comment line that holds only `*` characters, are dropped; a repeated `FROM CLIP NAME`, `TO CLIP NAME`, `FROM CLIP`, `ASC_SOP`, `ASC_SAT` or `M2` comment keeps the last value; and bytes that are not valid UTF-8 are replaced by U+FFFD when reading a file or stream.
+All derive from `EdlException`. Unreadable structure is refused, with these exceptions that the upstream adapter shares: record timecode is repaired when `IgnoreTimecodeMismatch` is set; a `LOC` line that does not carry a timecode, and a comment line that holds only `*` characters, are dropped; a repeated `FROM CLIP NAME`, `TO CLIP NAME`, `FROM CLIP`, `ASC_SOP`, `ASC_SAT` or `M2` comment keeps the last value; and an unpaired surrogate or invalid byte is refused (see below).
+
+Text that is not valid is refused: a file or stream with bytes that are not valid UTF-8 (or UTF-16 or UTF-32 when a byte order mark selects it), or a string with an unpaired surrogate, throws `EdlParseException` with `EdlLimit.InvalidText`, because replacing the bytes could merge distinct reel or clip names. Python's `open()` decodes strictly as well. Set `Cmx3600ReadOptions.InvalidBytes` to `EdlInvalidBytes.Replace` to read such a file with U+FFFD in place of each invalid sequence.
 
 Differences from upstream are collected in [Known differences from the Python adapters](Known-differences-from-the-Python-adapters#edl-cmx-3600). Every exception is listed in [Errors and exception types](Errors-and-exception-types#edl).
 

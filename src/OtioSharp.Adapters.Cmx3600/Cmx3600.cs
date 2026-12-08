@@ -12,7 +12,7 @@ public static class Cmx3600
     {
         ArgumentNullException.ThrowIfNull(edl);
         var effective = Validate(options);
-        if ((long)edl.Length * 3 > effective.MaxBytes && Encoding.UTF8.GetByteCount(edl) > effective.MaxBytes)
+        if (ByteCount(edl, effective) > effective.MaxBytes)
         {
             throw TooLarge(effective);
         }
@@ -20,7 +20,7 @@ public static class Cmx3600
         return Parse(edl, effective);
     }
 
-    /// <summary>Reads an EDL file, decoded as UTF-8 (a byte order mark selects the matching encoding). The size is checked against <see cref="Cmx3600ReadOptions.MaxBytes"/> while reading, never loading more than the limit.</summary>
+    /// <summary>Reads an EDL file, decoded as UTF-8 (a byte order mark selects the matching encoding; invalid bytes are refused unless <see cref="Cmx3600ReadOptions.InvalidBytes"/> says otherwise). The size is checked against <see cref="Cmx3600ReadOptions.MaxBytes"/> while reading, never loading more than the limit.</summary>
     public static Timeline ReadFile(string path, Cmx3600ReadOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(path);
@@ -46,9 +46,60 @@ public static class Cmx3600
             buffer.Write(chunk, 0, read);
         }
 
-        using var reader = new StreamReader(new MemoryStream(buffer.GetBuffer(), 0, (int)buffer.Length), Encoding.UTF8, true);
-        return Parse(reader.ReadToEnd(), effective);
+        return Parse(Decode(buffer.GetBuffer(), (int)buffer.Length, effective), effective);
     }
+
+    private static long ByteCount(string text, Cmx3600ReadOptions options)
+    {
+        try
+        {
+            return new UTF8Encoding(false, options.InvalidBytes == EdlInvalidBytes.Refuse).GetByteCount(text);
+        }
+        catch (EncoderFallbackException error)
+        {
+            throw InvalidText(error);
+        }
+    }
+
+    private static string Decode(byte[] bytes, int length, Cmx3600ReadOptions options)
+    {
+        var strict = options.InvalidBytes == EdlInvalidBytes.Refuse;
+        var skip = 0;
+        Encoding encoding;
+        if (length >= 4 && bytes[0] == 0xFF && bytes[1] == 0xFE && bytes[2] == 0 && bytes[3] == 0)
+        {
+            (encoding, skip) = (new UTF32Encoding(false, false, strict), 4);
+        }
+        else if (length >= 4 && bytes[0] == 0 && bytes[1] == 0 && bytes[2] == 0xFE && bytes[3] == 0xFF)
+        {
+            (encoding, skip) = (new UTF32Encoding(true, false, strict), 4);
+        }
+        else if (length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
+        {
+            (encoding, skip) = (new UnicodeEncoding(false, false, strict), 2);
+        }
+        else if (length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
+        {
+            (encoding, skip) = (new UnicodeEncoding(true, false, strict), 2);
+        }
+        else
+        {
+            skip = length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF ? 3 : 0;
+            encoding = new UTF8Encoding(false, strict);
+        }
+
+        try
+        {
+            return encoding.GetString(bytes, skip, length - skip);
+        }
+        catch (DecoderFallbackException error)
+        {
+            throw InvalidText(error);
+        }
+    }
+
+    private static EdlParseException InvalidText(Exception error) =>
+        new("The EDL is not valid text: " + error.Message + " Set Cmx3600ReadOptions.InvalidBytes to Replace to read it anyway.", EdlLimit.InvalidText, error);
 
     /// <summary>Reads EDL text from a reader, refusing more than <see cref="Cmx3600ReadOptions.MaxBytes"/> characters.</summary>
     public static Timeline Read(TextReader reader, Cmx3600ReadOptions? options = null)
@@ -150,6 +201,11 @@ public static class Cmx3600
         if (effective.MaxEvents <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(options), effective.MaxEvents, "MaxEvents must be positive.");
+        }
+
+        if (effective.MaxFallbackChildren <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), effective.MaxFallbackChildren, "MaxFallbackChildren must be positive.");
         }
 
         var copy = (Timeline)timeline.Clone();

@@ -64,6 +64,9 @@ public enum EdlLimit
 
     /// <summary>The EDL would create more objects and metadata entries than <see cref="Cmx3600ReadOptions.MaxObjects"/>.</summary>
     MaxObjects = 8,
+
+    /// <summary>The input holds bytes that are not valid UTF-8, or an unpaired surrogate, and <see cref="Cmx3600ReadOptions.InvalidBytes"/> is <see cref="EdlInvalidBytes.Refuse"/>.</summary>
+    InvalidText = 9,
 }
 
 /// <summary>A timecode or frame number in the EDL is invalid for the rate in use (upstream raises ValueError from opentime).</summary>

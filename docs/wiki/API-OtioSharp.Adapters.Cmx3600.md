@@ -8,6 +8,7 @@
 | [`Cmx3600Styles`](#cmx3600styles) | static class | Maps between `Cmx3600Style` and the upstream style names. |
 | [`Cmx3600WriteOptions`](#cmx3600writeoptions) | sealed class | Options for writing an EDL. Names follow the upstream adapter arguments. |
 | [`EdlException`](#edlexception) | abstract class | The base type of every error the CMX 3600 adapter raises for its own reasons. |
+| [`EdlInvalidBytes`](#edlinvalidbytes) | enum | What the reader does with bytes that are not valid text. |
 | [`EdlLimit`](#edllimit) | enum | The read limits of `Cmx3600ReadOptions`, reported by `Limit`. |
 | [`EdlNotSupportedException`](#edlnotsupportedexception) | sealed class | The timeline or the options cannot be expressed as a CMX 3600 EDL (upstream NotSupportedError). |
 | [`EdlParseException`](#edlparseexception) | sealed class | The EDL text is malformed or inconsistent (upstream EDLParseError). |
@@ -24,7 +25,7 @@ Reads and writes CMX 3600 edit decision lists as OtioSharp timelines. A port of 
 ### Methods
 
 - `static Timeline Read(TextReader reader, Cmx3600ReadOptions options = null)` - Reads EDL text from a reader, refusing more than `MaxBytes` characters.
-- `static Timeline ReadFile(string path, Cmx3600ReadOptions options = null)` - Reads an EDL file, decoded as UTF-8 (a byte order mark selects the matching encoding). The size is checked against `MaxBytes` while reading, never loading more than the limit.
+- `static Timeline ReadFile(string path, Cmx3600ReadOptions options = null)` - Reads an EDL file, decoded as UTF-8 (a byte order mark selects the matching encoding; invalid bytes are refused unless `InvalidBytes` says otherwise). The size is checked against `MaxBytes` while reading, never loading more than the limit.
 - `static Timeline ReadStream(Stream stream, Cmx3600ReadOptions options = null)` - Reads EDL text from a stream, decoded as UTF-8, reading at most `MaxBytes` bytes.
 - `static Timeline ReadString(string edl, Cmx3600ReadOptions options = null)` - Reads EDL text. An `EdlParseException`, `EdlTimecodeException` or `OtioException` is thrown when the text cannot be read or exceeds a read limit (see `Limit`). Text larger than `MaxBytes` is refused before it is split.
 - `static string Write(Timeline timeline, Cmx3600WriteOptions options = null)` - Writes the first track of the timeline as EDL text. The timeline passed in is not modified. Every child of `Tracks` must be a `Track`, and the timeline must hold exactly one enabled Video track and at most two enabled Audio tracks; otherwise `EdlNotSupportedException` is thrown. Only the first child of `Tracks` is written, so put the video track first. A null timeline throws `ArgumentNullException`.
@@ -46,6 +47,7 @@ Options for reading an EDL. Names follow the upstream adapter arguments.
 ### Properties
 
 - `bool IgnoreTimecodeMismatch { get; init; }` - When true, record timecode that overlaps or disagrees with the source duration is repaired instead of raising `EdlParseException`.
+- `EdlInvalidBytes InvalidBytes { get; init; }` - What to do with bytes that are not valid UTF-8 (or UTF-16 or UTF-32 when a byte order mark selects them), and with unpaired surrogates in a string. Default `Refuse`.
 - `long MaxBytes { get; init; }` - The largest input accepted, in bytes of UTF-8. Larger input throws `EdlParseException` before it is split into lines. Default 64 MiB.
 - `int MaxCommentLines { get; init; }` - The largest number of comment lines accepted in the whole EDL, counting every line between events (locators included). More comment lines throw `EdlParseException` with `MaxCommentLines`. Default 1,000,000.
 - `int MaxCommentLinesPerEvent { get; init; }` - The largest number of comment lines accepted for one event (the two events of a SPLIT share one group of comments). More comment lines throw `EdlParseException` with `MaxCommentLinesPerEvent`. Locator lines count as comment lines. Default 100,000.
@@ -100,6 +102,7 @@ Options for writing an EDL. Names follow the upstream adapter arguments.
 ### Properties
 
 - `int MaxEvents { get; init; }` - The largest number of children the track to write may hold. More throw `EdlNotSupportedException`. Default 1,000,000.
+- `int MaxFallbackChildren { get; init; }` - The largest number of children of the track to write that may take the slow path, which walks the track once per event. A track takes it when its children mix rates or are not clips, gaps and transitions. More children throw `EdlNotSupportedException`. Default 2,000.
 - `double? Rate { get; init; }` - The frame rate of the timecode written. When null, zero or negative, the rate of the first track's duration is used.
 - `int? ReelNameLength { get; init; }` - The reel name width, truncating and padding names. Null or 0 keeps full names (upstream reelname_len). Default 8.
 - `Cmx3600Style Style { get; init; }` - The comment style. Default `Avid`.
@@ -112,6 +115,20 @@ public abstract class EdlException : Exception
 ```
 
 The base type of every error the CMX 3600 adapter raises for its own reasons.
+
+
+## `EdlInvalidBytes`
+
+```csharp
+public enum EdlInvalidBytes
+```
+
+What the reader does with bytes that are not valid text.
+
+### Values
+
+- `Refuse = 0` - Refuse the input with `EdlParseException` and `InvalidText` (the default).
+- `Replace = 1` - Replace each invalid sequence with U+FFFD. Distinct names can then collapse into one.
 
 
 ## `EdlLimit`
@@ -133,6 +150,7 @@ The read limits of `Cmx3600ReadOptions`, reported by `Limit`.
 - `MaxMarkers = 6` - The EDL would create more markers than `MaxMarkers`.
 - `MaxMarkersPerEvent = 7` - An event has more locator lines than `MaxMarkersPerEvent`.
 - `MaxObjects = 8` - The EDL would create more objects and metadata entries than `MaxObjects`.
+- `InvalidText = 9` - The input holds bytes that are not valid UTF-8, or an unpaired surrogate, and `InvalidBytes` is `Refuse`.
 
 
 ## `EdlNotSupportedException`

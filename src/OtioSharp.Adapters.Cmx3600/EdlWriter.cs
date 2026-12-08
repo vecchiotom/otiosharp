@@ -176,7 +176,6 @@ internal sealed class DissolveEvent : IEdlEvent
 
 internal static class EdlWriter
 {
-    private const int MaxChildrenWithoutIndex = 20_000;
 
     internal static string Write(Timeline input, Cmx3600WriteOptions options)
     {
@@ -227,10 +226,10 @@ internal static class EdlWriter
         AdjustCutPoints(children, rate);
 
         var fastRanges = RecordRanges.TryCreate(stack, track);
-        if (fastRanges is null && children.Count > MaxChildrenWithoutIndex)
+        if (fastRanges is null && children.Count > options.MaxFallbackChildren)
         {
             throw new EdlNotSupportedException(
-                $"A track with more than {MaxChildrenWithoutIndex} children must hold only clips, gaps and transitions that share one rate.");
+                $"A track with more than {options.MaxFallbackChildren} children must hold only clips, gaps and transitions that share one rate (MaxFallbackChildren).");
         }
 
         Func<Item, int, TimeRange> rangeOf = fastRanges is null

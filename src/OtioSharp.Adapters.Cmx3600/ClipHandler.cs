@@ -22,10 +22,12 @@ internal sealed class ClipHandler
     private string sourceTcOut = string.Empty;
 
     private readonly EdlBudget budget;
+    private readonly OwnedObjects owned;
 
-    internal ClipHandler(string line, CommentData commentData, double rate, string? transitionLine, EdlBudget budget)
+    internal ClipHandler(string line, CommentData commentData, double rate, string? transitionLine, EdlBudget budget, OwnedObjects owned)
     {
         this.budget = budget;
+        this.owned = owned;
         EdlRate = rate;
         Parse(line);
         if (transitionLine is not null)
@@ -77,18 +79,18 @@ internal sealed class ClipHandler
         }
 
         var startText = syntax.Start;
-        var reference = new ImageSequenceReference
+        var reference = owned.Add(new ImageSequenceReference
         {
-            TargetUrlBase = directory,
-            NamePrefix = parts[0],
-            NameSuffix = parts[1],
+            TargetUrlBase = Native(directory),
+            NamePrefix = Native(parts[0]),
+            NameSuffix = Native(parts[1]),
             Rate = EdlRate,
             StartFrame = ParseFrame(startText),
             FrameZeroPadding = startText.Length,
             AvailableRange = TimeRange.FromStartEndTime(
                 Timecodes.FromTimecode(sourceTcIn, EdlRate),
                 Timecodes.FromTimecode(sourceTcOut, EdlRate)),
-        };
+        });
         return reference;
     }
 
@@ -102,38 +104,38 @@ internal sealed class ClipHandler
 
     private Clip MakeClip(CommentData commentData)
     {
-        var clip = new Clip { Name = ClipNum ?? "None" };
+        var clip = owned.Add(new Clip { Name = Native(ClipNum ?? "None") });
 
         if (Reel is "BL" or "BLACK")
         {
-            clip.MediaReference = new GeneratorReference { GeneratorKind = "black" };
+            clip.MediaReference = owned.Add(new GeneratorReference { GeneratorKind = "black" });
         }
         else if (Reel == "BARS")
         {
-            clip.MediaReference = new GeneratorReference { GeneratorKind = "SMPTEBars" };
+            clip.MediaReference = owned.Add(new GeneratorReference { GeneratorKind = "SMPTEBars" });
         }
         else if (commentData.MediaReference is not null)
         {
             clip.MediaReference = IsImageSequence(commentData)
                 ? CreateImageSequenceReference(commentData)
-                : new ExternalReference { TargetUrl = commentData.MediaReference };
+                : owned.Add(new ExternalReference { TargetUrl = Native(commentData.MediaReference) });
         }
         else
         {
-            clip.MediaReference = new MissingReference();
+            clip.MediaReference = owned.Add(new MissingReference());
         }
 
         if (commentData.ClipName is not null)
         {
-            clip.Name = commentData.ClipName;
+            clip.Name = Native(commentData.ClipName);
         }
         else if (clip.MediaReference is ExternalReference external)
         {
-            clip.Name = PyCompat.StripExtension(PyCompat.Basename(external.TargetUrl));
+            clip.Name = Native(PyCompat.StripExtension(PyCompat.Basename(external.TargetUrl)));
         }
         else if (clip.MediaReference is ImageSequenceReference)
         {
-            clip.Name = PyCompat.StripExtension(PyCompat.Basename(ImageSequenceUrls.ForClip(clip)));
+            clip.Name = Native(PyCompat.StripExtension(PyCompat.Basename(ImageSequenceUrls.ForClip(clip))));
         }
 
         ChargeClip(clip, commentData);
@@ -141,7 +143,7 @@ internal sealed class ClipHandler
 
         if (commentData.DestClipName is not null)
         {
-            clip.Name = commentData.DestClipName;
+            clip.Name = Native(commentData.DestClipName);
         }
 
         if (commentData.Locators is not null)
@@ -159,10 +161,17 @@ internal sealed class ClipHandler
         return clip;
     }
 
+    private string Native(string value)
+    {
+        var units = EdlBudget.Weight(value);
+        budget.ChargeObjects(units);
+        ClipUnits += units;
+        return value;
+    }
+
     private void ChargeClip(Clip clip, CommentData commentData)
     {
-        var url = commentData.MediaReference;
-        var units = 2L + EdlBudget.Weight(clip.Name) + (url is null ? 0 : EdlBudget.Weight(url));
+        var units = 2L;
         if (!string.IsNullOrEmpty(commentData.AscSop) || !string.IsNullOrEmpty(commentData.AscSat))
         {
             units += CdlUnits;
@@ -259,10 +268,10 @@ internal sealed class ClipHandler
         }
 
         var parsedColor = match.Groups[2].Value;
-        var marker = new Marker
+        var marker = owned.Add(new Marker
         {
             MarkedRange = new TimeRange(Timecodes.FromTimecode(match.Groups[1].Value, EdlRate), RationalTime.Zero),
-        };
+        });
         marker.Metadata["cmx_3600"] = new Dictionary<string, object?> { ["color"] = parsedColor };
         var upper = parsedColor.ToUpperInvariant();
         marker.Color = MarkerColors.IsKnown(upper) ? upper : MarkerColors.Red;
@@ -354,16 +363,16 @@ internal sealed class ClipHandler
             name = $"{transitionKind} from {commentData.ClipName} to {commentData.DestClipName}";
         }
 
-        var units = 4L + EdlBudget.Weight(name);
+        var units = 4L + EdlBudget.Weight(name) + EdlBudget.Weight(transitionType);
         budget.ChargeObjects(units);
         TransitionUnits = units;
-        var transition = new Transition
+        var transition = owned.Add(new Transition
         {
             Name = name,
             TransitionType = transitionKind,
             InOffset = new RationalTime(0, duration.Rate),
             OutOffset = duration,
-        };
+        });
         transition.Metadata["cmx_3600"] = new Dictionary<string, object?>
         {
             ["transition"] = transitionType,
