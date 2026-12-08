@@ -333,6 +333,57 @@ public unsafe class ReadLimitTests
         Assert.True(clock.Elapsed < Budget);
     }
 
+    [Theory]
+    [InlineData("RationalTime.99")]
+    [InlineData("RationalTime.1x")]
+    [InlineData("RationalTime")]
+    [InlineData("Color.anything")]
+    [InlineData("TimeRange.2")]
+    [InlineData("RationalTime\\u002e99")]
+    [InlineData("RationalTime.1\\u0000")]
+    public void Near_miss_value_schemas_count_as_objects(string schema)
+    {
+        var json = Wrap("null", "{\"OTIO_SCHEMA\":\"" + schema + "\"}");
+
+        Refused(() => OtioObject.ReadString(json, new OtioReadOptions { MaxObjects = 1 }), OtioReadOptions.TooManyObjectsCode);
+    }
+
+    [Fact]
+    public void A_long_schema_that_starts_with_a_value_schema_counts_as_an_object()
+    {
+        var json = Wrap("null", "{\"OTIO_SCHEMA\":\"RationalTime.1" + new string('x', 10_000) + "\"}");
+
+        Refused(() => OtioObject.ReadString(json, new OtioReadOptions { MaxObjects = 1 }), OtioReadOptions.TooManyObjectsCode);
+    }
+
+    [Theory]
+    [InlineData("RationalTime.1")]
+    [InlineData("TimeRange.1")]
+    [InlineData("TimeTransform.1")]
+    [InlineData("Color.1")]
+    [InlineData("V2d.1")]
+    [InlineData("Box2d.1")]
+    [InlineData("RationalTime\\u002e1")]
+    public void Exact_value_schemas_are_not_counted(string schema)
+    {
+        var scan = "{\"OTIO_SCHEMA\":\"" + schema + "\",\"a\":0}";
+        var json = Wrap("[" + scan + "," + scan + "]");
+
+        var error = Assert.Throws<OtioException>(() => OtioObject.ReadString(json, new OtioReadOptions { MaxObjects = 1 }));
+
+        Assert.NotEqual(OtioReadOptions.TooManyObjectsCode, error.Code);
+    }
+
+    [Fact]
+    public void A_key_longer_than_the_schema_key_is_not_mistaken_for_it()
+    {
+        var json = Wrap("{\"OTIO_SCHEMA_LONGER_THAN_SIXTEEN\":1,\"OTIO_REF_ID_LONGER_THAN_SIXTEEN\":1}");
+
+        using var read = OtioObject.ReadString(json, new OtioReadOptions { MaxObjects = 1 });
+
+        Assert.NotNull(read);
+    }
+
     [Fact]
     public void A_nonzero_reserved_field_is_an_invalid_argument()
     {

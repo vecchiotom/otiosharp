@@ -172,13 +172,10 @@ inline char decoded_simple_escape(unsigned char letter)
 
 inline bool is_value_schema(const char* text, int size)
 {
-    static const char* const names[] = {"RationalTime", "TimeRange", "TimeTransform", "Color", "V2d", "Box2d"};
-    int name_length = 0;
-    while (name_length < size && text[name_length] != '.')
-        ++name_length;
+    static const char* const names[] = {"RationalTime.1", "TimeRange.1", "TimeTransform.1", "Color.1", "V2d.1", "Box2d.1"};
     for (const char* name : names)
     {
-        if (std::strlen(name) == static_cast<size_t>(name_length) && std::memcmp(text, name, name_length) == 0)
+        if (std::strlen(name) == static_cast<size_t>(size) && std::memcmp(text, name, size) == 0)
             return true;
     }
     return false;

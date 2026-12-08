@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | `MaxBytes` | 64 MiB | code 8 | the input size (1 to `Int32.MaxValue`) |
 | `MaxDepth` | 256 | code 7 | JSON nesting (1 to 1024) |
-| `MaxObjects` | 200,000 | code 9 | objects carrying an `OTIO_SCHEMA` key, at any depth, not counting value schemas (`RationalTime`, `TimeRange`, `TimeTransform`, `Color`, `V2d`, `Box2d`); a clip with a source range and a media reference counts as two |
+| `MaxObjects` | 200,000 | code 9 | objects carrying an `OTIO_SCHEMA` key, at any depth, not counting the exact value schemas `RationalTime.1`, `TimeRange.1`, `TimeTransform.1`, `Color.1`, `V2d.1` and `Box2d.1` (any other name or version counts); a clip with a source range and a media reference counts as two |
 | `MaxObjectDepth` | 64 | code 10 | OTIO objects nested inside one another, counted apart from JSON nesting (1 to 512); real timelines nest about 5 to 10 levels |
 | `MaxValues` | 3,000,000 | code 11 | every JSON value, at any depth |
 | `MaxWork` | 33,554,432 | code 12 | the sum over every JSON value of its nesting depth, plus the nesting depth for every 64 bytes of each string or key |

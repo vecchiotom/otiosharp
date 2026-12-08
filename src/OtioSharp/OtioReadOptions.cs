@@ -70,7 +70,7 @@ public sealed record OtioReadOptions
             : throw new ArgumentOutOfRangeException(nameof(MaxBytes), value, "MaxBytes must be between 1 and Int32.MaxValue.");
     }
 
-    /// <summary>The most OTIO objects (JSON objects that carry an <c>OTIO_SCHEMA</c> key, at any depth) a document may hold. Default 200,000 (<see cref="DefaultMaxObjects"/>); valid values are 1 to <see cref="long.MaxValue"/>, otherwise the setter throws <see cref="ArgumentOutOfRangeException"/>. Objects that only carry a value (RationalTime, TimeRange, TimeTransform, Color, V2d, Box2d) are not counted, so a clip with a source range and a media reference counts as two objects. Each counted object costs the native parser about 0.7 to 2.1 KiB, so the default keeps that part under about 420 MiB. A larger document raises <see cref="OtioException"/> with code <see cref="TooManyObjectsCode"/>.</summary>
+    /// <summary>The most OTIO objects (JSON objects that carry an <c>OTIO_SCHEMA</c> key, at any depth) a document may hold. Default 200,000 (<see cref="DefaultMaxObjects"/>); valid values are 1 to <see cref="long.MaxValue"/>, otherwise the setter throws <see cref="ArgumentOutOfRangeException"/>. Objects whose schema is exactly one of the value schemas RationalTime.1, TimeRange.1, TimeTransform.1, Color.1, V2d.1 or Box2d.1 are not counted, so a clip with a source range and a media reference counts as two objects. Each counted object costs the native parser about 0.7 to 2.1 KiB, so the default keeps that part under about 420 MiB. A larger document raises <see cref="OtioException"/> with code <see cref="TooManyObjectsCode"/>.</summary>
     public long MaxObjects
     {
         get => maxObjects;
