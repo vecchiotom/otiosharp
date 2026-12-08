@@ -86,6 +86,15 @@ follow the git tags (`vX.Y.Z-preview.N`).
 - Breaking: `OtioSharp.Adapters.Cmx3600`: an event with more than 100,000 comment lines, or an EDL that needs
   more than 2,000,000 work units (about 200,000 single-track events or about 66,000 `AA/V` events), is refused at the default options.
   Raise the options for trusted input.
+- Breaking: `OtioSharp.Adapters.Fcpx`: namespace declarations now count toward the `MaxAttributes` total and
+  the `MaxAttributeLength` limit, and namespace URIs count toward `MaxDistinctNames` and `MaxNameLength`.
+  A document that preview.2 read may now be refused (`too-many-attributes`, `attribute-too-long`,
+  `too-many-names`, `name-too-long`); raise the read options for trusted input.
+- Breaking: `OtioSharp.Adapters.Fcpx`: with exact rates, a gap computed from the offset difference is checked
+  against `MaxFrames`, and a larger gap is refused.
+- Breaking: `OtioSharp.Adapters.Fcpx`: the writer also checks `MaxFrames` on a time written in seconds.
+- `OtioSharp.Adapters.Fcpx`: the writer finds the parent of a connected clip in linear time instead of
+  quadratic time.
 - `OtioObject.ReadFile`, `ReadStream` and `ReadString` read the document once into one buffer
   instead of keeping several copies. Limits and error codes are unchanged.
 - Breaking: the native ABI version is 4. The native packages and `OtioSharp` must be the same version.
