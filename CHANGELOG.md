@@ -92,8 +92,8 @@ follow the git tags (`vX.Y.Z-preview.N`).
   `too-many-names`, `name-too-long`); raise the read options for trusted input.
 - Breaking: `OtioSharp.Adapters.Fcpx`: with exact rates, a gap computed from the offset difference is checked
   against `MaxFrames`, and a larger gap is refused.
-- Breaking: `OtioSharp.Adapters.Fcpx`: the writer also checks `MaxFrames` on a time written in seconds.
-- `OtioSharp.Adapters.Fcpx`: the writer finds the parent of a connected clip in linear time instead of
+- Breaking: `OtioSharp.Adapters.Fcpx`: the writer also refuses a time value whose length in seconds (value divided by rate) is larger than `MaxFrames` (`number-out-of-range`); before, only its frame count was checked.
+- `OtioSharp.Adapters.Fcpx`: the writer finds the parent of a connected clip in O(n log n) time instead of
   quadratic time.
 - `OtioObject.ReadFile`, `ReadStream` and `ReadString` read the document once into one buffer
   instead of keeping several copies. Limits and error codes are unchanged.
