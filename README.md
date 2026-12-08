@@ -19,10 +19,10 @@ OpenTimelineIO project. See [`NOTICE`](https://github.com/vecchiotom/otiosharp/b
 
 ## Install
 
-    dotnet add package OtioSharp --prerelease
+    dotnet add package OtioSharp
 
 `OtioSharp` depends on one native runtime package per platform (`OtioSharp.Native.<rid>`), so the
-right library is restored automatically. Packages are currently published as `0.1.0-preview.N`.
+right library is restored automatically. The current release is `0.1.0`, and the API may still change before 1.0.
 
 | Package | Contents |
 |---|---|
@@ -37,7 +37,7 @@ right library is restored automatically. Packages are currently published as `0.
 Install the package. It restores the native library for your platform.
 
 ```bash
-dotnet add package OtioSharp --prerelease
+dotnet add package OtioSharp
 ```
 
 The snippets below assume `using OtioSharp;`. They are built and run as tests from
@@ -128,7 +128,7 @@ More guides are on the [wiki](https://github.com/vecchiotom/otiosharp/wiki); the
 `OtioSharp.Adapters.Cmx3600` is a C# port of the OpenTimelineIO `cmx_3600` adapter: it reads and
 writes CMX 3600 EDL text as OtioSharp timelines, with no Python.
 
-    dotnet add package OtioSharp.Adapters.Cmx3600 --prerelease
+    dotnet add package OtioSharp.Adapters.Cmx3600
 
 ```csharp
 using OtioSharp.Adapters.Cmx3600;
@@ -146,7 +146,7 @@ and the local media it references into a zip archive (`.otioz`) or a directory (
 back, with no Python. The archive reader treats every file as hostile: it refuses path traversal,
 links, zip bombs and oversized entries, and it never fetches a URL.
 
-    dotnet add package OtioSharp.Bundles --prerelease
+    dotnet add package OtioSharp.Bundles
 
 ```csharp readme:bundles
 var work = Directory.CreateTempSubdirectory("otio-bundle-");
@@ -271,7 +271,7 @@ Packing needs the native library for every RID under `runtimes/<rid>/native` (CI
 Final Cut Pro X FCPXML (resources, spine, gaps, compound clips, connected clips as stacked tracks, markers)
 as OtioSharp objects, with no Python.
 
-    dotnet add package OtioSharp.Adapters.Fcpx --prerelease
+    dotnet add package OtioSharp.Adapters.Fcpx
 
 ```csharp readme:fcpx
 using var timeline = new Timeline { Name = "my cut" };
