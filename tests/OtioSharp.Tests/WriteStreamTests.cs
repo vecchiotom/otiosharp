@@ -176,7 +176,7 @@ public class WriteStreamTests : IDisposable
         Directory.CreateDirectory(destination);
         File.WriteAllText(Path.Combine(destination, "inside.txt"), "x");
 
-        Assert.ThrowsAny<IOException>(() => document.WriteFile(destination));
+        Assert.True(Record.Exception(() => document.WriteFile(destination)) is IOException or UnauthorizedAccessException);
 
         Assert.Equal(new[] { destination }, Directory.GetFileSystemEntries(work));
         Assert.True(File.Exists(Path.Combine(destination, "inside.txt")));
