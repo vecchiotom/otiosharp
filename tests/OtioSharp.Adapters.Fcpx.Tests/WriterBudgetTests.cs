@@ -400,6 +400,7 @@ public class WriterBudgetTests
         var random = new Random(seed);
         var rates = new[] { 24.0, 25.0, 23.976, 30.0 };
         var divergences = 0;
+        var firstDivergence = string.Empty;
         var fallbacks = 0;
         var items = 0;
         for (var round = 0; round < 1500; round++)
@@ -442,12 +443,27 @@ public class WriterBudgetTests
                 if (native is not { } range || Math.Abs(range.StartTime.Value - start.Value.Value) > 1e-12 * (1 + Math.Abs(range.StartTime.Value)) || range.StartTime.Rate != start.Value.Rate)
                 {
                     divergences++;
+                    if (firstDivergence.Length == 0)
+                    {
+                        firstDivergence = DescribeDivergence(seed, round, track, (Item)child, start, native);
+                    }
                 }
             }
         }
 
-        Assert.Equal(0, divergences);
+        Assert.True(divergences == 0, $"{divergences} divergences; first: {firstDivergence}");
         Assert.True(fallbacks * 10 < items, $"{fallbacks} of {items} items fell back to the native lookup.");
+    }
+
+    private static string Bits(double value) => value.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "[" + BitConverter.DoubleToInt64Bits(value).ToString("X16") + "]";
+
+    private static string Describe(RationalTime time) => $"{Bits(time.Value)}@{Bits(time.Rate)}";
+
+    private static string DescribeDivergence(int seed, int round, Track track, Item item, RationalTime? fast, TimeRange? native)
+    {
+        var children = string.Join(", ", track.Children.OfType<Item>().Select(child => Describe(child.Duration)));
+        var trim = track.SourceRange is { } range ? Describe(range.StartTime) + " + " + Describe(range.Duration) : "none";
+        return $"seed {seed} round {round}; trim {trim}; child durations [{children}]; item duration {Describe(item.Duration)}; fast {(fast is { } f ? Describe(f) : "null")}; native {(native is { } n ? Describe(n.StartTime) : "null")}";
     }
 
     private static string TemporaryDirectory()
