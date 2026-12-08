@@ -44,7 +44,7 @@ reference's `fcpx` metadata, as upstream does.
 | (none) | `FcpxReadOptions` limits: `MaxBytes` (64 MiB), `MaxDepth` (256), `MaxElements`, `MaxAttributes` (3,000,000; real exports hold 2.1 to 2.3 million attributes per 64 MiB, raise it with `MaxBytes` only for denser documents), `MaxDistinctNames`, `MaxAttributesPerElement`, `MaxAttributeLength`, `MaxTextLength`, `MaxNameLength`, `MaxObjects`, `MaxWork`, `MaxCopiedChars`, `MaxCompoundDepth`, `MaxFrames`, `MaxFrameRate` |
 | event name from today's date | `FcpxWriteOptions.DefaultEventName` |
 | (none) | `FcpxWriteOptions.ExactRates` (`false` by default) |
-| (none) | `FcpxWriteOptions` limits: `MaxItems`, `MaxNesting`, `MaxStringLength`, `MaxFrames` |
+| (none) | `FcpxWriteOptions` limits: `MaxItems`, `MaxNesting`, `MaxStringLength`, `MaxFrames`, `MaxWork`, `MaxOutputChars` |
 
 Options are immutable records; `Default` is a shared read-only instance.
 
