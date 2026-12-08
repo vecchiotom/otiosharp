@@ -135,7 +135,7 @@ public abstract class OtioObject : SafeHandle
         return Wrap(NativeMethods.Clone(pin.Handle, &error), error);
     }
 
-    /// <summary>Whether the core considers both objects equivalent (deep structural equality).</summary>
+    /// <summary>Whether the core considers both objects equivalent (deep structural equality). Returns <c>false</c> when a limit refuses the comparison: a tree nested deeper than 64 levels, or more than 300,000 visits.</summary>
     public bool IsEquivalentTo(OtioObject other)
     {
         ArgumentNullException.ThrowIfNull(other);

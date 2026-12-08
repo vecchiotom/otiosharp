@@ -15,9 +15,28 @@ follow the git tags (`vX.Y.Z-preview.N`).
   `OtioSharp.Adapters.Fcpx` and `OtioSharp.Bundles`. CS1591 is an error, so every public member is
   documented.
 - Wiki pages "Known differences from the Python adapters" and "Errors and exception types".
+- `THIRD-PARTY-NOTICES.txt` at the root of all nine packages: the notices and licence texts of
+  OpenTimelineIO (Apache-2.0), Imath (BSD-3-Clause) and RapidJSON (MIT), which the native packages
+  link statically.
+- `OtioSharp.Bundles`: three new immutable `BundleLimits` members, `MaxEntryNameBytes` (1,024),
+  `MaxPathDepth` (64) and `MaxTotalNameBytes` (16 MiB), each refused with `BundleLimitException`
+  whose `Limit` names the property.
+- `OtioSharp.Bundles`: `BundleRollbackException` lists the extracted names that could not be put
+  back when moving them into the destination fails part way.
+- `OtioSharp.Adapters.Cmx3600`: read options `MaxCommentLines` (1,000,000),
+  `MaxCommentLinesPerEvent` (100,000), `MaxMarkers` (250,000), `MaxMarkersPerEvent` (10,000),
+  `MaxObjects` (2,000,000, a work budget) and `InvalidBytes` (`Refuse` by default, or `Replace`);
+  `EdlParseException.Limit` (`EdlLimit`) names the limit that tripped.
+- `OtioSharp.Adapters.Cmx3600`: write options `MaxEvents` (1,000,000) and `MaxFallbackChildren`
+  (5,000), refused with `EdlNotSupportedException`.
 
 ### Fixed
 
+- `OtioSharp.Bundles`: a failed move of extracted names puts back the names already moved.
+- `OtioSharp.Adapters.Cmx3600`: a multi-track event keeps the original on the first track instead
+  of leaving it unattached, the timeline is disposed when a read fails, lines are read one at a time,
+  and record positions are computed in one pass instead of one walk per event (20,000 clips took
+  24 s).
 - `OtioSharp.Bundles`: Unix file checks read `errno` through `SetLastError`.
 - `OtioSharp.Bundles`: on Windows, a media root below a junction, behind a chain of junctions, behind a
   directory symlink to a junction, or named by an 8.3 short name works and stays confined, because
@@ -38,6 +57,22 @@ follow the git tags (`vX.Y.Z-preview.N`).
 
 ### Changed
 
+- `OtioSharp.Bundles`: the reader walks the central directory before any entry is built, so
+  entry-name memory grows with the total name length and not with path depth. Media sizes and the
+  number of distinct sizes are checked against `MaxEntryBytes`, `MaxEntries` and `MaxTotalBytes`
+  before identical-content hashing. An archive is refused when its central directory records do not
+  add up to the declared size, or when a zip64 locator signature appears in the 29 bytes that start
+  48 bytes before the end record, except as the one real locator.
+- `OtioSharp.Bundles`: overwriting an existing `.otioz` keeps the old file's permission bits on
+  Linux and macOS, less setuid, setgid, sticky and group or other write (at most 0755). A link at
+  the destination stays refused.
+- `OtioSharp.Adapters.Cmx3600`: an event with more than 100,000 comment lines, or an EDL that needs
+  more than 2,000,000 work units (about 200,000 `AA/V` events), is refused at the default options.
+  Raise the options for trusted input.
+- `OtioSharp.Adapters.Cmx3600`: `WriteFile` renders the text first, writes a temporary file in the
+  destination directory and renames it over the destination. A symbolic link at the path is
+  replaced, not followed. The new file keeps the old file's permission bits less setuid, setgid,
+  sticky and group or other write, or is 0600 when there was none or the path is a link.
 - Breaking: the native ABI version is 4. The native packages and `OtioSharp` must be the same version.
 - Breaking: `OtioReadOptions` has four new immutable limits, `MaxObjects` (200,000), `MaxValues`
   (3,000,000), `MaxWork` (33,554,432) and `MaxObjectDepth` (64), applied by `ReadFile`, `ReadString`,
