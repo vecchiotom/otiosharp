@@ -63,7 +63,9 @@ public sealed class WriteFileTests : IDisposable
     {
         var target = PathOf("out.edl");
         Directory.CreateDirectory(target);
-        Assert.ThrowsAny<IOException>(() => Cmx3600.WriteFile(Good(), target));
+        var error = Record.Exception(() => Cmx3600.WriteFile(Good(), target));
+        Assert.True(error is IOException or UnauthorizedAccessException, error?.GetType().Name ?? "no exception");
+        Assert.True(Directory.Exists(target));
         Assert.Equal(new[] { target }, Directory.GetFileSystemEntries(directory));
     }
 
