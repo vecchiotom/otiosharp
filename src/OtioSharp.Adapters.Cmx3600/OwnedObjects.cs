@@ -4,10 +4,20 @@ internal sealed class OwnedObjects : IDisposable
 {
     private readonly List<OtioObject> items = [];
 
+    [ThreadStatic]
+    private static List<OtioObject>? probe;
+
+    internal static List<OtioObject>? Probe
+    {
+        get => probe;
+        set => probe = value;
+    }
+
     internal T Add<T>(T item)
         where T : OtioObject
     {
         items.Add(item);
+        probe?.Add(item);
         return item;
     }
 

@@ -102,7 +102,7 @@ Options for writing an EDL. Names follow the upstream adapter arguments.
 ### Properties
 
 - `int MaxEvents { get; init; }` - The largest number of children the track to write may hold. More throw `EdlNotSupportedException`. Default 1,000,000.
-- `int MaxFallbackChildren { get; init; }` - The largest number of children of the track to write that may take the slow path, which walks the track once per event. A track takes it when its children mix rates or are not clips, gaps and transitions. More children throw `EdlNotSupportedException`. Default 2,000.
+- `int MaxFallbackChildren { get; init; }` - The largest number of children of the track to write that may take the slow path, which walks the track once per event. A track takes it only when its clips and gaps use more than 16 distinct rates. More children throw `EdlNotSupportedException`. Default 5,000.
 - `double? Rate { get; init; }` - The frame rate of the timecode written. When null, zero or negative, the rate of the first track's duration is used.
 - `int? ReelNameLength { get; init; }` - The reel name width, truncating and padding names. Null or 0 keeps full names (upstream reelname_len). Default 8.
 - `Cmx3600Style Style { get; init; }` - The comment style. Default `Avid`.

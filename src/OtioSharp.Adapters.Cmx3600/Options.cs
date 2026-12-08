@@ -99,6 +99,6 @@ public sealed record Cmx3600WriteOptions
     /// <summary>The largest number of children the track to write may hold. More throw <see cref="EdlNotSupportedException"/>. Default 1,000,000.</summary>
     public int MaxEvents { get; init; } = 1_000_000;
 
-    /// <summary>The largest number of children of the track to write that may take the slow path, which walks the track once per event. A track takes it when its children mix rates or are not clips, gaps and transitions. More children throw <see cref="EdlNotSupportedException"/>. Default 2,000.</summary>
-    public int MaxFallbackChildren { get; init; } = 2_000;
+    /// <summary>The largest number of children of the track to write that may take the slow path, which walks the track once per event. A track takes it only when its clips and gaps use more than 16 distinct rates. More children throw <see cref="EdlNotSupportedException"/>. Default 5,000.</summary>
+    public int MaxFallbackChildren { get; init; } = 5_000;
 }

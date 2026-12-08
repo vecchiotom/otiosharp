@@ -18,6 +18,7 @@ internal sealed class EdlParser
     private readonly int maxEvents;
     private readonly EdlBudget budget;
     private readonly OwnedObjects trackWrappers = new();
+    private Stack stack = null!;
     private int events;
 
     internal EdlParser(string edl, Cmx3600ReadOptions options)
@@ -26,8 +27,10 @@ internal sealed class EdlParser
         ignoreTimecodeMismatch = options.IgnoreTimecodeMismatch;
         budget = new EdlBudget(options);
         Timeline = new Timeline();
+        OwnedObjects.Probe?.Add(Timeline);
         try
         {
+            stack = trackWrappers.Add(Timeline.Tracks);
             ParseEdl(edl, options.Rate);
         }
         catch
@@ -253,7 +256,7 @@ internal sealed class EdlParser
                 budget.ChargeObjects(1L + EdlBudget.Weight(trackName));
                 var track = trackWrappers.Add(new Track { Name = trackName, Kind = KindForTrackName(trackName) });
                 tracksByName[trackName] = track;
-                Timeline.Tracks.Children.Add(track);
+                stack.Children.Add(track);
             }
         }
 
@@ -292,8 +295,9 @@ internal sealed class EdlParser
             }
         }
 
-        foreach (var child in Timeline.Tracks.Children)
+        foreach (var child in stack.Children)
         {
+            using var owner = child;
             var track = (Track)child;
             if (track.SourceRange is { } sourceRange && sourceRange == track.AvailableRange)
             {

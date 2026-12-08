@@ -40,12 +40,12 @@ Console.WriteLine($"{fromEdl.FindClips().Count} clip, {fromEdl.Duration.ToSecond
 | `rate` (write) | `Cmx3600WriteOptions.Rate` (default: the rate of the first track) |
 | `style` (`avid`, `nucoda`, `premiere`) | `Cmx3600WriteOptions.Style` |
 | `reelname_len` | `Cmx3600WriteOptions.ReelNameLength` (default 8) |
-| (none) | `Cmx3600WriteOptions.MaxEvents` (default 1,000,000) and `MaxFallbackChildren` (default 2,000) |
+| (none) | `Cmx3600WriteOptions.MaxEvents` (default 1,000,000) and `MaxFallbackChildren` (default 5,000) |
 
 ## Limits and differences from upstream
 
 - Reading refuses input over a limit with `EdlParseException`, and `EdlParseException.Limit` names the limit (`EdlLimit`). Files and streams are read with a bounded buffer, and lines are read one at a time, so a limit that trips stops the read before the rest of the input is touched.
-- Writing refuses a track with more than `Cmx3600WriteOptions.MaxEvents` children with `EdlNotSupportedException`. A track whose clips, gaps and transitions share one rate is written in linear time. A track that mixes rates, or holds other children, needs one walk over the track per event, so it is refused above `MaxFallbackChildren` children (default 2,000, about 0.3 s of work in the worst case).
+- Writing refuses a track with more than `Cmx3600WriteOptions.MaxEvents` children with `EdlNotSupportedException`. A track is written in linear time when its clips and gaps use at most 16 distinct rates, mixed rates included. A track with more distinct rates needs one walk over the track per event, so it is refused above `MaxFallbackChildren` children (default 5,000, about 2.5 s of work in the worst case).
 - Writing refuses line breaks and control characters in any value. Tabs are allowed, except in reel names.
 - Writing refuses tracks that contain nested compositions, or a transition next to one. The upstream adapter silently drops such children; this port raises `EdlNotSupportedException`.
 
@@ -76,7 +76,7 @@ At the defaults the work is bounded whatever the input, because the budget is sp
 
 All derive from `EdlException`. Unreadable structure is refused, with these exceptions that the upstream adapter shares: record timecode is repaired when `IgnoreTimecodeMismatch` is set; a `LOC` line that does not carry a timecode, and a comment line that holds only `*` characters, are dropped; a repeated `FROM CLIP NAME`, `TO CLIP NAME`, `FROM CLIP`, `ASC_SOP`, `ASC_SAT` or `M2` comment keeps the last value; and an unpaired surrogate or invalid byte is refused (see below).
 
-Text that is not valid is refused: a file or stream with bytes that are not valid UTF-8 (or UTF-16 or UTF-32 when a byte order mark selects it), or a string with an unpaired surrogate, throws `EdlParseException` with `EdlLimit.InvalidText`, because replacing the bytes could merge distinct reel or clip names. Python's `open()` decodes strictly as well. Set `Cmx3600ReadOptions.InvalidBytes` to `EdlInvalidBytes.Replace` to read such a file with U+FFFD in place of each invalid sequence.
+Text that is not valid is refused: a file or stream with bytes that are not valid UTF-8 (or UTF-16 or UTF-32 when a byte order mark selects it), or a string with an unpaired surrogate, throws `EdlParseException` with `EdlLimit.InvalidText`, because replacing the bytes could merge distinct reel or clip names. Upstream OpenTimelineIO 0.18.1 reads the file with `open(filepath, encoding="utf-8")`: it decodes strictly too, but does not handle a byte order mark. A UTF-8 byte order mark makes its first line fail with "Unknown event type", and a UTF-16 or UTF-32 file raises `UnicodeDecodeError`. This port skips a UTF-8 byte order mark and reads UTF-16 and UTF-32 files that start with one. Set `Cmx3600ReadOptions.InvalidBytes` to `EdlInvalidBytes.Replace` to read such a file with U+FFFD in place of each invalid sequence.
 
 Differences from upstream are collected in [Known differences from the Python adapters](Known-differences-from-the-Python-adapters#edl-cmx-3600). Every exception is listed in [Errors and exception types](Errors-and-exception-types#edl).
 

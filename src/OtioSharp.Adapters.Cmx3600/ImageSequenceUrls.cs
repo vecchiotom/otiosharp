@@ -3,9 +3,10 @@ namespace OtioSharp.Adapters.Cmx3600;
 
 internal static class ImageSequenceUrls
 {
-    internal static string ForClip(Clip clip)
+    internal static string ForClip(Clip clip) => ForClip(clip, (ImageSequenceReference)clip.MediaReference!);
+
+    internal static string ForClip(Clip clip, ImageSequenceReference reference)
     {
-        var reference = (ImageSequenceReference)clip.MediaReference!;
         var range = Items.TrimmedRange(clip);
         var start = FrameForTime(reference, range.StartTime);
         var end = FrameForTime(reference, range.EndTimeInclusive);
@@ -75,6 +76,8 @@ internal static class Items
 
 internal sealed class RecordRanges
 {
+    private const int MaxDistinctRates = 16;
+
     private readonly RationalTime[] offsets;
     private readonly Track track;
     private (RationalTime TrimmedStart, RationalTime StartInParent)? trackStart;
@@ -93,14 +96,13 @@ internal sealed class RecordRanges
         }
 
         var children = track.Children;
-        var offsets = new RationalTime[children.Count];
-        RationalTime? running = null;
+        var durations = new RationalTime?[children.Count];
+        var running = new Dictionary<double, RationalTime>();
         for (var index = 0; index < children.Count; index++)
         {
-            var child = children[index];
+            using var child = children[index];
             if (child is Transition)
             {
-                offsets[index] = running ?? RationalTime.Zero;
                 continue;
             }
 
@@ -110,17 +112,33 @@ internal sealed class RecordRanges
             }
 
             var duration = item.Duration;
-            if (running is null)
+            durations[index] = duration;
+            if (!running.ContainsKey(duration.Rate))
             {
-                running = new RationalTime(0, duration.Rate);
+                if (running.Count >= MaxDistinctRates)
+                {
+                    return null;
+                }
+
+                running[duration.Rate] = new RationalTime(0, duration.Rate);
             }
-            else if (running.Value.Rate != duration.Rate)
+        }
+
+        var rates = running.Keys.ToArray();
+        var offsets = new RationalTime[children.Count];
+        for (var index = 0; index < children.Count; index++)
+        {
+            if (durations[index] is not { } duration)
             {
-                return null;
+                offsets[index] = RationalTime.Zero;
+                continue;
             }
 
-            offsets[index] = running.Value;
-            running = running.Value + duration;
+            offsets[index] = running[duration.Rate];
+            foreach (var rate in rates)
+            {
+                running[rate] = running[rate] + duration;
+            }
         }
 
         return new RecordRanges(offsets, track);

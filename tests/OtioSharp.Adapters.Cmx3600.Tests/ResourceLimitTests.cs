@@ -251,14 +251,13 @@ public class ResourceLimitTests
     private static Clip MakeShortClip(int index) =>
         TestSupport.MakeClip("clip" + index, "/media/clip.mov", 0, 24);
 
-    private static Timeline MixedRateTimeline(int count)
+    private static Timeline MixedRateTimeline(int count, int distinctRates = 17)
     {
         var track = new Track { Name = "V" };
         for (var index = 0; index < count; index++)
         {
-            track.Children.Add(index % 2 == 0
-                ? TestSupport.MakeClip("clip" + index, "/media/clip.mov", 0, 24)
-                : TestSupport.MakeClip("clip" + index, "/media/clip.mov", 0, 25, null, 25));
+            var rate = 24 + (index % distinctRates);
+            track.Children.Add(TestSupport.MakeClip("clip" + index, "/media/clip.mov", 0, rate, null, rate));
         }
 
         var timeline = new Timeline { Name = "t" };
@@ -270,8 +269,8 @@ public class ResourceLimitTests
     public void A_mixed_rate_track_above_the_fallback_limit_is_refused_and_below_it_is_written()
     {
         var small = MixedRateTimeline(40);
-        Assert.Contains("040  ", Cmx3600.Write(small, new Cmx3600WriteOptions { MaxFallbackChildren = 40 }), StringComparison.Ordinal);
-        var error = Assert.Throws<EdlNotSupportedException>(() => Cmx3600.Write(small, new Cmx3600WriteOptions { MaxFallbackChildren = 39 }));
+        Assert.Contains("040  ", Cmx3600.Write(small, new Cmx3600WriteOptions { MaxFallbackChildren = 40, Rate = 24 }), StringComparison.Ordinal);
+        var error = Assert.Throws<EdlNotSupportedException>(() => Cmx3600.Write(small, new Cmx3600WriteOptions { MaxFallbackChildren = 39, Rate = 24 }));
         Assert.Contains("MaxFallbackChildren", error.Message, StringComparison.Ordinal);
         Assert.Throws<ArgumentOutOfRangeException>(() => Cmx3600.Write(small, new Cmx3600WriteOptions { MaxFallbackChildren = 0 }));
     }
@@ -279,7 +278,7 @@ public class ResourceLimitTests
     [Fact]
     public void The_mixed_rate_fallback_at_its_default_limit_finishes_quickly()
     {
-        var timeline = MixedRateTimeline(2_000);
+        var timeline = MixedRateTimeline(5_000);
         var clock = Stopwatch.StartNew();
         _ = Cmx3600.Write(timeline, new Cmx3600WriteOptions { Rate = 24 });
         Assert.True(clock.Elapsed < TimeSpan.FromSeconds(60), clock.Elapsed.ToString());
@@ -304,10 +303,39 @@ public class ResourceLimitTests
     }
 
     [Fact]
-    public void A_mixed_rate_track_has_no_fast_index()
+    public void A_track_with_more_than_sixteen_rates_has_no_fast_index()
     {
-        var timeline = MixedRateTimeline(4);
+        var timeline = MixedRateTimeline(40);
         Assert.Null(RecordRanges.TryCreate(timeline.Tracks, (Track)timeline.Tracks.Children[0]));
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(16)]
+    public void The_fast_record_range_matches_the_native_range_for_mixed_rates_and_transitions(int distinctRates)
+    {
+        var timeline = MixedRateTimeline(48, distinctRates);
+        var track = (Track)timeline.Tracks.Children[0];
+        track.Children.Insert(5, TestSupport.MakeTransition(2, 3));
+        var ranges = RecordRanges.TryCreate(timeline.Tracks, track);
+        Assert.NotNull(ranges);
+        for (var index = 0; index < track.Children.Count; index++)
+        {
+            if (track.Children[index] is Item item)
+            {
+                Assert.Equal(Items.RangeInStack(item, timeline.Tracks), ranges!.Of(item, index));
+            }
+        }
+    }
+
+    [Fact]
+    public void A_track_with_few_rates_takes_the_fast_index_at_any_size()
+    {
+        var timeline = MixedRateTimeline(6_000, 3);
+        var clock = Stopwatch.StartNew();
+        _ = Cmx3600.Write(timeline, new Cmx3600WriteOptions { Rate = 24 });
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(60), clock.Elapsed.ToString());
     }
 
     [Fact]
@@ -345,6 +373,7 @@ public class ResourceLimitTests
     [InlineData("utf-16le")]
     [InlineData("utf-16be")]
     [InlineData("utf-32le")]
+    [InlineData("utf-32be")]
     public void Valid_text_with_a_byte_order_mark_is_read(string kind)
     {
         var text = "TITLE: caf\u00e9\n";
@@ -353,8 +382,72 @@ public class ResourceLimitTests
             "utf-8-bom" => new byte[] { 0xEF, 0xBB, 0xBF }.Concat(Encoding.UTF8.GetBytes(text)).ToArray(),
             "utf-16le" => new byte[] { 0xFF, 0xFE }.Concat(Encoding.Unicode.GetBytes(text)).ToArray(),
             "utf-16be" => new byte[] { 0xFE, 0xFF }.Concat(Encoding.BigEndianUnicode.GetBytes(text)).ToArray(),
+            "utf-32be" => new byte[] { 0, 0, 0xFE, 0xFF }.Concat(new UTF32Encoding(true, false).GetBytes(text)).ToArray(),
             _ => new byte[] { 0xFF, 0xFE, 0, 0 }.Concat(Encoding.UTF32.GetBytes(text)).ToArray(),
         };
         Assert.Equal("caf\u00e9", Cmx3600.ReadStream(new MemoryStream(bytes)).Name);
+    }
+
+    private static bool IsDisposed(OtioObject item)
+    {
+        try
+        {
+            _ = item.SchemaName;
+            return false;
+        }
+        catch (ObjectDisposedException)
+        {
+            return true;
+        }
+    }
+
+    private static List<OtioObject> ObserveRead(string text)
+    {
+        var seen = new List<OtioObject>();
+        OwnedObjects.Probe = seen;
+        try
+        {
+            try
+            {
+                _ = Cmx3600.ReadString(text);
+            }
+            catch (EdlParseException)
+            {
+            }
+        }
+        finally
+        {
+            OwnedObjects.Probe = null;
+        }
+
+        return seen;
+    }
+
+    [Fact]
+    public void A_failed_read_releases_every_wrapper_it_created()
+    {
+        var text = "000  AX       AA/V  C        0 1 0 1\n001  AX       AA/V  C        0 1 1 2\n001  AX       AA/V  D    001 0 1 1 2\n* LOC: 00:00:00:00 RED a\n* note\n002  AX       AA/V  X        0 1 0 1\n";
+        var seen = ObserveRead(text);
+        Assert.True(seen.Count > 10);
+        Assert.All(seen, item => Assert.True(IsDisposed(item), item.GetType().Name));
+    }
+
+    [Fact]
+    public void A_successful_read_releases_everything_except_the_timeline()
+    {
+        var text = "000  AX       AA/V  C        0 1 0 1\n001  AX       AA/V  C        0 1 1 2\n001  AX       AA/V  D    001 0 1 1 2\n";
+        var seen = ObserveRead(text);
+        Assert.True(seen.Count > 10);
+        Assert.IsType<Timeline>(Assert.Single(seen, item => !IsDisposed(item)));
+    }
+
+    [Fact]
+    public void Invalid_text_is_refused_through_a_reader_and_in_wide_encodings()
+    {
+        Assert.Equal(EdlLimit.InvalidText, Assert.Throws<EdlParseException>(() => Cmx3600.Read(new StringReader("TITLE: \udc00\n"))).Limit);
+        var utf16 = new byte[] { 0xFF, 0xFE, 0x41, 0x00, 0x00, 0xD8, 0x42, 0x00 };
+        var utf32 = new byte[] { 0xFF, 0xFE, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF };
+        Assert.Equal(EdlLimit.InvalidText, Assert.Throws<EdlParseException>(() => Cmx3600.ReadStream(new MemoryStream(utf16))).Limit);
+        Assert.Equal(EdlLimit.InvalidText, Assert.Throws<EdlParseException>(() => Cmx3600.ReadStream(new MemoryStream(utf32))).Limit);
     }
 }

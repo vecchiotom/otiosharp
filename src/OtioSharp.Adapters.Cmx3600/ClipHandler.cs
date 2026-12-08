@@ -104,41 +104,44 @@ internal sealed class ClipHandler
 
     private Clip MakeClip(CommentData commentData)
     {
+        ChargeClip(commentData);
         var clip = owned.Add(new Clip { Name = Native(ClipNum ?? "None") });
 
+        MediaReference reference;
         if (Reel is "BL" or "BLACK")
         {
-            clip.MediaReference = owned.Add(new GeneratorReference { GeneratorKind = "black" });
+            reference = owned.Add(new GeneratorReference { GeneratorKind = "black" });
         }
         else if (Reel == "BARS")
         {
-            clip.MediaReference = owned.Add(new GeneratorReference { GeneratorKind = "SMPTEBars" });
+            reference = owned.Add(new GeneratorReference { GeneratorKind = "SMPTEBars" });
         }
         else if (commentData.MediaReference is not null)
         {
-            clip.MediaReference = IsImageSequence(commentData)
+            reference = IsImageSequence(commentData)
                 ? CreateImageSequenceReference(commentData)
                 : owned.Add(new ExternalReference { TargetUrl = Native(commentData.MediaReference) });
         }
         else
         {
-            clip.MediaReference = owned.Add(new MissingReference());
+            reference = owned.Add(new MissingReference());
         }
+
+        clip.MediaReference = reference;
 
         if (commentData.ClipName is not null)
         {
             clip.Name = Native(commentData.ClipName);
         }
-        else if (clip.MediaReference is ExternalReference external)
+        else if (reference is ExternalReference external)
         {
             clip.Name = Native(PyCompat.StripExtension(PyCompat.Basename(external.TargetUrl)));
         }
-        else if (clip.MediaReference is ImageSequenceReference)
+        else if (reference is ImageSequenceReference sequence)
         {
-            clip.Name = Native(PyCompat.StripExtension(PyCompat.Basename(ImageSequenceUrls.ForClip(clip))));
+            clip.Name = Native(PyCompat.StripExtension(PyCompat.Basename(ImageSequenceUrls.ForClip(clip, sequence))));
         }
 
-        ChargeClip(clip, commentData);
         ApplyCdl(clip, commentData);
 
         if (commentData.DestClipName is not null)
@@ -169,7 +172,7 @@ internal sealed class ClipHandler
         return value;
     }
 
-    private void ChargeClip(Clip clip, CommentData commentData)
+    private void ChargeClip(CommentData commentData)
     {
         var units = 2L;
         if (!string.IsNullOrEmpty(commentData.AscSop) || !string.IsNullOrEmpty(commentData.AscSat))
