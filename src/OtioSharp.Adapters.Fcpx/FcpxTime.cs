@@ -90,6 +90,11 @@ internal static class FcpxTime
             throw new FcpxLimitException("number-out-of-range", "A time value is not finite, has a zero rate, or is larger than the limit.");
         }
 
+        if (Math.Abs(value / rate) > maxFrames)
+        {
+            throw new FcpxLimitException("number-out-of-range", "A time value is longer in seconds than the limit.");
+        }
+
         if (Math.Truncate(value) == 0)
         {
             return "0s";

@@ -395,6 +395,11 @@ internal sealed class FcpxReader
 
         var rate = FormatRate(sequenceFormat);
         var difference = ExactTime.SnapToFrame(offset.ValueRescaledTo(rate) - filled.ValueRescaledTo(rate));
+        if (Math.Abs(difference) > options.MaxFrames)
+        {
+            throw new FcpxLimitException("number-out-of-range", "A gap is longer than the limit of frames.");
+        }
+
         return difference / rate > TimeRange.DefaultEpsilonSeconds ? difference : 0;
     }
 
