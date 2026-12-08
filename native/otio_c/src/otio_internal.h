@@ -117,30 +117,235 @@ inline std::recursive_mutex& shim_mutex()
     return mutex;
 }
 
-inline bool json_too_deep(const char* text, size_t length)
+bool object_tree_too_deep(otio::SerializableObject* root);
+
+inline otio_read_limits default_read_limits()
 {
-    int depth = 0;
-    bool in_string = false;
-    for (const char* cursor = text; cursor < text + length; ++cursor)
+    otio_read_limits limits;
+    limits.max_objects = OTIO_DEFAULT_MAX_OBJECTS;
+    limits.max_values = OTIO_DEFAULT_MAX_VALUES;
+    limits.max_work = OTIO_DEFAULT_MAX_WORK;
+    limits.max_object_depth = OTIO_DEFAULT_MAX_OBJECT_DEPTH;
+    limits.reserved = 0;
+    return limits;
+}
+
+inline bool valid_read_limits(const otio_read_limits& limits)
+{
+    return limits.max_objects > 0 && limits.max_values > 0 && limits.max_work > 0 && limits.max_object_depth > 0
+        && limits.max_object_depth <= OTIO_MAX_OBJECT_DEPTH;
+}
+
+inline int hex_digit_value(unsigned char digit)
+{
+    if (digit >= '0' && digit <= '9')
+        return digit - '0';
+    if (digit >= 'a' && digit <= 'f')
+        return digit - 'a' + 10;
+    if (digit >= 'A' && digit <= 'F')
+        return digit - 'A' + 10;
+    return 0;
+}
+
+inline char decoded_simple_escape(unsigned char letter)
+{
+    switch (letter)
     {
-        char current = *cursor;
+    case 'b': return '\b';
+    case 'f': return '\f';
+    case 'n': return '\n';
+    case 'r': return '\r';
+    case 't': return '\t';
+    case '"': case '\\': case '/': return static_cast<char>(letter);
+    default: return 0x7f;
+    }
+}
+
+inline int32_t scan_read_limits(const char* text, size_t length, const otio_read_limits& limits)
+{
+    constexpr int words = OTIO_MAX_JSON_DEPTH / 64;
+    constexpr int schema_key_length = 11;
+    static const char schema_key[] = "OTIO_SCHEMA";
+    uint64_t object_flags[words] = {};
+    uint64_t dictionary_flags[words] = {};
+    char key[schema_key_length + 1] = {};
+    int key_size = 0;
+    int depth = 0;
+    int object_depth = 0;
+    int64_t objects = 0;
+    int64_t values = 0;
+    int64_t work = 0;
+    int escape = 0;
+    unsigned code = 0;
+    bool in_string = false;
+    bool in_scalar = false;
+    bool expect_key = false;
+    bool string_is_key = false;
+
+    auto count_value = [&]() -> int32_t {
+        ++values;
+        work += depth + 1;
+        if (values > limits.max_values)
+            return OTIO_ERR_TOO_MANY_VALUES;
+        if (work > limits.max_work)
+            return OTIO_ERR_TOO_MUCH_WORK;
+        return OTIO_OK;
+    };
+
+    for (size_t index = 0; index < length; ++index)
+    {
+        const unsigned char current = static_cast<unsigned char>(text[index]);
         if (in_string)
         {
-            if (current == '\\' && cursor + 1 < text + length)
-                ++cursor;
+            char decoded = 0;
+            if (escape == -1)
+            {
+                escape = 0;
+                if (current == 'u')
+                {
+                    escape = 4;
+                    code = 0;
+                    continue;
+                }
+                decoded = decoded_simple_escape(current);
+            }
+            else if (escape > 0)
+            {
+                code = code * 16 + static_cast<unsigned>(hex_digit_value(current));
+                if (--escape > 0)
+                    continue;
+                decoded = code != 0 && code < 0x80 ? static_cast<char>(code) : static_cast<char>(0x7f);
+            }
+            else if (current == '\\')
+            {
+                escape = -1;
+                continue;
+            }
             else if (current == '"')
+            {
                 in_string = false;
+                if (!string_is_key)
+                    continue;
+                string_is_key = false;
+                expect_key = false;
+                if (key_size == schema_key_length && std::memcmp(key, schema_key, schema_key_length) == 0 && depth > 0)
+                {
+                    const int level = depth - 1;
+                    const uint64_t bit = uint64_t{1} << (level % 64);
+                    if ((object_flags[level / 64] & bit) == 0)
+                    {
+                        object_flags[level / 64] |= bit;
+                        if (++objects > limits.max_objects)
+                            return OTIO_ERR_TOO_MANY_OBJECTS;
+                        if (++object_depth > limits.max_object_depth)
+                            return OTIO_ERR_OBJECTS_TOO_DEEP;
+                    }
+                }
+                continue;
+            }
+            else
+                decoded = current < 0x80 ? static_cast<char>(current) : static_cast<char>(0x7f);
+
+            if (string_is_key && key_size <= schema_key_length)
+            {
+                if (key_size < schema_key_length)
+                    key[key_size] = decoded;
+                ++key_size;
+            }
+            continue;
         }
-        else if (current == '"')
-            in_string = true;
-        else if (current == '[' || current == '{')
+
+        int32_t status = OTIO_OK;
+        switch (current)
         {
+        case ' ': case '\t': case '\n': case '\r':
+        case ':':
+            in_scalar = false;
+            if (current == ':')
+                expect_key = false;
+            break;
+        case '"':
+            in_scalar = false;
+            in_string = true;
+            string_is_key = expect_key;
+            key_size = 0;
+            if (!string_is_key)
+                status = count_value();
+            break;
+        case '{': case '[':
+        {
+            in_scalar = false;
+            status = count_value();
+            if (status != OTIO_OK)
+                return status;
             if (++depth > OTIO_MAX_JSON_DEPTH)
-                return true;
+                return OTIO_ERR_TOO_DEEP;
+            const int level = depth - 1;
+            const uint64_t bit = uint64_t{1} << (level % 64);
+            object_flags[level / 64] &= ~bit;
+            if (current == '{')
+                dictionary_flags[level / 64] |= bit;
+            else
+                dictionary_flags[level / 64] &= ~bit;
+            expect_key = current == '{';
+            break;
         }
-        else if ((current == ']' || current == '}') && depth > 0)
-            --depth;
+        case '}': case ']':
+            in_scalar = false;
+            if (depth > 0)
+            {
+                const int level = depth - 1;
+                const uint64_t bit = uint64_t{1} << (level % 64);
+                if ((object_flags[level / 64] & bit) != 0)
+                    --object_depth;
+                --depth;
+            }
+            expect_key = false;
+            break;
+        case ',':
+        {
+            in_scalar = false;
+            expect_key = false;
+            if (depth > 0)
+            {
+                const int level = depth - 1;
+                expect_key = (dictionary_flags[level / 64] & (uint64_t{1} << (level % 64))) != 0;
+            }
+            break;
+        }
+        default:
+            if (!in_scalar)
+            {
+                in_scalar = true;
+                status = count_value();
+            }
+            break;
+        }
+        if (status != OTIO_OK)
+            return status;
     }
+    return OTIO_OK;
+}
+
+inline const char* read_limit_message(int32_t code)
+{
+    switch (code)
+    {
+    case OTIO_ERR_TOO_DEEP: return "json nesting is too deep";
+    case OTIO_ERR_TOO_MANY_OBJECTS: return "document holds too many OTIO objects";
+    case OTIO_ERR_OBJECTS_TOO_DEEP: return "OTIO objects are nested too deeply";
+    case OTIO_ERR_TOO_MANY_VALUES: return "document holds too many json values";
+    case OTIO_ERR_TOO_MUCH_WORK: return "document is too costly to parse";
+    default: return "document exceeds a read limit";
+    }
+}
+
+inline bool within_read_limits(const char* text, size_t length, const otio_read_limits& limits, otio_error* error)
+{
+    const int32_t status = scan_read_limits(text, length, limits);
+    if (status == OTIO_OK)
+        return true;
+    set_error(error, status, read_limit_message(status));
     return false;
 }
 

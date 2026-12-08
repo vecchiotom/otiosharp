@@ -14,7 +14,9 @@ The C++ runtime is linked statically on Linux, so no `libstdc++` is needed on th
 
 ## Where the library is loaded from
 
-The managed library looks in this order: the directory named by the `OTIOSHARP_NATIVE_DIR` environment variable, `runtimes/<rid>/native` under the application directory, then the application directory itself.
+The managed library looks in exactly this order: the directory named by the `OTIOSHARP_NATIVE_DIR` environment variable (when set), `runtimes/<rid>/native` under the application directory, then the application directory itself. These are the only locations. If none of them holds a loadable library, loading fails with a `DllNotFoundException` whose message lists every path that was tried; the operating system default search (the current directory, `PATH`, the system folders) is never used, so a library planted there is never picked up.
+
+Platforms without a native package are unsupported: `win-arm64`, `win-x86` and `osx-x64` (Intel Macs, including Apple silicon under Rosetta). On them the same `DllNotFoundException` says so. To run there, build `native/otio_c` from source (see below) and set `OTIOSHARP_NATIVE_DIR` to the folder that holds the library.
 
 ## Version mismatch
 

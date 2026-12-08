@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text;
 using System.Runtime.InteropServices;
 
 namespace OtioSharp;
@@ -24,7 +25,14 @@ internal static class NativeLibraryResolver
             return IntPtr.Zero;
         }
 
-        foreach (var candidate in Candidates())
+        return LoadFrom(Candidates().ToList(), RuntimeIdentifier());
+    }
+
+    internal static readonly string[] SupportedRuntimeIdentifiers = ["win-x64", "linux-x64", "linux-musl-x64", "linux-arm64", "osx-arm64"];
+
+    internal static IntPtr LoadFrom(IReadOnlyList<string> candidates, string runtimeIdentifier)
+    {
+        foreach (var candidate in candidates)
         {
             if (File.Exists(candidate) && NativeLibrary.TryLoad(candidate, out var handle))
             {
@@ -32,7 +40,28 @@ internal static class NativeLibraryResolver
             }
         }
 
-        return IntPtr.Zero;
+        throw new DllNotFoundException(MissingMessage(candidates, runtimeIdentifier));
+    }
+
+    internal static string MissingMessage(IReadOnlyList<string> searched, string runtimeIdentifier)
+    {
+        var message = new StringBuilder();
+        message.Append("The OtioSharp native library was not found or could not be loaded. Searched exactly these locations: ");
+        message.Append(string.Join("; ", searched));
+        message.Append(". The operating system default library search path (current directory, PATH, system folders) is never used.");
+        if (!SupportedRuntimeIdentifiers.Contains(runtimeIdentifier, StringComparer.Ordinal))
+        {
+            message.Append(" There is no native package for ").Append(runtimeIdentifier);
+            message.Append(" and it is not supported; the supported platforms are ").Append(string.Join(", ", SupportedRuntimeIdentifiers));
+            message.Append(". To run on this platform, build native/otio_c from source and point OTIOSHARP_NATIVE_DIR at the folder that holds the library.");
+        }
+        else
+        {
+            message.Append(" Restore the OtioSharp.Native package for ").Append(runtimeIdentifier);
+            message.Append(", or point OTIOSHARP_NATIVE_DIR at the folder that holds a self-built library.");
+        }
+
+        return message.ToString();
     }
 
     private static IEnumerable<string> Candidates()

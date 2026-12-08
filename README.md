@@ -185,12 +185,12 @@ Managed targets: `net8.0` and `net10.0`. The C++ runtime is linked statically on
 ## Security notes
 
 - Parsing untrusted `.otio` input: `OtioObject.ReadFile`, `ReadString` and `ReadStream` read the
-  content once, bounded by `OtioReadOptions` (default 256 nesting levels and 64 MiB; change it per
+  content once, bounded by `OtioReadOptions` (default 256 nesting levels, 64 MiB, 200,000 OTIO objects, 3,000,000 values, 33,554,432 units of parse work and 64 levels of object nesting; change it per
   call by passing your own `OtioReadOptions`; `OtioReadOptions.Default` is an immutable shared instance
   and there is no process-wide setting), check size and depth, and parse that same content.
-  The native parser has its own guard and refuses text nested deeper than 1024 levels. The
-  remaining caveat is a very deep tree built in code, which can still exhaust the native stack
-  when cloned or serialized. See "Behavior notes" above.
+  The native parser applies the same checks to every text it parses and refuses text nested deeper
+  than 1024 levels. Writing or cloning an object tree nested deeper than 512 levels is refused
+  instead of overflowing the stack. See the wiki page "Security notes and limits" for what each limit bounds.
 - `OTIOSHARP_NATIVE_DIR` makes OtioSharp load the native library from the directory it names. Treat
   it like any other library search path and do not let untrusted users set it.
 - Native binaries are built with stack protector, `_FORTIFY_SOURCE`, full RELRO and non-executable
@@ -236,8 +236,11 @@ workflow on each release tag. Regenerate the API reference pages locally with
     mkdir -p runtimes/linux-x64/native && cp build/native/libotiosharp_native.so runtimes/linux-x64/native/
     dotnet test
 
-The managed library looks for the native library in `runtimes/<rid>/native` next to the
-application, or in the directory named by `OTIOSHARP_NATIVE_DIR`.
+The managed library looks for the native library only in the directory named by `OTIOSHARP_NATIVE_DIR`,
+then `runtimes/<rid>/native` next to the application, then the application directory. If none holds it,
+loading fails with a `DllNotFoundException` that lists those paths; the operating system search path is
+never used. `win-arm64`, `win-x86` and `osx-x64` have no native package: build `native/otio_c` and set
+`OTIOSHARP_NATIVE_DIR`.
 
 Packing needs the native library for every RID under `runtimes/<rid>/native` (CI builds them). See
 `docs/RELEASING.md`.
@@ -245,9 +248,9 @@ Packing needs the native library for every RID under `runtimes/<rid>/native` (CI
 ## Behavior notes
 
 - Threading: the OpenTimelineIO object graph is not thread-safe. The native shim serializes every entry point (including release on the finalizer thread) with one process-wide lock, which makes concurrent use of independent objects safe, but a graph shared between threads still needs the caller's own synchronization.
-- Untrusted input: `OtioObject.ReadFile` and `ReadString` check size and nesting depth before parsing (`OtioReadOptions`, default 256 levels and 64 MiB; change per call by passing your own `OtioReadOptions`; there is no process-wide setting). The native parser also refuses text nested deeper than 1024 levels. Objects built through the API are checked for cycles on insert, but very deep trees built in code can still exhaust the native stack when cloned or serialized.
+- Untrusted input: `OtioObject.ReadFile` and `ReadString` check size and nesting depth before parsing (`OtioReadOptions`, default 256 levels, 64 MiB, 200,000 OTIO objects, 3,000,000 values, 33,554,432 units of parse work and 64 levels of object nesting; change per call by passing your own `OtioReadOptions`; there is no process-wide setting). The native parser also refuses text nested deeper than 1024 levels. Objects built through the API are checked for cycles on insert, and writing or cloning a tree nested deeper than 512 object levels is refused.
 - Equality: `RationalTime` and `TimeRange` compare like opentime (values rescaled across rates, ranges within 1/384000 s). `GetHashCode` for `RationalTime` rounds to microseconds, and for `TimeRange` it is constant.
-- Metadata: dictionaries are read and written whole as JSON on each access, so each write is a read-modify-write. Values that are OpenTimelineIO objects cannot be stored. NaN and infinities round trip. The strings `@@otio-nan`, `@@otio-inf` and `@@otio-ninf` are reserved.
+- Metadata: dictionaries are read and written whole as JSON on each access, so each write is a read-modify-write, and every `Count`, indexer or `TryGetValue` call re-reads the whole dictionary. Values that are OpenTimelineIO objects cannot be stored. NaN and infinities round trip. The strings `@@otio-nan`, `@@otio-inf` and `@@otio-ninf` are reserved.
 - Native library mismatch: the ABI version is checked when the native library first loads. A mismatch surfaces as a `TypeInitializationException` wrapping an `OtioException`, for the rest of the process.
 
 ## License

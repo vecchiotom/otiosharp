@@ -20,11 +20,16 @@
 extern "C" {
 #endif
 
-#define OTIO_C_ABI_VERSION 3
+#define OTIO_C_ABI_VERSION 4
 #define OTIO_ERROR_MESSAGE_CAPACITY 512
 #define OTIO_MAX_INDENT 32
 #define OTIO_MAX_JSON_DEPTH 1024
 #define OTIO_MAX_FILE_BYTES 67108864
+#define OTIO_MAX_OBJECT_DEPTH 512
+#define OTIO_DEFAULT_MAX_OBJECTS 200000
+#define OTIO_DEFAULT_MAX_VALUES 3000000
+#define OTIO_DEFAULT_MAX_WORK 33554432
+#define OTIO_DEFAULT_MAX_OBJECT_DEPTH 64
 
 typedef enum otio_error_code {
     OTIO_OK = 0,
@@ -36,6 +41,12 @@ typedef enum otio_error_code {
     OTIO_ERR_OUT_OF_RANGE = 6,
     OTIO_ERR_TOO_DEEP = 7,
     OTIO_ERR_TOO_LARGE = 8,
+    OTIO_ERR_TOO_MANY_OBJECTS = 9,
+    OTIO_ERR_OBJECTS_TOO_DEEP = 10,
+    OTIO_ERR_TOO_MANY_VALUES = 11,
+    OTIO_ERR_TOO_MUCH_WORK = 12,
+    OTIO_ERR_UNKNOWN_SCHEMA = 13,
+    OTIO_ERR_NOT_REGULAR_FILE = 14,
     OTIO_ERR_CORE_BASE = 1000
 } otio_error_code;
 
@@ -45,6 +56,14 @@ typedef struct otio_error {
 } otio_error;
 
 typedef struct otio_object otio_object;
+
+typedef struct otio_read_limits {
+    int64_t max_objects;
+    int64_t max_values;
+    int64_t max_work;
+    int32_t max_object_depth;
+    int32_t reserved;
+} otio_read_limits;
 
 typedef struct otio_rational_time {
     double value;
@@ -61,6 +80,8 @@ OTIO_C_API int32_t otio_abi_version(void);
 
 OTIO_C_API otio_object* otio_read_file(const char* utf8_path, otio_error* error);
 OTIO_C_API otio_object* otio_read_string(const char* utf8_json, otio_error* error);
+OTIO_C_API otio_object* otio_read_file_limited(const char* utf8_path, const otio_read_limits* limits, otio_error* error);
+OTIO_C_API otio_object* otio_read_string_limited(const char* utf8_json, const otio_read_limits* limits, otio_error* error);
 
 OTIO_C_API char* otio_write_string(const otio_object* object, int32_t indent, otio_error* error);
 OTIO_C_API char* otio_to_json_string(const otio_object* object, int32_t indent, otio_error* error);

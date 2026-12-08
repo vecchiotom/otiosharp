@@ -77,7 +77,8 @@ public abstract class OtioObject : SafeHandle
 
         using (stream)
         {
-            return ReadCheckedString((options ?? OtioReadOptions.Default).ReadChecked(stream));
+            var effective = options ?? OtioReadOptions.Default;
+            return ReadCheckedString(effective.ReadChecked(stream), effective);
         }
     }
 
@@ -85,21 +86,24 @@ public abstract class OtioObject : SafeHandle
     public static OtioObject ReadStream(Stream stream, OtioReadOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(stream);
-        return ReadCheckedString((options ?? OtioReadOptions.Default).ReadChecked(stream));
+        var effective = options ?? OtioReadOptions.Default;
+        return ReadCheckedString(effective.ReadChecked(stream), effective);
     }
 
     /// <summary>Parses an OTIO JSON document and returns the root object as its typed wrapper. The text is checked against <paramref name="options"/> (default <see cref="OtioReadOptions.Default"/>) first.</summary>
     public static unsafe OtioObject ReadString(string json, OtioReadOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(json);
-        (options ?? OtioReadOptions.Default).CheckText(json);
-        return ReadCheckedString(json);
+        var effective = options ?? OtioReadOptions.Default;
+        effective.CheckText(json);
+        return ReadCheckedString(json, effective);
     }
 
-    private static unsafe OtioObject ReadCheckedString(string json)
+    private static unsafe OtioObject ReadCheckedString(string json, OtioReadOptions options)
     {
         NativeError error = default;
-        return Wrap(NativeMethods.ReadString(json, &error), error);
+        var limits = options.ToNativeLimits();
+        return Wrap(NativeMethods.ReadStringLimited(json, &limits, &error), error);
     }
 
     /// <summary>The largest indent accepted by <see cref="ToJson(int)"/>; larger values are clamped.</summary>
@@ -113,7 +117,7 @@ public abstract class OtioObject : SafeHandle
         return TakeString(NativeMethods.WriteString(pin.Handle, ClampIndent(indent), &error), error);
     }
 
-    /// <summary>Serializes the object, downgrading each named schema to the given version.</summary>
+    /// <summary>Serializes the object, downgrading each named schema to the given version. A name that is not a registered schema raises <see cref="OtioException"/> with code 13 (<see cref="OtioReadOptions.UnknownSchemaCode"/>).</summary>
     public unsafe string ToJson(IReadOnlyDictionary<string, int> targetVersions, int indent = 4)
     {
         ArgumentNullException.ThrowIfNull(targetVersions);

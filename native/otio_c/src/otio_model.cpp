@@ -158,6 +158,51 @@ bool would_create_cycle(SO* container, SO* child)
     return subtree_contains(child, container);
 }
 
+}
+
+bool otio_internal::object_tree_too_deep(otio::SerializableObject* root)
+{
+    std::vector<std::pair<SO*, int>> pending{{root, 1}};
+    while (!pending.empty())
+    {
+        auto [current, level] = pending.back();
+        pending.pop_back();
+        if (level > OTIO_MAX_OBJECT_DEPTH)
+            return true;
+        auto push = [&](SO* child) {
+            if (child)
+                pending.emplace_back(child, level + 1);
+        };
+        if (auto* composition = dynamic_cast<otio::Composition*>(current))
+        {
+            for (auto& child : composition->children())
+                push(child.value);
+        }
+        else if (auto* collection = dynamic_cast<otio::SerializableCollection*>(current))
+        {
+            for (auto& child : collection->children())
+                push(child.value);
+        }
+        else if (auto* timeline = dynamic_cast<otio::Timeline*>(current))
+            push(timeline->tracks());
+        if (auto* item = dynamic_cast<otio::Item*>(current))
+        {
+            for (auto& effect : item->effects())
+                push(effect.value);
+            for (auto& marker : item->markers())
+                push(marker.value);
+        }
+        if (auto* clip = dynamic_cast<otio::Clip*>(current))
+        {
+            for (auto& reference : clip->media_references())
+                push(reference.second);
+        }
+    }
+    return false;
+}
+
+namespace {
+
 std::vector<SO*> child_pointers(otio::SerializableCollection* collection)
 {
     std::vector<SO*> result;
@@ -178,6 +223,8 @@ char* otio_write_string_downgraded(const otio_object* object, int32_t indent, co
             invalid(error, "object or manifest is null");
             return nullptr;
         }
+        otio::schema_version_map registered;
+        otio::TypeRegistry::instance().type_version_map(registered);
         otio::schema_version_map targets;
         std::stringstream stream(manifest);
         std::string entry;
@@ -189,7 +236,26 @@ char* otio_write_string_downgraded(const otio_object* object, int32_t indent, co
                 invalid(error, "manifest entries must look like Name=version");
                 return nullptr;
             }
-            targets[entry.substr(0, split)] = std::stoi(entry.substr(split + 1));
+            const std::string name = entry.substr(0, split);
+            if (registered.find(name) == registered.end())
+            {
+                set_error(error, OTIO_ERR_UNKNOWN_SCHEMA, "manifest names a schema that is not registered");
+                return nullptr;
+            }
+            try
+            {
+                targets[name] = std::stoi(entry.substr(split + 1));
+            }
+            catch (const std::logic_error&)
+            {
+                invalid(error, "manifest versions must be integers");
+                return nullptr;
+            }
+        }
+        if (object_tree_too_deep(object->core.value))
+        {
+            set_error(error, OTIO_ERR_TOO_DEEP, "object tree is nested too deeply");
+            return nullptr;
         }
         otio::ErrorStatus status;
         std::string json = object->core.value->to_json_string(&status, &targets, clamp_indent(indent));
@@ -257,6 +323,11 @@ otio_object* otio_clone(const otio_object* object, otio_error* error)
             invalid(error, "object is null");
             return nullptr;
         }
+        if (object_tree_too_deep(object->core.value))
+        {
+            set_error(error, OTIO_ERR_TOO_DEEP, "object tree is nested too deeply");
+            return nullptr;
+        }
         otio::ErrorStatus status;
         SO* copy = object->core.value->clone(&status);
         if (!copy || core_status(error, status) != OTIO_OK)
@@ -291,6 +362,8 @@ int32_t otio_is_equivalent(const otio_object* left, const otio_object* right)
         return 0;
     try
     {
+        if (object_tree_too_deep(left->core.value) || object_tree_too_deep(right->core.value))
+            return 0;
         return left->core.value->is_equivalent_to(*right->core.value) ? 1 : 0;
     }
     catch (...)
@@ -676,11 +749,8 @@ int32_t otio_set_dict_json(otio_object* object, const char* key, const char* jso
         auto* dictionary = dictionary_of(object, key);
         if (!dictionary)
             return unsupported(error, key);
-        if (json_too_deep(json, std::strlen(json)))
-        {
-            set_error(error, OTIO_ERR_TOO_DEEP, "json nesting is too deep");
-            return OTIO_ERR_TOO_DEEP;
-        }
+        if (!within_read_limits(json, std::strlen(json), default_read_limits(), error))
+            return error ? error->code : OTIO_ERR_TOO_DEEP;
         std::any parsed;
         otio::ErrorStatus status;
         if (!otio::deserialize_json_from_string(json, &parsed, &status))

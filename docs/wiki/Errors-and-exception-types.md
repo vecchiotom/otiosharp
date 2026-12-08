@@ -15,8 +15,14 @@ Every error this library raises for its own reasons is one of the types below. E
 | 5 | none | The insert would create a cycle. |
 | 6 | none | A value is out of range, such as a number that does not fit 32 bits. |
 | -1 | none | The native library loaded, but its ABI version does not match the managed library. |
-| 7 | `OtioReadOptions.NestingTooDeepCode` | The document nests deeper than `MaxDepth`. Also raised for malformed metadata JSON and for cyclic or too deeply nested metadata writes. |
+| 7 | `OtioReadOptions.NestingTooDeepCode` | The document nests deeper than `MaxDepth`. Also raised for malformed metadata JSON, for cyclic or too deeply nested metadata writes, and for writing or cloning an object tree nested deeper than 512 levels. |
 | 8 | `OtioReadOptions.DocumentTooLargeCode` | The document is larger than `MaxBytes`. |
+| 9 | `OtioReadOptions.TooManyObjectsCode` | The document holds more OTIO objects than `MaxObjects`. |
+| 10 | `OtioReadOptions.ObjectsTooDeepCode` | OTIO objects nest deeper than `MaxObjectDepth`. |
+| 11 | `OtioReadOptions.TooManyValuesCode` | The document holds more JSON values than `MaxValues`. |
+| 12 | `OtioReadOptions.TooMuchWorkCode` | The document costs more to parse than `MaxWork`. |
+| 13 | `OtioReadOptions.UnknownSchemaCode` | A downgrade manifest names a schema that is not registered. |
+| 14 | `OtioReadOptions.NotRegularFileCode` | A native file read targeted something other than a regular file. |
 | 1005 | none | The document is not valid UTF-8 or contains a NUL character. |
 | 1007 | `OtioReadOptions.FileOpenFailedCode` | The file cannot be opened. |
 
@@ -60,4 +66,4 @@ All derive from `BundleException`.
 
 ## Native loading
 
-A native library that cannot be found surfaces as a `TypeInitializationException` whose inner exception is a `DllNotFoundException`. A library whose ABI version does not match surfaces as a `TypeInitializationException` wrapping an `OtioException` with `Code` -1. See [Native packages and platforms](Native-packages-and-platforms#version-mismatch).
+A native library that cannot be found surfaces as a `TypeInitializationException` whose inner exception is a `DllNotFoundException`; its message lists every location searched, and says so when the platform has no native package. The operating system default search path is never used. A library whose ABI version does not match surfaces as a `TypeInitializationException` wrapping an `OtioException` with `Code` -1. See [Native packages and platforms](Native-packages-and-platforms#version-mismatch).

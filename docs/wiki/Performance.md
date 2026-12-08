@@ -12,7 +12,7 @@ The `bench` workflow runs the same five operations on the same generated inputs 
 - Python: `opentimelineio` 0.18.1 and `otio-cmx3600-adapter` 1.0.0, timed with pyperf.
 - Memory: peak resident memory growth of a fresh process per operation, which includes native memory on both sides.
 
-The default 64 MiB read limit refuses the 50,000-clip file, so the benchmark raises it; real inputs of this size need `MaxBytes` raised. The 50,000-clip Python timing uses fewer worker processes than the other sizes to keep the run short; the method is otherwise the same.
+The default 64 MiB read limit refuses the 50,000-clip file, so the benchmark raises it, together with `MaxObjects`, `MaxValues` and `MaxWork`; real inputs of this size need those raised too. The 50,000-clip Python timing uses fewer worker processes than the other sizes to keep the run short; the method is otherwise the same.
 
 Numbers vary by runner, so compare rows within one run.
 

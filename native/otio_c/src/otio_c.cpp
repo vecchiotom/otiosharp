@@ -1,5 +1,12 @@
 #include "otio_internal.h"
 
+#if !defined(_WIN32)
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <cerrno>
+#endif
+
 using namespace otio_internal;
 
 #define OTIO_STRINGIFY_VALUE(value) #value
@@ -9,9 +16,35 @@ using namespace otio_internal;
 
 namespace {
 
+bool append_bounded(std::string& content, const char* data, size_t size, otio_error* error)
+{
+    content.append(data, size);
+    if (content.size() > static_cast<size_t>(OTIO_MAX_FILE_BYTES))
+    {
+        set_error(error, OTIO_ERR_TOO_LARGE, "file exceeds the maximum document size");
+        return false;
+    }
+    return true;
+}
+
+#if defined(_WIN32)
+
 bool read_bounded_file(const char* utf8_path, std::string& content, otio_error* error)
 {
-    std::ifstream input(std::filesystem::u8path(utf8_path), std::ios::binary);
+    const std::filesystem::path path = std::filesystem::u8path(utf8_path);
+    std::error_code status_error;
+    const auto status = std::filesystem::status(path, status_error);
+    if (status_error || status.type() == std::filesystem::file_type::not_found)
+    {
+        set_core_error(error, otio::ErrorStatus(otio::ErrorStatus::FILE_OPEN_FAILED, utf8_path));
+        return false;
+    }
+    if (status.type() != std::filesystem::file_type::regular)
+    {
+        set_error(error, OTIO_ERR_NOT_REGULAR_FILE, "path is not a regular file");
+        return false;
+    }
+    std::ifstream input(path, std::ios::binary);
     if (!input)
     {
         set_core_error(error, otio::ErrorStatus(otio::ErrorStatus::FILE_OPEN_FAILED, utf8_path));
@@ -20,14 +53,108 @@ bool read_bounded_file(const char* utf8_path, std::string& content, otio_error* 
     char buffer[65536];
     while (input.read(buffer, sizeof(buffer)) || input.gcount() > 0)
     {
-        content.append(buffer, static_cast<size_t>(input.gcount()));
-        if (content.size() > static_cast<size_t>(OTIO_MAX_FILE_BYTES))
+        if (!append_bounded(content, buffer, static_cast<size_t>(input.gcount()), error))
+            return false;
+    }
+    return true;
+}
+
+#else
+
+bool read_bounded_file(const char* utf8_path, std::string& content, otio_error* error)
+{
+    const int descriptor = ::open(utf8_path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    if (descriptor < 0)
+    {
+        set_core_error(error, otio::ErrorStatus(otio::ErrorStatus::FILE_OPEN_FAILED, utf8_path));
+        return false;
+    }
+    struct stat information;
+    if (::fstat(descriptor, &information) != 0 || !S_ISREG(information.st_mode))
+    {
+        ::close(descriptor);
+        set_error(error, OTIO_ERR_NOT_REGULAR_FILE, "path is not a regular file");
+        return false;
+    }
+    char buffer[65536];
+    for (;;)
+    {
+        const ssize_t count = ::read(descriptor, buffer, sizeof(buffer));
+        if (count < 0 && errno == EINTR)
+            continue;
+        if (count <= 0)
+            break;
+        if (!append_bounded(content, buffer, static_cast<size_t>(count), error))
         {
-            set_error(error, OTIO_ERR_TOO_LARGE, "file exceeds the maximum document size");
+            ::close(descriptor);
             return false;
         }
     }
+    ::close(descriptor);
     return true;
+}
+
+#endif
+
+otio_object* read_file_with(const char* utf8_path, const otio_read_limits& limits, otio_error* error)
+{
+    std::lock_guard<std::recursive_mutex> lock(shim_mutex());
+    clear_error(error);
+    if (!utf8_path)
+    {
+        set_error(error, OTIO_ERR_INVALID_ARGUMENT, "path is null");
+        return nullptr;
+    }
+    if (!valid_read_limits(limits))
+    {
+        set_error(error, OTIO_ERR_INVALID_ARGUMENT, "read limits are out of range");
+        return nullptr;
+    }
+    try
+    {
+        std::string content;
+        if (!read_bounded_file(utf8_path, content, error))
+            return nullptr;
+        if (!within_read_limits(content.data(), content.size(), limits, error))
+            return nullptr;
+        otio::ErrorStatus status;
+        auto* core = otio::SerializableObject::from_json_string(content, &status);
+        return finish_read(core, status, error);
+    }
+    catch (...)
+    {
+        set_current_exception(error);
+        return nullptr;
+    }
+}
+
+otio_object* read_string_with(const char* utf8_json, const otio_read_limits& limits, otio_error* error)
+{
+    std::lock_guard<std::recursive_mutex> lock(shim_mutex());
+    clear_error(error);
+    if (!utf8_json)
+    {
+        set_error(error, OTIO_ERR_INVALID_ARGUMENT, "json is null");
+        return nullptr;
+    }
+    if (!valid_read_limits(limits))
+    {
+        set_error(error, OTIO_ERR_INVALID_ARGUMENT, "read limits are out of range");
+        return nullptr;
+    }
+    try
+    {
+        if (!within_read_limits(utf8_json, std::strlen(utf8_json), limits, error))
+            return nullptr;
+        otio::ErrorStatus status;
+        auto* core = otio::SerializableObject::from_json_string(utf8_json, &status);
+        return finish_read(core, status, error);
+    }
+    catch (...)
+    {
+        set_current_exception(error);
+        return nullptr;
+    }
 }
 
 }
@@ -46,59 +173,22 @@ int32_t otio_abi_version(void)
 
 otio_object* otio_read_file(const char* utf8_path, otio_error* error)
 {
-    std::lock_guard<std::recursive_mutex> lock(shim_mutex());
-    clear_error(error);
-    if (!utf8_path)
-    {
-        set_error(error, OTIO_ERR_INVALID_ARGUMENT, "path is null");
-        return nullptr;
-    }
-    try
-    {
-        std::string content;
-        if (!read_bounded_file(utf8_path, content, error))
-            return nullptr;
-        if (json_too_deep(content.data(), content.size()))
-        {
-            set_error(error, OTIO_ERR_TOO_DEEP, "json nesting is too deep");
-            return nullptr;
-        }
-        otio::ErrorStatus status;
-        auto* core = otio::SerializableObject::from_json_string(content, &status);
-        return finish_read(core, status, error);
-    }
-    catch (...)
-    {
-        set_current_exception(error);
-        return nullptr;
-    }
+    return read_file_with(utf8_path, default_read_limits(), error);
 }
 
 otio_object* otio_read_string(const char* utf8_json, otio_error* error)
 {
-    std::lock_guard<std::recursive_mutex> lock(shim_mutex());
-    clear_error(error);
-    if (!utf8_json)
-    {
-        set_error(error, OTIO_ERR_INVALID_ARGUMENT, "json is null");
-        return nullptr;
-    }
-    if (json_too_deep(utf8_json, std::strlen(utf8_json)))
-    {
-        set_error(error, OTIO_ERR_TOO_DEEP, "json nesting is too deep");
-        return nullptr;
-    }
-    try
-    {
-        otio::ErrorStatus status;
-        auto* core = otio::SerializableObject::from_json_string(utf8_json, &status);
-        return finish_read(core, status, error);
-    }
-    catch (...)
-    {
-        set_current_exception(error);
-        return nullptr;
-    }
+    return read_string_with(utf8_json, default_read_limits(), error);
+}
+
+otio_object* otio_read_file_limited(const char* utf8_path, const otio_read_limits* limits, otio_error* error)
+{
+    return read_file_with(utf8_path, limits ? *limits : default_read_limits(), error);
+}
+
+otio_object* otio_read_string_limited(const char* utf8_json, const otio_read_limits* limits, otio_error* error)
+{
+    return read_string_with(utf8_json, limits ? *limits : default_read_limits(), error);
 }
 
 char* otio_write_string(const otio_object* object, int32_t indent, otio_error* error)
@@ -112,6 +202,11 @@ char* otio_write_string(const otio_object* object, int32_t indent, otio_error* e
     }
     try
     {
+        if (object_tree_too_deep(object->core.value))
+        {
+            set_error(error, OTIO_ERR_TOO_DEEP, "object tree is nested too deeply");
+            return nullptr;
+        }
         otio::ErrorStatus status;
         std::string json = object->core.value->to_json_string(&status, nullptr, clamp_indent(indent));
         if (status.outcome != otio::ErrorStatus::OK)

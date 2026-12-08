@@ -2,7 +2,18 @@
 
 ## Untrusted `.otio` input
 
-`OtioObject.ReadFile`, `ReadString` and `ReadStream` read the content once, check its size and nesting depth against `OtioReadOptions`, and parse that same content. The defaults are 256 nesting levels and 64 MiB. Change them by passing your own `OtioReadOptions` to a call (`OtioReadOptions.Default` is immutable; use `OtioReadOptions.Default with { MaxDepth = 64 }` to derive one); `MaxDepth` accepts 1 to 1024 and `MaxBytes` accepts 1 to `Int32.MaxValue`.
+`OtioObject.ReadFile`, `ReadString` and `ReadStream` read the content once, check it against `OtioReadOptions` in one linear pass that allocates nothing proportional to the input, and parse that same content. The native parser costs far more than the file size suggests: about 0.7 to 2.1 KiB per OTIO object, up to about 230 bytes per JSON value, and CPU that grows with nesting because it copies each finished subtree into its parent at every level. A hostile 64 MiB file can therefore ask for several GiB or many minutes if only the size is limited, so the options bound the work as well:
+
+| Option | Default | Refused with | Bounds |
+| --- | --- | --- | --- |
+| `MaxBytes` | 64 MiB | code 8 | the input size (1 to `Int32.MaxValue`) |
+| `MaxDepth` | 256 | code 7 | JSON nesting (1 to 1024) |
+| `MaxObjects` | 200,000 | code 9 | objects carrying an `OTIO_SCHEMA` key, at any depth; about 420 MiB at the limit |
+| `MaxObjectDepth` | 64 | code 10 | OTIO objects nested inside one another, counted apart from JSON nesting (1 to 512); real timelines nest about 5 to 10 levels |
+| `MaxValues` | 3,000,000 | code 11 | every JSON value, at any depth; about 700 MiB at the limit |
+| `MaxWork` | 33,554,432 | code 12 | the sum over every JSON value of its nesting depth; about 8 seconds of native CPU at the limit |
+
+At the defaults the worst case measured on Linux x64 stays near 1 GiB of native memory and about 8 seconds of CPU, instead of about 5 GiB and about 11 minutes. The native lock is held for the whole parse, so every other OTIO call in the process waits; lower `MaxWork` where that matters. Genuine files at the defaults: a 16 MiB timeline of 100,000 clips uses about 225 MiB and 0.6 seconds. Raise the limits per call for larger trusted files. `OtioReadOptions.Default` is immutable; use `OtioReadOptions.Default with { MaxObjects = 1_000_000 }` to derive a variant.
 
 ```csharp readme:read-limits
 var limits = new OtioReadOptions { MaxDepth = 64, MaxBytes = 16 };
@@ -16,8 +27,9 @@ catch (OtioException error) when (error.Code == OtioReadOptions.DocumentTooLarge
 }
 ```
 
-- The native parser has its own guard and refuses text nested deeper than 1024 levels.
-- Objects built through the API are checked for cycles on insert. A very deep tree built in code can still exhaust the native stack when cloned or serialized.
+- The native parser applies the same checks to every text it parses, including metadata set through the API (with the default limits), and refuses text nested deeper than 1024 levels.
+- Objects built through the API are checked for cycles on insert. Writing, cloning and comparing a tree nested deeper than 512 object levels is refused with code 7 (comparison returns `false`), so a deep tree built in code no longer exhausts the native stack on those calls; releasing such a tree is not guarded.
+- A native file read refuses anything that is not a regular file (a pipe, a device, a directory) with code 14, and opens files without blocking.
 - A file that cannot be opened fails closed with an `OtioException` whose `Code` is `OtioReadOptions.FileOpenFailedCode`.
 
 ## FCPXML input
@@ -37,7 +49,7 @@ catch (OtioException error) when (error.Code == OtioReadOptions.DocumentTooLarge
 
 ## Native library location
 
-`OTIOSHARP_NATIVE_DIR` makes OtioSharp load the native library from the directory it names. Treat it like any other library search path and do not let untrusted users set it.
+`OTIOSHARP_NATIVE_DIR` makes OtioSharp load the native library from the directory it names. Treat it like any other library search path and do not let untrusted users set it. The search is closed: only the variable's directory, `runtimes/<rid>/native` and the application directory are tried, and a miss throws `DllNotFoundException` instead of falling back to the operating system search path. See [Native packages and platforms](Native-packages-and-platforms#where-the-library-is-loaded-from).
 
 ## Native binary hardening
 

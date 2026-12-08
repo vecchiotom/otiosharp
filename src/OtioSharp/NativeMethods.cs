@@ -29,7 +29,7 @@ internal unsafe struct NativeError
 
 internal static class NativeAbi
 {
-    internal const int Expected = 3;
+    internal const int Expected = 4;
 
     internal static void Verify(int actual)
     {
@@ -40,6 +40,16 @@ internal static class NativeAbi
                 $"The native library reports ABI version {actual} but this build of OtioSharp requires {Expected}.");
         }
     }
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct NativeReadLimits
+{
+    internal long MaxObjects;
+    internal long MaxValues;
+    internal long MaxWork;
+    internal int MaxObjectDepth;
+    internal int Reserved;
 }
 
 internal static unsafe partial class NativeMethods
@@ -63,6 +73,9 @@ internal static unsafe partial class NativeMethods
 
     [LibraryImport(Library, EntryPoint = "otio_read_string", StringMarshalling = StringMarshalling.Utf8)]
     internal static partial IntPtr ReadString(string json, NativeError* error);
+
+    [LibraryImport(Library, EntryPoint = "otio_read_string_limited", StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial IntPtr ReadStringLimited(string json, NativeReadLimits* limits, NativeError* error);
 
     [LibraryImport(Library, EntryPoint = "otio_write_string")]
     internal static partial IntPtr WriteString(IntPtr handle, int indent, NativeError* error);
