@@ -198,23 +198,31 @@ Managed targets: `net8.0` and `net10.0`. The C++ runtime is linked statically on
 
 ## Performance
 
-Method: the same operations (read and write `.otio`, walk all clips, read and write CMX 3600 EDL) run on the
-same generated timelines of 10, 1,000 and 50,000 clips with OtioSharp (BenchmarkDotNet) and with the Python
-`opentimelineio` package (pyperf), on the same GitHub Actions runner.
+Method: the same operations (read and write `.otio`, walk all clips, read and write CMX 3600 EDL) run on the same generated timelines of 10, 1,000 and 50,000 clips with OtioSharp (BenchmarkDotNet) and with the Python `opentimelineio` package (pyperf), on the same GitHub Actions runner; times are medians and memory is the peak resident-memory growth of a fresh process.
 
-| Field | Value |
-|---|---|
-| Runner | _to be filled from the run_ |
-| OS | _to be filled from the run_ |
-| CPU model | _to be filled from the run_ |
-| Cores | _to be filled from the run_ |
-| RAM | _to be filled from the run_ |
-| .NET SDK | _to be filled from the run_ |
-| Python | _to be filled from the run_ |
-| opentimelineio | _to be filled from the run_ |
-| BenchmarkDotNet | _to be filled from the run_ |
+Run of 2026-12-08 on commit `16b0833` ([workflow run](https://github.com/vecchiotom/otiosharp/actions/runs/48051135905)). Numbers vary by runner.
 
-Results are in the wiki Performance page; reproduce with `bench/README.md`.
+**ubuntu-24.04 (linux-x64)** (Intel(R) Xeon(R) 6975P-C, 4 cores, 15.3 GiB RAM, .NET SDK 10.0.404, Python 3.12.16, opentimelineio 0.18.1, BenchmarkDotNet 0.15.8)
+
+| Operation (50,000 clips) | OtioSharp median | Python median | Faster | Peak RSS growth, OtioSharp / Python |
+|---|---:|---:|---|---:|
+| Read .otio | 1.313 s | 898.868 ms | Python faster, 1.46x | 711.5 MiB / 222.6 MiB |
+| Write .otio | 486.429 ms | 820.058 ms | OtioSharp faster, 1.69x | 357.8 MiB / 400.0 KiB |
+| Walk all clips | 43.871 ms | 72.403 ms | OtioSharp faster, 1.65x | 6.4 MiB / 5.9 MiB |
+| Read EDL | 598.322 ms | 13.337 s | OtioSharp faster, 22.29x | 196.3 MiB / 87.2 MiB |
+| Write EDL | 4.853 s | 4.739 s | Python faster, 1.02x | 199.7 MiB / 34.6 MiB |
+
+**ubuntu-24.04-arm (linux-arm64)** (Neoverse-N2, 4 cores, 15.6 GiB RAM, .NET SDK 10.0.404, Python 3.12.16, opentimelineio 0.18.1, BenchmarkDotNet 0.15.8)
+
+| Operation (50,000 clips) | OtioSharp median | Python median | Faster | Peak RSS growth, OtioSharp / Python |
+|---|---:|---:|---|---:|
+| Read .otio | 1.582 s | 1.005 s | Python faster, 1.57x | 711.4 MiB / 221.1 MiB |
+| Write .otio | 510.862 ms | 1.319 s | OtioSharp faster, 2.58x | 358.0 MiB / 396.0 KiB |
+| Walk all clips | 59.792 ms | 109.361 ms | OtioSharp faster, 1.83x | 6.7 MiB / 6.0 MiB |
+| Read EDL | 820.775 ms | 4.996 s | OtioSharp faster, 6.09x | 180.8 MiB / 88.9 MiB |
+| Write EDL | 8.761 s | 7.873 s | Python faster, 1.11x | 207.2 MiB / 34.7 MiB |
+
+Python is faster at reading `.otio` files at 1,000 and 50,000 clips and at writing a 50,000-clip EDL on both runners, and uses less peak memory in every row where the two differ. All sizes, input sizes and the other columns are in the wiki Performance page; reproduce with `bench/README.md`.
 
 ## API documentation
 
