@@ -7,6 +7,7 @@ objects and writes a timeline back to FCPXML, with no Python and no extra native
     dotnet add package OtioSharp.Adapters.Fcpx --prerelease
 
 ```csharp
+using OtioSharp;
 using OtioSharp.Adapters.Fcpx;
 
 var root = Fcpx.ReadFile("project.fcpxml");

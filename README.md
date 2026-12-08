@@ -6,7 +6,7 @@
 [![OtioSharp.Bundles on NuGet](https://img.shields.io/nuget/vpre/OtioSharp.Bundles)](https://www.nuget.org/packages/OtioSharp.Bundles)
 [![NuGet downloads of OtioSharp](https://img.shields.io/nuget/dt/OtioSharp)](https://www.nuget.org/packages/OtioSharp)
 [![CI status](https://github.com/vecchiotom/otiosharp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vecchiotom/otiosharp/actions/workflows/ci.yml)
-[![License: Apache-2.0](https://img.shields.io/github/license/vecchiotom/otiosharp)](LICENSE)
+[![License: Apache-2.0](https://img.shields.io/github/license/vecchiotom/otiosharp)](https://github.com/vecchiotom/otiosharp/blob/main/LICENSE)
 
 Unofficial .NET bindings for [OpenTimelineIO](https://github.com/AcademySoftwareFoundation/OpenTimelineIO) (OTIO).
 
@@ -15,7 +15,7 @@ and write `.otio` timelines from C# with no Python at runtime and no extra nativ
 
 OpenTimelineIO is a project of the Academy Software Foundation (ASWF) and is licensed under
 Apache-2.0. OtioSharp is a community project and is not affiliated with or endorsed by ASWF or the
-OpenTimelineIO project. See `NOTICE`.
+OpenTimelineIO project. See [`NOTICE`](https://github.com/vecchiotom/otiosharp/blob/main/NOTICE).
 
 ## Install
 
@@ -121,7 +121,7 @@ using var fromEdl = Cmx3600.ReadFile("cut.edl", new Cmx3600ReadOptions { Rate = 
 Console.WriteLine($"{fromEdl.FindClips().Count} clip, {fromEdl.Duration.ToSeconds()} s");
 ```
 
-More guides are on the [wiki](https://github.com/vecchiotom/otiosharp/wiki); the sources are in `docs/wiki`.
+More guides are on the [wiki](https://github.com/vecchiotom/otiosharp/wiki); the sources are in [`docs/wiki`](https://github.com/vecchiotom/otiosharp/blob/main/docs/wiki).
 
 ## EDL adapter
 
@@ -137,7 +137,7 @@ var timeline = Cmx3600.ReadFile("cut.edl", new Cmx3600ReadOptions { Rate = 25 })
 string edl = Cmx3600.Write(timeline, new Cmx3600WriteOptions { Style = Cmx3600Style.Nucoda });
 ```
 
-Its behavior is checked against the Python adapter as a test oracle, see `tests/Parity/README.md`.
+Its behavior is checked against the Python adapter as a test oracle, see [`tests/Parity/README.md`](https://github.com/vecchiotom/otiosharp/blob/main/tests/Parity/README.md).
 
 ## File bundles
 
@@ -166,8 +166,8 @@ Console.WriteLine(reference.TargetUrl);
 work.Delete(true);
 ```
 
-See `src/OtioSharp.Bundles/README.md` for the options, the limits and the differences from upstream, and
-`tests/ParityBundles/README.md` for how the behavior is checked against the Python adapters.
+See [`src/OtioSharp.Bundles/README.md`](https://github.com/vecchiotom/otiosharp/blob/main/src/OtioSharp.Bundles/README.md) for the options, the limits and the differences from upstream, and
+[`tests/ParityBundles/README.md`](https://github.com/vecchiotom/otiosharp/blob/main/tests/ParityBundles/README.md) for how the behavior is checked against the Python adapters.
 
 ## Platforms
 
@@ -190,7 +190,7 @@ Managed targets: `net8.0` and `net10.0`. The C++ runtime is linked statically on
   and there is no process-wide setting), check size and depth, and parse that same content.
   The native parser has its own guard and refuses text nested deeper than 1024 levels. The
   remaining caveat is a very deep tree built in code, which can still exhaust the native stack
-  when cloned or serialized. See "Behavior notes" above.
+  when cloned or serialized. See "Behavior notes" below.
 - `OTIOSHARP_NATIVE_DIR` makes OtioSharp load the native library from the directory it names. Treat
   it like any other library search path and do not let untrusted users set it.
 - Native binaries are built with stack protector, `_FORTIFY_SOURCE`, full RELRO and non-executable
@@ -240,7 +240,7 @@ The managed library looks for the native library in `runtimes/<rid>/native` next
 application, or in the directory named by `OTIOSHARP_NATIVE_DIR`.
 
 Packing needs the native library for every RID under `runtimes/<rid>/native` (CI builds them). See
-`docs/RELEASING.md`.
+[`docs/RELEASING.md`](https://github.com/vecchiotom/otiosharp/blob/main/docs/RELEASING.md).
 
 ## Behavior notes
 
@@ -252,7 +252,7 @@ Packing needs the native library for every RID under `runtimes/<rid>/native` (CI
 
 ## License
 
-Apache-2.0. See `LICENSE` and `NOTICE`. Licence texts of the bundled native components (OpenTimelineIO, Imath, RapidJSON) are in `THIRD-PARTY-NOTICES.txt`, which ships in every package.
+Apache-2.0. See [`LICENSE`](https://github.com/vecchiotom/otiosharp/blob/main/LICENSE) and [`NOTICE`](https://github.com/vecchiotom/otiosharp/blob/main/NOTICE). Licence texts of the bundled native components (OpenTimelineIO, Imath, RapidJSON) are in [`THIRD-PARTY-NOTICES.txt`](https://github.com/vecchiotom/otiosharp/blob/main/THIRD-PARTY-NOTICES.txt), which ships in every package.
 
 ## FCPXML adapter
 
@@ -286,5 +286,5 @@ Exact NTSC rates (29.97, 23.976, 59.94) are available with `ExactRates` on the r
 by default they are read at integer rates, as upstream does.
 Untrusted input is expected: DTDs and entities are refused, and sizes, depth and counts are bounded. Its
 behavior is checked against the Python adapter as a test oracle, see
-`tests/OtioSharp.Adapters.Fcpx.Tests/Parity/README.md`.
+[`tests/OtioSharp.Adapters.Fcpx.Tests/Parity/README.md`](https://github.com/vecchiotom/otiosharp/blob/main/tests/OtioSharp.Adapters.Fcpx.Tests/Parity/README.md).
 
