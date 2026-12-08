@@ -18,7 +18,7 @@ follow the git tags (`vX.Y.Z-preview.N`).
   76.74 MB to 1.44 KB. No public API change; the limits and error codes are unchanged. The memory
   attribution is in `docs/read-path-memory.md`.
 
-## [0.1.0-preview.3] - Unreleased
+## [0.1.0] - 2026-12-08
 
 ### Added
 
@@ -305,7 +305,7 @@ These are accepted and documented; see the wiki page "Security notes and limits"
 - Files are read once under a size limit, and the same buffer is checked for depth and parsed.
   A file that cannot be opened fails closed, and read limits are validated.
 
-[Unreleased]: https://github.com/vecchiotom/otiosharp/compare/v0.1.0-preview.2...HEAD
-[0.1.0-preview.3]: https://github.com/vecchiotom/otiosharp/compare/v0.1.0-preview.2...v0.1.0-preview.3
+[Unreleased]: https://github.com/vecchiotom/otiosharp/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/vecchiotom/otiosharp/compare/v0.1.0-preview.2...v0.1.0
 [0.1.0-preview.2]: https://github.com/vecchiotom/otiosharp/compare/v0.1.0-preview.1...v0.1.0-preview.2
 [0.1.0-preview.1]: https://github.com/vecchiotom/otiosharp/releases/tag/v0.1.0-preview.1
