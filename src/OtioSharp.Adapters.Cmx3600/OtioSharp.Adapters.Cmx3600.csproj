@@ -10,6 +10,9 @@
   </PropertyGroup>
   <Import Project="..\..\packaging\Packaging.props" />
   <ItemGroup>
+    <Compile Include="..\Shared\SafeFileWriter.cs" Link="Shared\SafeFileWriter.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="" />
     <InternalsVisibleTo Include="OtioSharp.Adapters.Cmx3600.Tests" />
   </ItemGroup>

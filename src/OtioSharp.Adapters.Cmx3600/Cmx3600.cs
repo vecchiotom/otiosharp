@@ -3,6 +3,8 @@ using System.Runtime.Versioning;
 using System.Text;
 using System.Text.RegularExpressions;
 
+using OtioSharp.Internal;
+
 namespace OtioSharp.Adapters.Cmx3600;
 
 /// <summary>Reads and writes CMX 3600 edit decision lists as OtioSharp timelines. A port of the OpenTimelineIO cmx_3600 adapter.</summary>
@@ -268,47 +270,10 @@ public static class Cmx3600
     {
         ArgumentNullException.ThrowIfNull(path);
         var prepared = Prepare(timeline, options);
-        var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
-        var temporary = Path.Combine(directory, "." + Guid.NewGuid().ToString("N")[..8] + ".tmp");
-        try
+        SafeFileWriter.Write(path, stream =>
         {
-            var create = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
-            if (!OperatingSystem.IsWindows())
-            {
-                create.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-            }
-
-            using (var stream = new StreamWriter(temporary, new UTF8Encoding(false), create))
-            {
-                Render(prepared, stream);
-            }
-
-            if (!OperatingSystem.IsWindows())
-            {
-                File.SetUnixFileMode(temporary, ReplacementMode(path));
-            }
-
-            File.Move(temporary, path, true);
-        }
-        finally
-        {
-            File.Delete(temporary);
-        }
-    }
-
-    [UnsupportedOSPlatform("windows")]
-    private static UnixFileMode ReplacementMode(string path)
-    {
-        const UnixFileMode OwnerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-        const UnixFileMode Ceiling = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
-            | UnixFileMode.GroupRead | UnixFileMode.GroupExecute
-            | UnixFileMode.OtherRead | UnixFileMode.OtherExecute;
-        var info = new FileInfo(path);
-        if (info.LinkTarget is not null || !info.Exists)
-        {
-            return OwnerOnly;
-        }
-
-        return File.GetUnixFileMode(path) & Ceiling;
+            using var writer = new StreamWriter(stream, new UTF8Encoding(false), 4096, true);
+            Render(prepared, writer);
+        });
     }
 }

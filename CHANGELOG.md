@@ -53,10 +53,24 @@ follow the git tags (`vX.Y.Z-preview.N`).
 
 ### Fixed
 
+- `OtioObject.WriteFile`, `Cmx3600.WriteFile`, `Fcpx.WriteFile` and `OtioBundle.WriteOtioz` share one
+  safe-write rule, and the three text writers run it from one internal helper. `Cmx3600.WriteFile`
+  and `Fcpx.WriteFile` no longer delete a file that already has their temporary name when creating
+  their own failed on that collision (the name was 32 random bits); a collision is retried with a new
+  128-bit name, at most 3 attempts in all, and then throws `IOException`. Only a temporary file the
+  call created is removed.
+- The mode of the file being replaced is read from the destination opened once with `O_NOFOLLOW`
+  instead of checking for a link and then reading the mode by path, so a link swapped in between
+  cannot lend its target's permission bits to the new file. The mode is 0600 when there is no file,
+  the path is a link, or the file cannot be opened for reading.
+- Breaking: `OtioBundle.WriteOtioz` creates a new `.otioz` owner-only (0600) on Linux and macOS
+  instead of with the default mode of the process (normally 0644), like the other writers. Replacing
+  an existing file with `Overwrite` still keeps its mode, at most 0755. Call `File.SetUnixFileMode`
+  afterwards when a bundle must be group or world readable.
 - `OtioSharp.Bundles`: a failed move of extracted names puts back the names already moved when they
   still look unchanged (same size and modification time); any that cannot be taken back are listed in
   a `BundleRollbackException`.
-- `OtioSharp.Adapters.Cmx3600`: `WriteFile` renders the text first, writes a temporary file in the
+- `OtioSharp.Adapters.Cmx3600`: `WriteFile` checks every refusal first, writes a temporary file in the
   destination directory and renames it over the destination, so a refused write leaves the
   destination unchanged and a symbolic link at the path is replaced, not followed. The new file keeps
   the old file's permission bits less setuid, setgid, sticky and group or other write, or is 0600

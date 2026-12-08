@@ -1,6 +1,7 @@
 // Derived from the OpenTimelineIO otioz and otiod adapters, Copyright Contributors to the OpenTimelineIO project, Apache-2.0.
 using System.IO.Compression;
 using System.Text;
+using OtioSharp.Internal;
 
 namespace OtioSharp.Bundles;
 
@@ -22,7 +23,7 @@ public static class OtioBundle
     private static readonly DateTimeOffset EntryTime = new(1980, 1, 1, 0, 0, 0, TimeSpan.Zero);
     private const int RegularFileAttributes = unchecked((int)0x81A40000);
 
-    /// <summary>Writes the timeline and its local media to an .otioz zip archive. The media references of the written copy point into <c>media/</c>; the input is not changed. The archive is built beside the destination and moved into place, so a failed write normally leaves nothing behind; the removal of the temporary file is best effort. When <see cref="BundleWriteOptions.Overwrite"/> replaces an existing regular file on Linux or macOS, the new file gets the existing file's permission bits (not setuid, setgid or sticky) from the moment it is created; owner, group, extended attributes and ACLs are not carried over, and a destination that is a symbolic link is refused, never followed. On Windows the replacement takes the inherited permissions of the directory.</summary>
+    /// <summary>Writes the timeline and its local media to an .otioz zip archive. The media references of the written copy point into <c>media/</c>; the input is not changed. The archive is built beside the destination and moved into place, so a failed write normally leaves nothing behind; the removal of the temporary file is best effort. When <see cref="BundleWriteOptions.Overwrite"/> replaces an existing regular file on Linux or macOS, the new file gets the existing file's permission bits (not setuid, setgid or sticky) from the moment it is created; owner, group, extended attributes and ACLs are not carried over, and a destination that is a symbolic link is refused, never followed. A new file is created owner-only (0600) on Linux and macOS. On Windows the replacement takes the inherited permissions of the directory.</summary>
     public static BundleWriteResult WriteOtioz(OtioObject timeline, string path, BundleWriteOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(timeline);
@@ -306,24 +307,12 @@ public static class OtioBundle
 
     internal static UnixFileMode? ExistingMode(string destination, bool overwrite)
     {
-        const UnixFileMode Private = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-        const UnixFileMode Kept = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
-            | UnixFileMode.GroupRead | UnixFileMode.GroupExecute
-            | UnixFileMode.OtherRead | UnixFileMode.OtherExecute;
-        if (!overwrite || OperatingSystem.IsWindows())
+        if (OperatingSystem.IsWindows())
         {
             return null;
         }
 
-        try
-        {
-            using var existing = NoFollowFile.OpenRead(destination, null, null, null, out _);
-            return existing is null ? (File.Exists(destination) ? Private : null) : File.GetUnixFileMode(existing.SafeFileHandle) & Kept;
-        }
-        catch (Exception error) when (error is BundleException or IOException or UnauthorizedAccessException)
-        {
-            return Private;
-        }
+        return overwrite ? SafeFileWriter.ReplacementMode(destination) : SafeFileWriter.OwnerOnly;
     }
 
     private sealed record MovedItem(string Source, string Target, bool IsDirectory, DateTime Written, long Length);
