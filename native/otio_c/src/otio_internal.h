@@ -117,7 +117,7 @@ inline std::recursive_mutex& shim_mutex()
     return mutex;
 }
 
-int32_t object_tree_status(otio::SerializableObject* root);
+int32_t object_tree_status(otio::SerializableObject* root, int64_t budget = OTIO_MAX_TREE_VISITS);
 
 inline bool tree_within_limits(otio::SerializableObject* root, otio_error* error)
 {

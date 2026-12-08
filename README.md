@@ -189,7 +189,7 @@ Managed targets: `net8.0` and `net10.0`. The C++ runtime is linked statically on
   call by passing your own `OtioReadOptions`; `OtioReadOptions.Default` is an immutable shared instance
   and there is no process-wide setting), check size and depth, and parse that same content.
   The native parser applies the same checks to every text it parses and refuses text nested deeper
-  than 1024 levels. Writing or cloning an object tree nested deeper than 512 levels is refused
+  than 1024 levels. Writing or cloning an object tree nested deeper than 64 levels is refused
   instead of overflowing the stack. See the wiki page "Security notes and limits" for what each limit bounds.
 - `OTIOSHARP_NATIVE_DIR` makes OtioSharp load the native library from the directory it names. Treat
   it like any other library search path and do not let untrusted users set it.

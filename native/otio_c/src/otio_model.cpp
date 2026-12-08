@@ -164,7 +164,7 @@ bool would_create_cycle(SO* container, SO* child)
 
 }
 
-int32_t otio_internal::object_tree_status(otio::SerializableObject* root)
+int32_t otio_internal::object_tree_status(otio::SerializableObject* root, int64_t budget)
 {
     int64_t visits = 0;
     std::vector<std::pair<SO*, int>> pending{{root, 1}};
@@ -174,7 +174,7 @@ int32_t otio_internal::object_tree_status(otio::SerializableObject* root)
         pending.pop_back();
         if (level > OTIO_MAX_OBJECT_DEPTH)
             return OTIO_ERR_TOO_DEEP;
-        if (++visits > OTIO_MAX_TREE_VISITS)
+        if (++visits > budget)
             return OTIO_ERR_TOO_MANY_OBJECTS;
         auto push = [&](SO* child) {
             if (child)
@@ -360,7 +360,7 @@ int32_t otio_is_equivalent(const otio_object* left, const otio_object* right)
         return 0;
     try
     {
-        if (object_tree_status(left->core.value) != OTIO_OK || object_tree_status(right->core.value) != OTIO_OK)
+        if (object_tree_status(left->core.value, OTIO_MAX_COMPARE_VISITS) != OTIO_OK || object_tree_status(right->core.value, OTIO_MAX_COMPARE_VISITS) != OTIO_OK)
             return 0;
         return left->core.value->is_equivalent_to(*right->core.value) ? 1 : 0;
     }

@@ -15,9 +15,9 @@ Every error this library raises for its own reasons is one of the types below. E
 | 5 | none | The insert would create a cycle. |
 | 6 | none | A value is out of range, such as a number that does not fit 32 bits. |
 | -1 | none | The native library loaded, but its ABI version does not match the managed library. |
-| 7 | `OtioReadOptions.NestingTooDeepCode` | The document nests deeper than `MaxDepth`. Also raised for malformed metadata JSON, for cyclic or too deeply nested metadata writes, and for writing or cloning an object tree nested deeper than 512 levels. |
+| 7 | `OtioReadOptions.NestingTooDeepCode` | The document nests deeper than `MaxDepth`. Also raised for malformed metadata JSON, for cyclic or too deeply nested metadata writes, and for writing or cloning an object tree nested deeper than 64 levels. |
 | 8 | `OtioReadOptions.DocumentTooLargeCode` | The document is larger than `MaxBytes`. |
-| 9 | `OtioReadOptions.TooManyObjectsCode` | The document holds more OTIO objects than `MaxObjects`. |
+| 9 | `OtioReadOptions.TooManyObjectsCode` | The document holds more OTIO objects than `MaxObjects`. Also raised when a write, clone or search walks more than 1,000,000 nodes of an object tree (300,000 when comparing). |
 | 10 | `OtioReadOptions.ObjectsTooDeepCode` | OTIO objects nest deeper than `MaxObjectDepth`. |
 | 11 | `OtioReadOptions.TooManyValuesCode` | The document holds more JSON values than `MaxValues`. |
 | 12 | `OtioReadOptions.TooMuchWorkCode` | The document costs more to parse than `MaxWork`. |

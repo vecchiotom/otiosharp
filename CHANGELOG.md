@@ -31,8 +31,8 @@ follow the git tags (`vX.Y.Z-preview.N`).
 - Native library loading no longer falls back to the operating system search path (planting risk).
 - Downgrading with a version manifest that names a schema the native library does not register no
   longer crashes; such names are ignored.
-- Writing, cloning, downgrading, comparing and searching an object tree nested deeper than 512 levels,
-  or sharing a child so that the walk exceeds 4,000,000 nodes, is refused instead of exhausting the stack.
+- Writing, cloning, downgrading, comparing and searching an object tree nested deeper than 64 levels,
+  or sharing a child so that the walk exceeds 1,000,000 nodes (300,000 when comparing), is refused instead of exhausting the stack.
 - `otio_read_file` opens without blocking and refuses anything that is not a regular file.
 
 ### Changed
@@ -49,7 +49,7 @@ follow the git tags (`vX.Y.Z-preview.N`).
   application directory, loading throws `DllNotFoundException` listing those paths instead of using the
   operating system search path. `win-arm64`, `win-x86` and `osx-x64` have no package and are named
   unsupported. A relative `OTIOSHARP_NATIVE_DIR` is resolved to a full path.
-- Comparing a tree nested deeper than 512 levels with `IsEquivalentTo` returns `false`.
+- Comparing a tree nested deeper than 64 levels with `IsEquivalentTo` returns `false`.
 - The `BundleLinkException` documentation says that a special media file raises
   `NotAFileOnDiskException`.
 - The native build installs `cmake` and `ninja` from a hash-pinned requirements file, and the

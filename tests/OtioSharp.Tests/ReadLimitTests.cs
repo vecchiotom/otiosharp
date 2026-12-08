@@ -4,6 +4,17 @@ using Xunit;
 
 namespace OtioSharp.Tests;
 
+public sealed class UnixFactAttribute : FactAttribute
+{
+    public UnixFactAttribute()
+    {
+        if (!(OperatingSystem.IsLinux() || OperatingSystem.IsMacOS()))
+        {
+            Skip = "Named pipes are created with mkfifo, which exists only on Unix.";
+        }
+    }
+}
+
 public unsafe class ReadLimitTests
 {
     private static readonly TimeSpan Budget = TimeSpan.FromSeconds(10);
@@ -68,7 +79,7 @@ public unsafe class ReadLimitTests
 
     [Theory]
     [InlineData(0)]
-    [InlineData(513)]
+    [InlineData(65)]
     public void Object_depth_outside_its_range_is_rejected(int value)
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new OtioReadOptions { MaxObjectDepth = value });
@@ -113,11 +124,12 @@ public unsafe class ReadLimitTests
     }
 
     [Fact]
-    public void A_raised_object_depth_accepts_deeper_documents()
+    public void A_lowered_object_depth_refuses_shallower_documents()
     {
-        var options = new OtioReadOptions { MaxObjectDepth = 100 };
+        var options = new OtioReadOptions { MaxObjectDepth = 10 };
 
-        using var read = OtioObject.ReadString(NestedStacks(80), options);
+        Refused(() => OtioObject.ReadString(NestedStacks(11), options), OtioReadOptions.ObjectsTooDeepCode);
+        using var read = OtioObject.ReadString(NestedStacks(10), options);
 
         Assert.NotNull(read);
     }
@@ -215,14 +227,9 @@ public unsafe class ReadLimitTests
         Assert.Equal(OtioReadOptions.NotRegularFileCode, error.Code);
     }
 
-    [Fact]
+    [UnixFact]
     public void A_fifo_is_refused_instead_of_blocking_the_native_reader()
     {
-        if (!(OperatingSystem.IsLinux() || OperatingSystem.IsMacOS()))
-        {
-            return;
-        }
-
         var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".fifo");
         using (var make = Process.Start("mkfifo", path))
         {
@@ -411,57 +418,76 @@ public unsafe class ReadLimitTests
     }
 
     [Fact]
-    public void Writing_and_cloning_a_tree_nested_past_the_limit_is_refused()
+    public void Writing_and_cloning_a_tree_nested_past_the_cap_is_refused()
     {
-        var codes = new List<int>();
-        RunOnLargeStack(() =>
-        {
-            using var deep = Chain(600);
-            codes.Add(Assert.Throws<OtioException>(() => deep.ToJson()).Code);
-            codes.Add(Assert.Throws<OtioException>(() => deep.Clone()).Code);
-            codes.Add(Assert.Throws<OtioException>(() => deep.ToJson(new Dictionary<string, int> { ["Stack"] = 1 })).Code);
-        });
+        using var deep = Chain(OtioReadOptions.MaxSupportedObjectDepth + 1);
 
-        Assert.Equal(new[] { 7, 7, 7 }, codes);
+        Assert.Equal(OtioReadOptions.NestingTooDeepCode, Assert.Throws<OtioException>(() => deep.ToJson()).Code);
+        Assert.Equal(OtioReadOptions.NestingTooDeepCode, Assert.Throws<OtioException>(() => deep.Clone()).Code);
+        Assert.Equal(OtioReadOptions.NestingTooDeepCode, Assert.Throws<OtioException>(() => deep.ToJson(new Dictionary<string, int> { ["Stack"] = 1 })).Code);
+        Assert.False(deep.IsEquivalentTo(deep));
     }
 
-    private static void RunOnLargeStack(Action action)
+    [Fact]
+    public void Every_operation_works_at_the_cap_on_a_default_stack()
     {
-        Exception? failure = null;
-        var worker = new Thread(
-            () =>
-            {
-                try
-                {
-                    action();
-                }
-                catch (Exception error)
-                {
-                    failure = error;
-                }
-            },
-            64 * 1024 * 1024);
-        worker.Start();
-        worker.Join();
-        if (failure is not null)
+        using var deep = Chain(OtioReadOptions.MaxSupportedObjectDepth);
+
+        var json = deep.ToJson(0);
+        using var copy = deep.Clone();
+        using var parsed = OtioObject.ReadString(json);
+        Assert.True(deep.IsEquivalentTo(copy));
+        Assert.True(parsed.IsEquivalentTo(deep));
+        Assert.NotEmpty(deep.ToJson(new Dictionary<string, int> { ["Stack"] = 1 }));
+        Assert.Empty(((Stack)deep).FindClips());
+    }
+
+    [Fact]
+    public void A_shared_child_tree_is_refused_by_the_cost_budget_before_it_expands()
+    {
+        var levels = new List<SerializableCollection> { new() };
+        for (var level = 0; level < 21; level++)
         {
-            throw new InvalidOperationException("The large-stack worker failed.", failure);
+            var parent = new SerializableCollection();
+            parent.Children.Add(levels[^1]);
+            parent.Children.Add(levels[^1]);
+            levels.Add(parent);
+        }
+
+        var clock = Stopwatch.StartNew();
+        Assert.Equal(OtioReadOptions.TooManyObjectsCode, Assert.Throws<OtioException>(() => levels[^1].ToJson()).Code);
+        Assert.Equal(OtioReadOptions.TooManyObjectsCode, Assert.Throws<OtioException>(() => levels[^1].Clone()).Code);
+        Assert.False(levels[^1].IsEquivalentTo(levels[^2]));
+        Assert.True(clock.Elapsed < Budget);
+        foreach (var level in levels)
+        {
+            level.Dispose();
         }
     }
 
     [Fact]
-    public void A_tree_at_the_write_limit_still_writes_and_clones()
+    public void Value_schemas_with_another_version_count_as_objects_at_default_options()
     {
-        var copied = false;
-        RunOnLargeStack(() =>
-        {
-            using var deep = Chain(500);
-            Assert.NotEmpty(deep.ToJson(0));
-            using var copy = deep.Clone();
-            copied = copy is not null;
-        });
+        var json = Wrap("null", Repeat("{\"OTIO_SCHEMA\":\"V2d.2\"}", OtioReadOptions.DefaultMaxObjects + 1));
 
-        Assert.True(copied);
+        Refused(() => OtioObject.ReadString(json), OtioReadOptions.TooManyObjectsCode);
+    }
+
+    [Fact]
+    public void A_tree_deeper_than_the_cap_needs_a_larger_stack_to_be_built_but_is_still_refused()
+    {
+        var code = 0;
+        var worker = new Thread(
+            () =>
+            {
+                using var deep = Chain(OtioReadOptions.MaxSupportedObjectDepth * 8);
+                code = Assert.Throws<OtioException>(() => deep.ToJson()).Code;
+            },
+            64 * 1024 * 1024);
+        worker.Start();
+        worker.Join();
+
+        Assert.Equal(OtioReadOptions.NestingTooDeepCode, code);
     }
 }
 

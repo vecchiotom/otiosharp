@@ -9,13 +9,13 @@
 | `MaxBytes` | 64 MiB | code 8 | the input size (1 to `Int32.MaxValue`) |
 | `MaxDepth` | 256 | code 7 | JSON nesting (1 to 1024) |
 | `MaxObjects` | 200,000 | code 9 | objects carrying an `OTIO_SCHEMA` key, at any depth, not counting the exact value schemas `RationalTime.1`, `TimeRange.1`, `TimeTransform.1`, `Color.1`, `V2d.1` and `Box2d.1` (any other name or version counts); a clip with a source range and a media reference counts as two |
-| `MaxObjectDepth` | 64 | code 10 | OTIO objects nested inside one another, counted apart from JSON nesting (1 to 512); real timelines nest about 5 to 10 levels |
+| `MaxObjectDepth` | 64 | code 10 | OTIO objects nested inside one another, counted apart from JSON nesting (1 to 64); real timelines nest about 5 to 10 levels |
 | `MaxValues` | 3,000,000 | code 11 | every JSON value, at any depth |
 | `MaxWork` | 33,554,432 | code 12 | the sum over every JSON value of its nesting depth, plus the nesting depth for every 64 bytes of each string or key |
 
 Object references (an `OTIO_REF_ID` key, and so the `SerializableObjectRef` schema) are refused with code 13 whatever the limits: this library never writes them, and a reference lets a few hundred bytes describe a cycle (which crashes a tree walk) or a shared subtree that expands exponentially.
 
-Measured on Linux x64 at the defaults, per worst shape: 3,000,000 keys 650 MiB and 2.7 s; 200,000 `Clip.1` objects at the limit 450 MiB and 1.5 s; objects and values both at their limits about 1.1 GiB and 3.5 s; nested dictionaries at the work limit about 5 to 8 s; one 60 MB string at depth 8 about 1.3 s. The native lock is held for the whole parse, so every other OTIO call in the process waits. A 50,000-clip track with source ranges and media references (about 34 MB compact) reads in about 1 second and 185 MiB. The managed copies of a 64 MiB input add about 256 MiB. Raise the limits per call for larger trusted files. `OtioReadOptions.Default` is immutable; use `OtioReadOptions.Default with { MaxObjects = 1_000_000 }` to derive a variant.
+Measured on Linux x64 at the defaults, per worst shape: 3,000,000 keys 650 MiB and 2.7 s; 200,000 `Clip.1` objects at the limit 450 MiB and 1.5 s; objects and values both at their limits about 1.1 GiB and 3.5 s; nested dictionaries at the work limit about 5 to 8 s; one 60 MB string at depth 8 about 1.3 s. The native lock is held for the whole parse, so every other OTIO call in the process waits. A 50,000-clip track with source ranges and media references (37.3 MB compact) reads in about 1.6 seconds and 260 MiB; the largest genuine timeline the defaults read is about 41,700 clips indented or 70,000 compact. The managed copies of a 64 MiB input add about 256 MiB. Raise the limits per call for larger trusted files. `OtioReadOptions.Default` is immutable; use `OtioReadOptions.Default with { MaxObjects = 1_000_000 }` to derive a variant.
 
 ```csharp readme:read-limits
 var limits = new OtioReadOptions { MaxDepth = 64, MaxBytes = 16 };
@@ -30,7 +30,7 @@ catch (OtioException error) when (error.Code == OtioReadOptions.DocumentTooLarge
 ```
 
 - The native parser applies the same checks to every text it parses, including metadata set through the API (with the default limits), and refuses text nested deeper than 1024 levels.
-- Objects built through the API are checked for cycles on insert. Writing, cloning, downgrading, comparing and searching a tree nested deeper than 512 object levels, or that visits more than 4,000,000 nodes (a shared child inserted many times), is refused with code 7 or 9 (comparison returns `false`), so neither a deep tree nor an exponentially shared one built in code exhausts the stack or the CPU on those calls; releasing a very deep tree is not guarded.
+- Objects built through the API are checked for cycles on insert. Writing, cloning, downgrading, comparing and searching a tree nested deeper than 64 object levels is refused with code 7 (comparison returns `false`). The native core recurses once per level on those calls, so the cap is proven on a default 1 MiB Windows stack: the win-x64 CI job builds a tree of exactly 64 levels and runs every operation on a plain thread-pool thread. Deeper work would need a bigger stack, which is why the cap is not configurable above 64. A tree that visits more than 1,000,000 nodes (300,000 when comparing) is refused with code 9, so a shared child inserted many times cannot expand without bound; a genuine timeline has one visit per clip, media reference, effect or marker (about 150,000 for 50,000 clips). Releasing a very deep tree is not guarded.
 - A native file read refuses anything that is not a regular file (a pipe, a device, a directory) with code 14, and opens files without blocking.
 - A file that cannot be opened fails closed with an `OtioException` whose `Code` is `OtioReadOptions.FileOpenFailedCode`.
 

@@ -42,7 +42,7 @@ public sealed record OtioReadOptions
     /// <summary>The OTIO object nesting accepted by <see cref="Default"/>.</summary>
     public const int DefaultMaxObjectDepth = 64;
     /// <summary>The largest OTIO object nesting that can be configured.</summary>
-    public const int MaxSupportedObjectDepth = 512;
+    public const int MaxSupportedObjectDepth = 64;
 
     /// <summary>The nesting depth accepted by <see cref="Default"/>, and by metadata conversion.</summary>
     public const int DefaultMaxDepth = 256;
@@ -97,7 +97,7 @@ public sealed record OtioReadOptions
             : throw new ArgumentOutOfRangeException(nameof(MaxWork), value, "MaxWork must be greater than zero.");
     }
 
-    /// <summary>The deepest nesting of OTIO objects inside one another, counted apart from JSON nesting (a clip in a track in a stack in a timeline is four levels). Default 64 (<see cref="DefaultMaxObjectDepth"/>); real timelines nest about 5 to 10 levels. Valid values are 1 to <see cref="MaxSupportedObjectDepth"/>, otherwise the setter throws <see cref="ArgumentOutOfRangeException"/>. A deeper document raises <see cref="OtioException"/> with code <see cref="ObjectsTooDeepCode"/>.</summary>
+    /// <summary>The deepest nesting of OTIO objects inside one another, counted apart from JSON nesting (a clip in a track in a stack in a timeline is four levels). Default 64 (<see cref="DefaultMaxObjectDepth"/>); real timelines nest about 5 to 10 levels. The maximum equals the default because the native core recurses once per level on write, clone and compare, and 64 levels is the depth proven on a default 1 MiB Windows stack. Valid values are 1 to <see cref="MaxSupportedObjectDepth"/>, otherwise the setter throws <see cref="ArgumentOutOfRangeException"/>. A deeper document raises <see cref="OtioException"/> with code <see cref="ObjectsTooDeepCode"/>.</summary>
     public int MaxObjectDepth
     {
         get => maxObjectDepth;
