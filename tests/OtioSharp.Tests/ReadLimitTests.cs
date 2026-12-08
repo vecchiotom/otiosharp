@@ -362,28 +362,53 @@ public unsafe class ReadLimitTests
     [Fact]
     public void Writing_and_cloning_a_tree_nested_past_the_limit_is_refused()
     {
-        using var deep = Chain(600);
+        var codes = new List<int>();
+        RunOnLargeStack(() =>
+        {
+            using var deep = Chain(600);
+            codes.Add(Assert.Throws<OtioException>(() => deep.ToJson()).Code);
+            codes.Add(Assert.Throws<OtioException>(() => deep.Clone()).Code);
+            codes.Add(Assert.Throws<OtioException>(() => deep.ToJson(new Dictionary<string, int> { ["Stack"] = 1 })).Code);
+        });
 
-        Assert.Equal(OtioReadOptions.NestingTooDeepCode, Assert.Throws<OtioException>(() => deep.ToJson()).Code);
-        Assert.Equal(OtioReadOptions.NestingTooDeepCode, Assert.Throws<OtioException>(() => deep.Clone()).Code);
-        Assert.Equal(OtioReadOptions.NestingTooDeepCode, Assert.Throws<OtioException>(() => deep.ToJson(new Dictionary<string, int> { ["Stack"] = 1 })).Code);
+        Assert.Equal(new[] { 7, 7, 7 }, codes);
+    }
+
+    private static void RunOnLargeStack(Action action)
+    {
+        Exception? failure = null;
+        var worker = new Thread(
+            () =>
+            {
+                try
+                {
+                    action();
+                }
+                catch (Exception error)
+                {
+                    failure = error;
+                }
+            },
+            64 * 1024 * 1024);
+        worker.Start();
+        worker.Join();
+        if (failure is not null)
+        {
+            throw new InvalidOperationException("The large-stack worker failed.", failure);
+        }
     }
 
     [Fact]
     public void A_tree_at_the_write_limit_still_writes_and_clones()
     {
         var copied = false;
-        var worker = new Thread(
-            () =>
-            {
-                using var deep = Chain(500);
-                Assert.NotEmpty(deep.ToJson(0));
-                using var copy = deep.Clone();
-                copied = copy is not null;
-            },
-            64 * 1024 * 1024);
-        worker.Start();
-        worker.Join();
+        RunOnLargeStack(() =>
+        {
+            using var deep = Chain(500);
+            Assert.NotEmpty(deep.ToJson(0));
+            using var copy = deep.Clone();
+            copied = copy is not null;
+        });
 
         Assert.True(copied);
     }
