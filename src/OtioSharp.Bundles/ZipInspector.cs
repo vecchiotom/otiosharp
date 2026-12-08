@@ -151,6 +151,25 @@ internal static class ZipInspector
             stream.Seek(rest, SeekOrigin.Current);
         }
 
+        if (position != directory.Size)
+        {
+            throw new BundleFormatException("The central directory is inconsistent: its records do not fill the declared size.");
+        }
+
+        var following = new byte[4];
+        if (directory.Offset + directory.Size + 4 > stream.Length)
+        {
+            throw new BundleFormatException("The central directory is inconsistent: no end record follows it.");
+        }
+
+        stream.Position = directory.Offset + directory.Size;
+        stream.ReadExactly(following);
+        var signature = BinaryPrimitives.ReadUInt32LittleEndian(following);
+        if (signature != EndOfCentralDirectory && signature != Zip64EndOfCentralDirectory)
+        {
+            throw new BundleFormatException("The central directory is inconsistent: other data follows its declared end.");
+        }
+
         stream.Position = 0;
         return new CentralDirectoryScan(checksums, sizes);
     }
@@ -366,6 +385,11 @@ internal static class ZipInspector
         var header = new byte[20];
         stream.Position = locator;
         stream.ReadExactly(header);
+        if (BinaryPrimitives.ReadUInt32LittleEndian(header) != Zip64Locator && !sentinel.Size && !sentinel.Offset)
+        {
+            return;
+        }
+
         if (BinaryPrimitives.ReadUInt32LittleEndian(header) != Zip64Locator || BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(4)) != 0 || BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(16)) > 1)
         {
             throw new BundleFormatException("Not a valid zip archive: the zip64 locator is missing.");
