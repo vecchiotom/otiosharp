@@ -524,7 +524,17 @@ internal sealed class FcpxWriter
         }
 
         var range = new TimeRange(start, duration);
+        if (Near(limit.StartTime, range.EndTimeExclusive) || Near(limit.EndTimeExclusive, range.StartTime))
+        {
+            return null;
+        }
+
         if (limit.StartTime >= range.EndTimeExclusive || limit.EndTimeExclusive <= range.StartTime)
+        {
+            return null;
+        }
+
+        if (Near(range.StartTime, limit.StartTime))
         {
             return null;
         }
@@ -534,19 +544,37 @@ internal sealed class FcpxWriter
             range = new TimeRange(limit.StartTime, RationalTime.DurationFromStartEndTime(limit.StartTime, range.EndTimeExclusive));
         }
 
+        if (Near(range.EndTimeExclusive, limit.EndTimeExclusive))
+        {
+            return null;
+        }
+
         if (range.EndTimeExclusive > limit.EndTimeExclusive)
         {
             range = new TimeRange(range.StartTime, RationalTime.DurationFromStartEndTime(range.StartTime, limit.EndTimeExclusive));
         }
 
+        if (Near(limit.StartTime, range.StartTime) || Near(limit.EndTimeExclusive, range.EndTimeExclusive))
+        {
+            return null;
+        }
+
         var newStart = limit.StartTime < range.StartTime ? range.StartTime : limit.StartTime;
-        if (newStart > range.EndTimeExclusive)
+        if (Near(newStart, range.EndTimeExclusive) || newStart > range.EndTimeExclusive)
         {
             return null;
         }
 
         var end = limit.EndTimeExclusive < range.EndTimeExclusive ? limit.EndTimeExclusive : range.EndTimeExclusive;
-        return (end - newStart).Value < 0 ? null : newStart;
+        var remaining = (end - newStart).Value;
+        return remaining < 0 || (remaining != 0 && Math.Abs(remaining) <= 1e-9 * (1 + Math.Abs(end.Value) + Math.Abs(newStart.Value))) ? null : newStart;
+    }
+
+    private static bool Near(RationalTime left, RationalTime right)
+    {
+        var a = left.Value / left.Rate;
+        var b = right.Value / right.Rate;
+        return a != b && Math.Abs(a - b) <= 1e-9 * (1 + Math.Max(Math.Abs(a), Math.Abs(b)));
     }
 
     private bool ItemInCompoundClip(Composable item)

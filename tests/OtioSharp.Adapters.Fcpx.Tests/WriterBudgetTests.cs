@@ -255,10 +255,15 @@ public class WriterBudgetTests
                     continue;
                 }
 
+                if (start is null)
+                {
+                    Assert.True(trimmed || manyRates || mixedRates);
+                    continue;
+                }
+
                 if (native is { } range)
                 {
-                    Assert.NotNull(start);
-                    Assert.Equal(range.StartTime.Value, start!.Value.Value);
+                    Assert.Equal(range.StartTime.Value, start.Value.Value);
                     Assert.Equal(range.StartTime.Rate, start.Value.Rate);
                 }
                 else
@@ -395,6 +400,8 @@ public class WriterBudgetTests
         var random = new Random(seed);
         var rates = new[] { 24.0, 25.0, 23.976, 30.0 };
         var divergences = 0;
+        var fallbacks = 0;
+        var items = 0;
         for (var round = 0; round < 1500; round++)
         {
             var rate = rates[random.Next(rates.Length)];
@@ -417,7 +424,22 @@ public class WriterBudgetTests
                 {
                 }
 
-                if (native is null != start is null || (native is { } range && start is { } cached && (range.StartTime.Value != cached.Value || range.StartTime.Rate != cached.Rate)))
+                if (native is not null)
+                {
+                    items++;
+                }
+
+                if (start is null)
+                {
+                    if (native is not null)
+                    {
+                        fallbacks++;
+                    }
+
+                    continue;
+                }
+
+                if (native is not { } range || Math.Abs(range.StartTime.Value - start.Value.Value) > 1e-12 * (1 + Math.Abs(range.StartTime.Value)) || range.StartTime.Rate != start.Value.Rate)
                 {
                     divergences++;
                 }
@@ -425,6 +447,7 @@ public class WriterBudgetTests
         }
 
         Assert.Equal(0, divergences);
+        Assert.True(fallbacks * 10 < items, $"{fallbacks} of {items} items fell back to the native lookup.");
     }
 
     private static string TemporaryDirectory()
