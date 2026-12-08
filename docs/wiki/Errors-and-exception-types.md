@@ -28,7 +28,7 @@ All derive from `EdlException`.
 
 | Type | When |
 | --- | --- |
-| `EdlParseException` | The EDL text is malformed or inconsistent, or exceeds a read limit (`MaxBytes`, `MaxEvents`, `MaxCommentLines`, `MaxCommentLinesPerEvent`, `MaxMarkers`, `MaxMarkersPerEvent`, `MaxObjects` or the line length), or is not valid text (`EdlLimit.InvalidText`). `EdlParseException.Limit` says which. |
+| `EdlParseException` | The EDL text is malformed or inconsistent, or exceeds a read limit (`MaxBytes`, `MaxEvents`, `MaxCommentLines`, `MaxCommentLinesPerEvent`, `MaxMarkers`, `MaxMarkersPerEvent`, `MaxObjects` or the line length), or is not valid text (`EdlLimit.InvalidText`). `EdlParseException.Limit` says which. | Also raised when a stream or reader you pass in fails with an `IOException`, is disposed, or cannot be read; the original exception is the inner exception.
 | `EdlTimecodeException` | A timecode or frame number is invalid at the rate in use. |
 | `EdlNotSupportedException` | The timeline or options cannot be written as an EDL, or the track to write has more than `Cmx3600WriteOptions.MaxEvents` children, or more than `MaxFallbackChildren` children that need a slow position lookup (more than 16 distinct rates). |
 
@@ -38,7 +38,7 @@ All derive from `FcpxException`, whose `Code` is a stable kebab-case string. Tes
 
 | Type | Codes |
 | --- | --- |
-| `FcpxParseException` | `malformed-xml`, `not-fcpxml`, `no-timeline-content`, `not-one-timeline`, `missing-element`, `missing-attribute`, `missing-resource`, `orphan-element`, `invalid-time`, `invalid-frame-duration`, `invalid-number`, `invalid-marker-completed`, `division-by-zero`, `invalid-encoding`, `unsupported-encoding`, `io-error`, `otio-error` |
+| `FcpxParseException` | `malformed-xml`, `not-fcpxml`, `no-timeline-content`, `not-one-timeline`, `missing-element`, `missing-attribute`, `missing-resource`, `orphan-element`, `invalid-time`, `invalid-frame-duration`, `invalid-number`, `invalid-marker-completed`, `division-by-zero`, `invalid-encoding`, `unsupported-encoding`, `io-error`, `otio-error`. `io-error` also covers a file that cannot be opened and a stream you pass in that fails, is disposed or cannot be read. |
 | `FcpxLimitException` | `input-too-large`, `too-deep`, `nesting-too-deep`, `compound-too-deep`, `too-many-elements`, `too-many-attributes`, `too-many-names`, `too-many-objects`, `too-many-items`, `attribute-too-long`, `text-too-long`, `name-too-long`, `value-too-long`, `number-out-of-range`, `copy-limit-exceeded`, `work-limit-exceeded` |
 | `FcpxSecurityException` | `dtd-refused` |
 | `FcpxUnsupportedException` | `unsupported-element` (read); `unsupported-input`, `otio-error`; on write `connected-clip-without-parent`, `internal-structure`, `invalid-metadata`, `invalid-xml-character`, `invalid-xml-name`, `missing-available-range`, `missing-source-range`, `unsupported-disabled`, `unsupported-effect`, `unsupported-frame-rate`, `unsupported-media-reference`, `unsupported-nesting`, `unsupported-track-kind`, `unsupported-transition`. What to do about each is in [Known differences](Known-differences-from-the-Python-adapters#fcpxml). |
@@ -54,7 +54,7 @@ All derive from `BundleException`.
 | `BundleLimitException` | A `BundleLimits` value was exceeded. `Limit` names the property. |
 | `BundleLinkException` | An archive entry is a symbolic link or special file, a media file is a symbolic link, or the platform cannot check files safely. A media file that is a device or FIFO raises `NotAFileOnDiskException` or becomes a missing reference. |
 | `BundleDestinationException` | The destination exists, or its parent directory is missing. |
-| `NotAFileOnDiskException` | A media reference is not a readable local file, or the file changed while it was copied. |
+| `NotAFileOnDiskException` | A media reference does not name a regular file on disk (it does not exist, or is a pipe, device, directory or other non-regular file), or the file changed while it was checked or copied. A regular file that exists but cannot be opened, such as one with permission denied, raises `IOException`. |
 | `BundleNameCollisionException` | Two different media files get the same name. |
 | `BundleMediaOutsideRootException` | A media file lies outside every `MediaRoots` directory, a root cannot be resolved, or no roots are set and `AllowAnyLocalFile` is false. |
 

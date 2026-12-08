@@ -11,7 +11,7 @@
 | [`EdlInvalidBytes`](#edlinvalidbytes) | enum | What the reader does with bytes that are not valid text. |
 | [`EdlLimit`](#edllimit) | enum | The read limits of `Cmx3600ReadOptions`, reported by `Limit`. |
 | [`EdlNotSupportedException`](#edlnotsupportedexception) | sealed class | The timeline or the options cannot be expressed as a CMX 3600 EDL (upstream NotSupportedError). |
-| [`EdlParseException`](#edlparseexception) | sealed class | The EDL text is malformed or inconsistent (upstream EDLParseError). |
+| [`EdlParseException`](#edlparseexception) | sealed class | The EDL text is malformed or inconsistent (upstream EDLParseError), it exceeds a read limit, or a caller-supplied stream or reader could not be read: an `IOException`, `ObjectDisposedException` or `NotSupportedException` (a disposed stream, or one that cannot be read) is wrapped as this exception, with the original as the inner exception. |
 | [`EdlTimecodeException`](#edltimecodeexception) | sealed class | A timecode or frame number in the EDL is invalid for the rate in use (upstream raises ValueError from opentime). |
 
 ## `Cmx3600`
@@ -172,7 +172,7 @@ The timeline or the options cannot be expressed as a CMX 3600 EDL (upstream NotS
 public sealed class EdlParseException : EdlException
 ```
 
-The EDL text is malformed or inconsistent (upstream EDLParseError).
+The EDL text is malformed or inconsistent (upstream EDLParseError), it exceeds a read limit, or a caller-supplied stream or reader could not be read: an `IOException`, `ObjectDisposedException` or `NotSupportedException` (a disposed stream, or one that cannot be read) is wrapped as this exception, with the original as the inner exception.
 
 ### Constructors
 

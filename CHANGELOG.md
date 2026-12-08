@@ -19,8 +19,9 @@ follow the git tags (`vX.Y.Z-preview.N`).
 ### Fixed
 
 - `OtioSharp.Bundles`: Unix file checks read `errno` through `SetLastError`.
-- `OtioSharp.Bundles`: on Windows, a media root behind a junction, subst drive or short name works
-  and stays confined, because the root is resolved once from its own handle.
+- `OtioSharp.Bundles`: on Windows, a media root below a junction, behind a chain of junctions, behind a
+  directory symlink to a junction, or named by an 8.3 short name works and stays confined, because
+  the root is resolved once from its own handle.
 - `OtioSharp.Adapters.Fcpx` and `OtioSharp.Adapters.Cmx3600`: a failing, disposed or unreadable
   caller-supplied stream is reported as `FcpxParseException` (`io-error`) or `EdlParseException`.
 - Benchmarks pass explicit read options with `MaxBytes` raised to 512 MiB, because the generated

@@ -10,7 +10,7 @@ public abstract class EdlException : Exception
     }
 }
 
-/// <summary>The EDL text is malformed or inconsistent (upstream EDLParseError).</summary>
+/// <summary>The EDL text is malformed or inconsistent (upstream EDLParseError), it exceeds a read limit, or a caller-supplied stream or reader could not be read: an <see cref="IOException"/>, <see cref="ObjectDisposedException"/> or <see cref="NotSupportedException"/> (a disposed stream, or one that cannot be read) is wrapped as this exception, with the original as the inner exception.</summary>
 public sealed class EdlParseException : EdlException
 {
     /// <summary>Creates the exception for the case where the EDL text is malformed.</summary>

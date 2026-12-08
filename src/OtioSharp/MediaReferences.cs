@@ -34,7 +34,7 @@ public sealed class OtioMediaReferences : IDictionary<string, MediaReference>
     /// <summary>The values.</summary>
     public ICollection<MediaReference> Values => KeyList().Select(key => this[key]).ToList();
 
-    /// <summary>Gets or replaces the media reference stored under a key. Getting throws <see cref="KeyNotFoundException"/> when the native core returns no reference for the key, whatever the reason. Setting throws <see cref="ArgumentNullException"/> for a null key or value, and <see cref="OtioException"/> when the native core refuses.</summary>
+    /// <summary>Gets or replaces the media reference stored under a key. Getting throws <see cref="ArgumentNullException"/> for a null key, and <see cref="KeyNotFoundException"/> when the native core returns no reference for the key, whatever the reason. Setting throws <see cref="ArgumentNullException"/> for a null key or value, and <see cref="OtioException"/> when the native core refuses.</summary>
     public unsafe MediaReference this[string key]
     {
         get
