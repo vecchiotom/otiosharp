@@ -1,23 +1,52 @@
 // Derived from the OpenTimelineIO fcpx_xml adapter, Copyright Contributors to the OpenTimelineIO project, Apache-2.0.
 namespace OtioSharp.Adapters.Fcpx;
 
+internal sealed class MeteredAttributes : List<KeyValuePair<string, string>>
+{
+    internal new void Add(KeyValuePair<string, string> attribute)
+    {
+        XElem.Meter?.Invoke(attribute.Key.Length + attribute.Value.Length);
+        base.Add(attribute);
+    }
+}
+
 internal sealed class XElem
 {
+    private string? text;
+
+    [ThreadStatic]
+    private static Action<long>? meter;
+
     internal XElem(string name, XElem? parent = null)
     {
+        Meter?.Invoke(name.Length);
         Name = name;
         Parent = parent;
+    }
+
+    internal static Action<long>? Meter
+    {
+        get => meter;
+        set => meter = value;
     }
 
     internal string Name { get; }
 
     internal XElem? Parent { get; set; }
 
-    internal List<KeyValuePair<string, string>> Attributes { get; } = [];
+    internal MeteredAttributes Attributes { get; } = [];
 
     internal List<XElem> Children { get; } = [];
 
-    internal string? Text { get; set; }
+    internal string? Text
+    {
+        get => text;
+        set
+        {
+            Meter?.Invoke(value?.Length ?? 0);
+            text = value;
+        }
+    }
 
     internal string? Get(string name)
     {
@@ -38,6 +67,7 @@ internal sealed class XElem
         {
             if (Attributes[index].Key == name)
             {
+                Meter?.Invoke(value.Length);
                 Attributes[index] = new KeyValuePair<string, string>(name, value);
                 return;
             }

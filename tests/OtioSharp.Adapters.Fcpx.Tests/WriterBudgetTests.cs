@@ -50,6 +50,63 @@ public class WriterBudgetTests
         var small = WorkOf(UnsortedParentsTimeline(2_500, 3_000));
         var large = WorkOf(UnsortedParentsTimeline(10_000, 12_000));
         Assert.True(large <= small * 5, $"Work grew from {small} to {large} for four times the items.");
+        var writer = new FcpxWriter(UnsortedParentsTimeline(2_000, 2_000), new FcpxWriteOptions { MaxWork = long.MaxValue });
+        writer.ToXml();
+        Assert.Equal(0, writer.NativeLookups);
+    }
+
+    private static Timeline NestedNamesTimeline(int clips, int nameLength, int depth)
+    {
+        var innerTrack = new Track { Name = "V", Kind = "Video" };
+        for (var index = 0; index < clips; index++)
+        {
+            innerTrack.Children.Add(MakeClip(new string((char)('a' + index % 20), nameLength), "file:///a" + index + ".mov", 0, 24));
+        }
+
+        Composable inner = innerTrack;
+        Stack? stack = null;
+        for (var level = 0; level < depth; level++)
+        {
+            stack = new Stack { Name = "s" + level, SourceRange = Range(0, 24) };
+            stack.Children.Add((Track)inner);
+            var track = new Track { Name = "V", Kind = "Video" };
+            track.Children.Add(stack);
+            inner = track;
+        }
+
+        var timeline = new Timeline { Name = "t" };
+        timeline.Tracks.Children.Add((Track)inner);
+        return timeline;
+    }
+
+    [Fact]
+    public void Output_is_charged_for_every_time_an_item_is_written()
+    {
+        var shallow = new FcpxWriter(NestedNamesTimeline(4, 10_000, 2), new FcpxWriteOptions { MaxWork = long.MaxValue });
+        shallow.ToXml();
+        var deep = new FcpxWriter(NestedNamesTimeline(4, 10_000, 12), new FcpxWriteOptions { MaxWork = long.MaxValue });
+        deep.ToXml();
+        Assert.True(deep.OutputChars > shallow.OutputChars * 3, $"Output charged {shallow.OutputChars} then {deep.OutputChars}.");
+    }
+
+    [Fact]
+    public void A_deeply_nested_timeline_with_long_names_is_refused_at_default_options_before_it_is_built()
+    {
+        var timeline = NestedNamesTimeline(8, 1_000_000, 40);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var failure = Assert.Throws<FcpxLimitException>(() => Fcpx.Write(timeline));
+        Assert.Equal("output-limit-exceeded", failure.Code);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(120), $"Took {watch.Elapsed}.");
+    }
+
+    [Fact]
+    public void The_output_limit_is_enforced_and_validated()
+    {
+        var timeline = NestedNamesTimeline(4, 1_000, 5);
+        var failure = Assert.Throws<FcpxLimitException>(() => Fcpx.Write(timeline, new FcpxWriteOptions { MaxOutputChars = 10_000 }));
+        Assert.Equal("output-limit-exceeded", failure.Code);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Fcpx.Write(timeline, new FcpxWriteOptions { MaxOutputChars = 0 }));
+        Assert.Equal(256L * 1024 * 1024, FcpxWriteOptions.Default.MaxOutputChars);
     }
 
     [Fact]
@@ -102,6 +159,12 @@ public class WriterBudgetTests
         {
             var mixedRates = round % 3 == 0;
             var track = new Track { Name = "T", Kind = "Video" };
+            var trimmed = round % 5 == 1;
+            if (trimmed)
+            {
+                track.SourceRange = Range(random.Next(0, 40), random.Next(1, 200));
+            }
+
             for (var index = 0; index < random.Next(1, 25); index++)
             {
                 var rate = mixedRates && random.Next(2) == 0 ? 25.0 : 24.0;
@@ -111,7 +174,7 @@ public class WriterBudgetTests
                         track.Children.Add(MakeClip("c" + index, "file:///a.mov", 0, random.Next(1, 100), rate));
                         break;
                     case 1:
-                        track.Children.Add(new Gap { SourceRange = Range(0, random.Next(1, 100), rate) });
+                        track.Children.Add(new Gap { SourceRange = Range(0, random.Next(0, 4) == 0 ? 0 : random.Next(1, 100) + random.Next(0, 4) * 0.25, rate) });
                         break;
                     case 2:
                         if (index > 0)
@@ -135,7 +198,11 @@ public class WriterBudgetTests
             {
                 if (child is Item item)
                 {
-                    if (start is { } cached)
+                    if (trimmed)
+                    {
+                        Assert.Null(start);
+                    }
+                    else if (start is { } cached)
                     {
                         Assert.Equal(item.TrimmedRangeInParent!.Value.StartTime, cached);
                     }
@@ -182,6 +249,15 @@ public class WriterBudgetTests
         var document = Project("<asset-clip name=\"A\" ref=\"r2\" format=\"r3\" offset=\"900000000000s\" duration=\"2s\"/>", resources);
         var failure = Assert.Throws<FcpxLimitException>(() => Fcpx.ReadString(document, new FcpxReadOptions { ExactRates = true }));
         Assert.Equal("number-out-of-range", failure.Code);
+    }
+
+    [Fact]
+    public void Namespace_uris_count_toward_the_distinct_name_limit_on_their_own()
+    {
+        var declarations = string.Concat(Enumerable.Range(0, 150).Select(index => $"<asset-clip name=\"A\" ref=\"r2\" format=\"r1\" offset=\"{index}s\" duration=\"1s\" xmlns:p=\"urn:{index}\"/>"));
+        var document = Project(declarations, Resources());
+        var failure = Assert.Throws<FcpxLimitException>(() => Fcpx.ReadString(document, new FcpxReadOptions { MaxDistinctNames = 100 }));
+        Assert.Equal("too-many-names", failure.Code);
     }
 
     [Fact]

@@ -37,6 +37,9 @@ internal sealed class FcpxWriter
     private int resourceCount;
     private int itemCount;
     private long work;
+    private int nativeLookups;
+    private long outputChars;
+    private long pendingChars;
 
     internal FcpxWriter(OtioObject input, FcpxWriteOptions options)
     {
@@ -57,7 +60,24 @@ internal sealed class FcpxWriter
 
     internal long Work => work;
 
+    internal int NativeLookups => nativeLookups;
+
+    internal long OutputChars => outputChars;
+
     internal string ToXml()
+    {
+        XElem.Meter = AddOutput;
+        try
+        {
+            return BuildXml();
+        }
+        finally
+        {
+            XElem.Meter = null;
+        }
+    }
+
+    private string BuildXml()
     {
         foreach (var project in timelines)
         {
@@ -202,6 +222,38 @@ internal sealed class FcpxWriter
 
     private string NextResourceId() => "r" + (++resourceCount).ToString(CultureInfo.InvariantCulture);
 
+    private void AddOutput(long chars)
+    {
+        outputChars += chars;
+        if (outputChars > options.MaxOutputChars)
+        {
+            throw new FcpxLimitException("output-limit-exceeded", $"The output is longer than the limit of {options.MaxOutputChars} characters.");
+        }
+
+        pendingChars += chars;
+        Charge(pendingChars >> 6);
+        pendingChars &= 63;
+    }
+
+    private RationalTime DurationOf(Item item)
+    {
+        if (item is Stack { SourceRange: null } stack)
+        {
+            var pending = new Stack<OtioObject>();
+            pending.Push(stack);
+            while (pending.Count > 0)
+            {
+                Charge(1);
+                foreach (var child in ChildrenOf(pending.Pop()))
+                {
+                    pending.Push(child);
+                }
+            }
+        }
+
+        return item.Duration;
+    }
+
     private void Charge(long units)
     {
         work += units;
@@ -232,9 +284,9 @@ internal sealed class FcpxWriter
         }
 
         RejectUnsupported(stack);
-        var formatElement = FindOrCreateFormatFrom(stack.Duration);
+        var formatElement = FindOrCreateFormatFrom(DurationOf(stack));
         var sequence = new XElem("sequence");
-        sequence.Attributes.Add(new KeyValuePair<string, string>("duration", Rational(stack.Duration)));
+        sequence.Attributes.Add(new KeyValuePair<string, string>("duration", Rational(DurationOf(stack))));
         sequence.Attributes.Add(new KeyValuePair<string, string>("format", formatElement.Get("id")!));
         var spine = sequence.Add("spine");
         var videoTracks = new List<Track>();
@@ -331,7 +383,7 @@ internal sealed class FcpxWriter
             }
 
             var start = CanonicalTime(knownStart ?? NativeStart((Item)child, "An item has no range in its parent."));
-            var formatId = connectedFormatId ??= FindOrCreateFormatFrom(track.Duration).Get("id")!;
+            var formatId = connectedFormatId ??= TrackFormatId(track);
             var parentElement = SpineOf(spine).Find(this, start, formatId)
                 ?? throw Unsupported("connected-clip-without-parent", "A clip on an upper track starts where the first video track has no clip; FCPXML needs a clip to connect it to.");
             var offset = OffsetBasedOnParent(childElement, parentElement, formatId);
@@ -345,9 +397,16 @@ internal sealed class FcpxWriter
             ? new RationalTime(ExactTime.SnapToFrame(time.Value), ExactTime.CanonicalNtscRate(ntsc))
             : time;
 
+    private string TrackFormatId(Track track)
+    {
+        Charge(track.Children.Count + 1);
+        return FindOrCreateFormatFrom(track.Duration).Get("id")!;
+    }
+
     private RationalTime NativeStart(Item item, string message)
     {
-        Charge(item.Parent is Composition composition ? composition.Children.Count + 1 : 1);
+        nativeLookups++;
+        Charge(item.Parent is Composition composition ? composition.Children.Count / 100 + 1 : 1);
         return (item.TrimmedRangeInParent ?? throw Unsupported("unsupported-nesting", message)).StartTime;
     }
 
@@ -392,7 +451,7 @@ internal sealed class FcpxWriter
             Charge(1);
             if (child is Item item)
             {
-                var duration = item.Duration;
+                var duration = DurationOf(item);
                 durations.Add(duration);
                 rate ??= duration.Rate;
                 uniform &= duration.Rate == rate;
@@ -442,7 +501,7 @@ internal sealed class FcpxWriter
     {
         CountItem();
         RejectUnsupported(item);
-        var duration = Rational(item.Duration);
+        var duration = Rational(DurationOf(item));
         XElem element;
         switch (item)
         {
