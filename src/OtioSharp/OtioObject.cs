@@ -135,13 +135,13 @@ public abstract class OtioObject : SafeHandle
     /// <summary>Serializes the object to OTIO JSON and writes it to the file as UTF-8 (no byte order mark), identical to the UTF-8 encoding of <see cref="ToJson(int)"/>, without a managed copy of the whole document. The document is serialized before the destination is touched, written to a temporary file in the destination folder and moved over the destination, so a failure leaves any existing file unchanged. A symbolic link at the path is replaced, not followed, and on Unix the new file is created owner-only (0600) and takes the permissions of the regular file it replaces without set-user-ID, set-group-ID, sticky or group and other write bits, or stays 0600 when there is none or the path is a link.</summary>
     public void WriteFile(string path, int indent = 4) => WriteFile(path, indent, null);
 
-    internal void WriteFile(string path, int indent, Func<Stream, Stream>? wrap)
+    internal void WriteFile(string path, int indent, Func<Stream, Stream>? wrap, string? temporaryName = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         using var buffer = SerializeToBuffer(indent);
         var fullPath = Path.GetFullPath(path);
         var directory = Path.GetDirectoryName(fullPath) ?? throw new ArgumentException("The path has no directory.", nameof(path));
-        var temporary = Path.Combine(directory, $".{Guid.NewGuid():N}.tmp");
+        var temporary = Path.Combine(directory, temporaryName ?? $".{Guid.NewGuid():N}.tmp");
         var created = false;
         try
         {

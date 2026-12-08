@@ -169,6 +169,38 @@ public class WriteStreamTests : IDisposable
     }
 
     [Fact]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public void The_temporary_file_is_owner_only_from_creation()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var document = Empty();
+        var path = Path.Combine(work, "out.otio");
+        UnixFileMode? seen = null;
+
+        document.WriteFile(path, 4, stream => new InspectingStream(stream, () => seen = File.GetUnixFileMode(((FileStream)stream).Name)));
+
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, seen);
+    }
+
+    [Fact]
+    public void A_file_with_the_temporary_name_that_this_call_did_not_create_is_not_deleted()
+    {
+        using var document = Empty();
+        var path = Path.Combine(work, "out.otio");
+        var collision = Path.Combine(work, ".collision.tmp");
+        File.WriteAllText(collision, "someone else");
+
+        Assert.ThrowsAny<IOException>(() => document.WriteFile(path, 4, null, ".collision.tmp"));
+
+        Assert.Equal("someone else", File.ReadAllText(collision));
+        Assert.False(File.Exists(path));
+    }
+
+    [Fact]
     public void A_failed_move_leaves_the_destination_and_no_temporary_file()
     {
         using var document = Empty();
@@ -377,6 +409,42 @@ public class WriteStreamTests : IDisposable
         {
             Total += count;
             LargestWrite = Math.Max(LargestWrite, count);
+        }
+    }
+
+    private sealed class InspectingStream(Stream inner, Action onFirstWrite) : Stream
+    {
+        private bool inspected;
+
+        public override bool CanRead => false;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => true;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+        public override void Flush() => inner.Flush();
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => Write(buffer.AsSpan(offset, count));
+
+        public override void Write(ReadOnlySpan<byte> buffer)
+        {
+            if (!inspected)
+            {
+                inspected = true;
+                onFirstWrite();
+            }
+
+            inner.Write(buffer);
         }
     }
 
