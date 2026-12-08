@@ -375,4 +375,103 @@ public class WriterBudgetTests
             File.Delete(path);
         }
     }
+
+    [Theory]
+    [InlineData(4242)]
+    [InlineData(7)]
+    public void Trimmed_starts_have_the_same_nullness_and_value_as_native_for_odd_durations(int seed)
+    {
+        var random = new Random(seed);
+        var rates = new[] { 24.0, 25.0, 23.976, 30.0 };
+        var divergences = 0;
+        for (var round = 0; round < 1500; round++)
+        {
+            var rate = rates[random.Next(rates.Length)];
+            var track = new Track { Name = "T", Kind = "Video", SourceRange = Range(random.Next(-5, 30) + random.Next(0, 3) * 0.5, random.Next(0, 60), rate) };
+            for (var index = 0; index < random.Next(1, 8); index++)
+            {
+                var childRate = rates[random.Next(rates.Length)];
+                track.Children.Add(new Gap { SourceRange = Range(0, random.Next(-6, 40) + random.Next(0, 4) * 0.25, childRate) });
+            }
+
+            var writer = new FcpxWriter(track, FcpxWriteOptions.Default);
+            foreach (var (child, start) in writer.ChildrenWithStarts(track))
+            {
+                TimeRange? native = null;
+                try
+                {
+                    native = ((Item)child).TrimmedRangeInParent;
+                }
+                catch (OtioException)
+                {
+                }
+
+                if (native is null != start is null || (native is { } range && start is { } cached && (range.StartTime.Value != cached.Value || range.StartTime.Rate != cached.Rate)))
+                {
+                    divergences++;
+                }
+            }
+        }
+
+        Assert.Equal(0, divergences);
+    }
+
+    private static string TemporaryDirectory()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        return directory;
+    }
+
+    [Fact]
+    public void A_write_refused_by_the_counting_writer_leaves_the_destination_and_the_directory_unchanged()
+    {
+        var timeline = NamedClipTimeline(new string('&', 20_000), 3);
+        var meter = new FcpxWriter(timeline, new FcpxWriteOptions { MaxOutputChars = long.MaxValue });
+        meter.ToXml();
+        var limit = new FcpxWriteOptions { MaxOutputChars = meter.OutputChars + 1 };
+        var directory = TemporaryDirectory();
+        try
+        {
+            var path = Path.Combine(directory, "out.fcpxml");
+            File.WriteAllText(path, "original");
+            var failure = Assert.Throws<FcpxLimitException>(() => Fcpx.WriteFile(timeline, path, limit));
+            Assert.Equal("output-limit-exceeded", failure.Code);
+            Assert.True(new FcpxWriter(timeline, new FcpxWriteOptions { MaxOutputChars = long.MaxValue }).ToXml().Length > limit.MaxOutputChars, "The early estimate must pass and the written text must not.");
+            Assert.Equal("original", File.ReadAllText(path));
+            Assert.Equal([path], Directory.GetFiles(directory));
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
+
+    [Fact]
+    public void WriteFile_keeps_the_permissions_of_the_file_it_replaces_and_uses_a_short_temporary_name()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var directory = TemporaryDirectory();
+        try
+        {
+            var path = Path.Combine(directory, new string('n', 200) + ".fcpxml");
+            File.WriteAllText(path, "original");
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            Fcpx.WriteFile(NamedClipTimeline("a", 1), path);
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(path));
+            Assert.StartsWith("<?xml", File.ReadAllText(path));
+            var fresh = Path.Combine(directory, "fresh.fcpxml");
+            Fcpx.WriteFile(NamedClipTimeline("a", 1), fresh);
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(fresh));
+            Assert.Equal(2, Directory.GetFiles(directory).Length);
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
 }

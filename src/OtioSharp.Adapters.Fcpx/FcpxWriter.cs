@@ -539,7 +539,14 @@ internal sealed class FcpxWriter
             range = new TimeRange(range.StartTime, RationalTime.DurationFromStartEndTime(range.StartTime, limit.EndTimeExclusive));
         }
 
-        return range.StartTime;
+        var newStart = limit.StartTime < range.StartTime ? range.StartTime : limit.StartTime;
+        if (newStart > range.EndTimeExclusive)
+        {
+            return null;
+        }
+
+        var end = limit.EndTimeExclusive < range.EndTimeExclusive ? limit.EndTimeExclusive : range.EndTimeExclusive;
+        return (end - newStart).Value < 0 ? null : newStart;
     }
 
     private bool ItemInCompoundClip(Composable item)

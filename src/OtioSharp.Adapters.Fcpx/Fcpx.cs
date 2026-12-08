@@ -100,17 +100,31 @@ public static class Fcpx
         }
     }
 
-    /// <summary>Writes FCPXML to a file as UTF-8 without a byte order mark. Nothing is written when the timeline is refused.</summary>
+    /// <summary>Writes FCPXML to a file as UTF-8 without a byte order mark, through a temporary file in the same directory that replaces the destination when the write completes. Nothing is written when the timeline is refused, and a refused write leaves the destination and the directory unchanged. The destination is replaced, not written through: a symbolic link at the path is replaced by the new file. The new file takes the permissions of the file it replaces, or owner-only (0600) when there was none; on Windows it inherits the permissions of the directory.</summary>
     public static void WriteFile(OtioObject root, string path, FcpxWriteOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(path);
-        var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        var temporary = Path.Combine(directory, "." + Guid.NewGuid().ToString("N")[..8] + ".tmp");
         try
         {
             RunWriter(root, options, writer =>
             {
-                using var stream = new StreamWriter(temporary, false, Utf8);
-                writer.WriteTo(stream);
+                var create = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+                if (!OperatingSystem.IsWindows())
+                {
+                    create.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+                }
+
+                using (var stream = new StreamWriter(temporary, Utf8, create))
+                {
+                    writer.WriteTo(stream);
+                }
+
+                if (!OperatingSystem.IsWindows())
+                {
+                    File.SetUnixFileMode(temporary, File.Exists(path) ? File.GetUnixFileMode(path) : UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                }
             });
             File.Move(temporary, path, true);
         }
