@@ -185,18 +185,25 @@ public class WriteStreamTests : IDisposable
         var stream = new CallbackStream(() =>
         {
             entered.Set();
-            release.Wait();
+            release.Wait(TimeSpan.FromSeconds(60));
         });
         var writer = Task.Run(() => document.WriteTo(stream));
-        Assert.True(await Task.Run(() => entered.Wait(TimeSpan.FromSeconds(30))));
+        try
+        {
+            Assert.True(await Task.Run(() => entered.Wait(TimeSpan.FromSeconds(30))));
 
-        var reader = Task.Run(() => other.ToJson());
+            var reader = Task.Run(() => other.ToJson());
 
-        var first = await Task.WhenAny(reader, Task.Delay(500));
-        Assert.NotSame(reader, first);
-        release.Set();
-        await reader.WaitAsync(TimeSpan.FromSeconds(30));
-        await writer;
+            var first = await Task.WhenAny(reader, Task.Delay(500));
+            Assert.NotSame(reader, first);
+            release.Set();
+            await reader.WaitAsync(TimeSpan.FromSeconds(30));
+        }
+        finally
+        {
+            release.Set();
+            await writer.WaitAsync(TimeSpan.FromSeconds(90));
+        }
     }
 
     [Fact]
