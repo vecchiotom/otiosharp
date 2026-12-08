@@ -16,14 +16,24 @@ internal sealed class EdlParser
     private readonly Dictionary<string, Track> tracksByName = [];
     private readonly bool ignoreTimecodeMismatch;
     private readonly int maxEvents;
+    private readonly EdlBudget budget;
     private int events;
 
-    internal EdlParser(string edl, double rate, bool ignoreTimecodeMismatch, int maxEvents = int.MaxValue)
+    internal EdlParser(string edl, Cmx3600ReadOptions options)
     {
-        this.maxEvents = maxEvents;
-        this.ignoreTimecodeMismatch = ignoreTimecodeMismatch;
+        maxEvents = options.MaxEvents;
+        ignoreTimecodeMismatch = options.IgnoreTimecodeMismatch;
+        budget = new EdlBudget(options);
         Timeline = new Timeline();
-        ParseEdl(edl, rate);
+        try
+        {
+            ParseEdl(edl, options.Rate);
+        }
+        catch
+        {
+            Timeline.Dispose();
+            throw;
+        }
     }
 
     internal Timeline Timeline { get; }
@@ -45,27 +55,31 @@ internal sealed class EdlParser
     {
         if (++events > maxEvents)
         {
-            throw new EdlParseException($"The EDL has more than {maxEvents} events.");
+            throw new EdlParseException($"The EDL has more than {maxEvents} events.", EdlLimit.MaxEvents);
         }
 
-        var commentHandler = new CommentHandler(comments);
-        var clipHandler = new ClipHandler(line, commentHandler.Handled, rate, transitionLine);
+        var commentHandler = new CommentHandler(comments, budget);
+        var clipHandler = new ClipHandler(line, commentHandler.Handled, rate, transitionLine, budget);
         var clip = clipHandler.Clip;
         var transition = clipHandler.Transition;
 
+        var clipUnits = clipHandler.ClipUnits;
         var cmx = new Dictionary<string, object?>();
         if (commentHandler.Unhandled.Count > 0)
         {
+            clipUnits += ChargeComments(commentHandler.Unhandled);
             cmx["comments"] = commentHandler.Unhandled.Cast<object?>().ToList();
         }
 
         if (clipHandler.Reel is not null && clipHandler.Reel != "AX")
         {
             cmx["reel"] = clipHandler.Reel;
+            clipUnits += ChargeUnits(1 + EdlBudget.Weight(clipHandler.Reel));
         }
 
         if (cmx.Count > 0)
         {
+            clipUnits += ChargeUnits(2);
             clip.Metadata["cmx_3600"] = cmx;
         }
 
@@ -85,6 +99,7 @@ internal sealed class EdlParser
 
                 if (freeze is not null)
                 {
+                    clipUnits += ChargeUnits(1);
                     clip.Effects.Add(new FreezeFrame());
                     if (clip.Name.EndsWith(" FF", StringComparison.Ordinal))
                     {
@@ -94,6 +109,7 @@ internal sealed class EdlParser
                 else
                 {
                     var speed = ParseSpeed(motion!);
+                    clipUnits += ChargeUnits(1);
                     clip.Effects.Add(new LinearTimeWarp { EffectName = "LinearTimeWarp", TimeScalar = speed / rate });
                 }
             }
@@ -105,21 +121,20 @@ internal sealed class EdlParser
         }
 
         var tracks = TracksForChannel(clipHandler.ChannelCode);
-        foreach (var track in tracks)
+        for (var trackIndex = 0; trackIndex < tracks.Count; trackIndex++)
         {
+            var track = tracks[trackIndex];
             var trackTransition = transition;
-            Clip trackClip;
-            if (tracks.Count > 1)
+            var trackClip = clip;
+            if (trackIndex > 0)
             {
+                budget.ChargeObjects(clipUnits + clipHandler.TransitionUnits);
+                budget.ChargeMarkers(clipHandler.MarkerCount);
                 trackClip = (Clip)clip.Clone();
                 if (transition is not null)
                 {
                     trackTransition = (Transition)transition.Clone();
                 }
-            }
-            else
-            {
-                trackClip = clip;
             }
 
             if (track.SourceRange is null)
@@ -143,6 +158,7 @@ internal sealed class EdlParser
 
             if (recordIn > trackEnd && track.Children.Count > 0)
             {
+                budget.ChargeObjects(1);
                 var gap = new Gap
                 {
                     SourceRange = new TimeRange(new RationalTime(0, edlRate), recordIn - trackEnd),
@@ -164,6 +180,24 @@ internal sealed class EdlParser
             track.Children.Add(trackClip);
             Timecodes.ExtendSourceRangeDuration(track, trackClip.Duration);
         }
+    }
+
+    private long ChargeUnits(long units)
+    {
+        budget.ChargeObjects(units);
+        return units;
+    }
+
+    private long ChargeComments(List<string> comments)
+    {
+        var units = 1L;
+        foreach (var comment in comments)
+        {
+            units += EdlBudget.Weight(comment);
+        }
+
+        budget.ChargeObjects(units);
+        return units;
     }
 
     private static string Describe(RationalTime time) =>
@@ -210,6 +244,7 @@ internal sealed class EdlParser
         {
             if (!tracksByName.ContainsKey(trackName))
             {
+                budget.ChargeObjects(2);
                 var track = new Track { Name = trackName, Kind = KindForTrackName(trackName) };
                 tracksByName[trackName] = track;
                 Timeline.Tracks.Children.Add(track);
@@ -220,13 +255,13 @@ internal sealed class EdlParser
     }
 
     private static string PopLine(LineQueue lines, string context) =>
-        lines.Count == 0 ? throw new EdlParseException($"Unexpected end of the EDL after {context}.") : lines.Pop();
+        lines.IsEmpty ? throw new EdlParseException($"Unexpected end of the EDL after {context}.") : lines.Pop();
 
     private void ParseEdl(string edl, double rate)
     {
-        var lines = new LineQueue(PyCompat.SplitLines(edl).Select(line => line.Trim()).Where(line => line.Length > 0));
+        var lines = new LineQueue(PyCompat.EnumerateLines(edl).Select(line => line.Trim()));
 
-        while (lines.Count > 0)
+        while (!lines.IsEmpty)
         {
             var line = PopLine(lines, "the previous line");
 
@@ -278,9 +313,12 @@ internal sealed class EdlParser
         var firstLine = PopLine(lines, "SPLIT");
         var secondLine = PopLine(lines, "SPLIT");
         var comments = new List<string>();
-        while (lines.Count > 0 && !StartsWithDigit(lines.Peek()))
+        var locators = 0;
+        while (!lines.IsEmpty && !StartsWithDigit(lines.Peek()))
         {
-            comments.Add(PopLine(lines, "SPLIT"));
+            var comment = PopLine(lines, "SPLIT");
+            comments.Add(comment);
+            budget.ChargeCommentLine(comment, comments.Count, ref locators);
         }
 
         AddClip(firstLine, comments, rate);
@@ -291,12 +329,15 @@ internal sealed class EdlParser
     {
         string? transitionLine = null;
         var comments = new List<string>();
+        var locators = 0;
         var eventId = LeadingNumber(line);
-        while (lines.Count > 0)
+        while (!lines.IsEmpty)
         {
             if (!StartsWithDigit(lines.Peek()))
             {
-                comments.Add(PopLine(lines, "the event"));
+                var comment = PopLine(lines, "the event");
+                comments.Add(comment);
+                budget.ChargeCommentLine(comment, comments.Count, ref locators);
             }
             else if (LeadingNumber(lines.Peek()) == eventId)
             {
@@ -319,24 +360,43 @@ internal sealed class EdlParser
 
 internal sealed class LineQueue
 {
-    private readonly List<string> items;
-    private int next;
+    private readonly IEnumerator<string> source;
+    private string? head;
 
     internal LineQueue(IEnumerable<string> lines)
     {
-        items = lines.ToList();
-        foreach (var line in items)
-        {
-            if (line.Length > PyCompat.MaxLineLength)
-            {
-                throw new EdlParseException($"A line is longer than {PyCompat.MaxLineLength} characters.");
-            }
-        }
+        source = lines.GetEnumerator();
+        Advance();
     }
 
-    internal int Count => items.Count - next;
+    internal bool IsEmpty => head is null;
 
-    internal string Peek() => items[next];
+    internal string Peek() => head!;
 
-    internal string Pop() => items[next++];
+    internal string Pop()
+    {
+        var line = head!;
+        Advance();
+        return line;
+    }
+
+    private void Advance()
+    {
+        while (source.MoveNext())
+        {
+            var line = source.Current;
+            if (line.Length > PyCompat.MaxLineLength)
+            {
+                throw new EdlParseException($"A line is longer than {PyCompat.MaxLineLength} characters.", EdlLimit.MaxLineLength);
+            }
+
+            if (line.Length > 0)
+            {
+                head = line;
+                return;
+            }
+        }
+
+        head = null;
+    }
 }

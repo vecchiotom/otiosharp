@@ -54,6 +54,21 @@ public sealed record Cmx3600ReadOptions
 
     /// <summary>The largest number of event lines accepted. More events throw <see cref="EdlParseException"/>. Default 1,000,000.</summary>
     public int MaxEvents { get; init; } = 1_000_000;
+
+    /// <summary>The largest number of comment lines accepted in the whole EDL, counting every line between events (locators included). More comment lines throw <see cref="EdlParseException"/> with <see cref="EdlLimit.MaxCommentLines"/>. Default 1,000,000.</summary>
+    public int MaxCommentLines { get; init; } = 1_000_000;
+
+    /// <summary>The largest number of comment lines accepted for one event (the two events of a SPLIT share one group of comments). More comment lines throw <see cref="EdlParseException"/> with <see cref="EdlLimit.MaxCommentLinesPerEvent"/>. Locator lines count as comment lines. Default 100,000.</summary>
+    public int MaxCommentLinesPerEvent { get; init; } = 100_000;
+
+    /// <summary>The largest number of markers the read may create in total, counting the copies made for every track of a multi-track channel code such as AA/V and for each event of a SPLIT. More markers throw <see cref="EdlParseException"/> with <see cref="EdlLimit.MaxMarkers"/>. Default 250,000.</summary>
+    public int MaxMarkers { get; init; } = 250_000;
+
+    /// <summary>The largest number of locator (LOC) lines accepted for one event. More locators throw <see cref="EdlParseException"/> with <see cref="EdlLimit.MaxMarkersPerEvent"/>. Default 10,000.</summary>
+    public int MaxMarkersPerEvent { get; init; } = 10_000;
+
+    /// <summary>The work budget of the read: the largest number of native objects (clips, references, gaps, transitions, tracks, markers, effects), metadata dictionaries and metadata entries the read may create, counting every copy made for multi-track channel codes and SPLIT events; long names, URLs and comments count one more unit per 256 characters. More throw <see cref="EdlParseException"/> with <see cref="EdlLimit.MaxObjects"/>. Default 2,000,000.</summary>
+    public long MaxObjects { get; init; } = 2_000_000;
 }
 
 /// <summary>Options for writing an EDL. Names follow the upstream adapter arguments.</summary>
@@ -67,4 +82,7 @@ public sealed record Cmx3600WriteOptions
 
     /// <summary>The reel name width, truncating and padding names. Null or 0 keeps full names (upstream reelname_len). Default 8.</summary>
     public int? ReelNameLength { get; init; } = 8;
+
+    /// <summary>The largest number of children the track to write may hold. More throw <see cref="EdlNotSupportedException"/>. Default 1,000,000.</summary>
+    public int MaxEvents { get; init; } = 1_000_000;
 }

@@ -66,7 +66,7 @@ internal sealed class CutEvent : IEdlEvent
     private readonly EventLine line;
     private readonly List<string> comments;
 
-    internal CutEvent(Clip clip, Stack tracks, bool video, double rate, Cmx3600Style style, int? reelNameLength)
+    internal CutEvent(Clip clip, Func<Item, TimeRange> recordRange, bool video, double rate, Cmx3600Style style, int? reelNameLength)
     {
         var reel = style == Cmx3600Style.Premiere ? "AX" : EdlComments.ReelFromClip(clip, reelNameLength);
         line = new EventLine(video, rate, reel);
@@ -93,7 +93,7 @@ internal sealed class CutEvent : IEdlEvent
             }
         }
 
-        var rangeInTimeline = Items.RangeInStack(clip, tracks);
+        var rangeInTimeline = recordRange(clip);
         line.RecordIn = rangeInTimeline.StartTime;
         line.RecordOut = rangeInTimeline.EndTimeExclusive;
 
@@ -126,7 +126,7 @@ internal sealed class DissolveEvent : IEdlEvent
         IEdlEvent? aSideEvent,
         Transition transition,
         Item bSideClip,
-        Stack tracks,
+        Func<Item, TimeRange> recordRange,
         bool video,
         double rate,
         Cmx3600Style style,
@@ -151,7 +151,7 @@ internal sealed class DissolveEvent : IEdlEvent
         var sourceRange = Items.SourceRangeOf(bSideClip);
         dissolveLine.SourceIn = sourceRange.StartTime;
         dissolveLine.SourceOut = sourceRange.EndTimeExclusive;
-        var rangeInTimeline = Items.RangeInStack(bSideClip, tracks);
+        var rangeInTimeline = recordRange(bSideClip);
         dissolveLine.RecordIn = rangeInTimeline.StartTime;
         dissolveLine.RecordOut = rangeInTimeline.EndTimeExclusive;
         dissolveLine.DissolveLength = transition.OutOffset;
@@ -176,6 +176,8 @@ internal sealed class DissolveEvent : IEdlEvent
 
 internal static class EdlWriter
 {
+    private const int MaxChildrenWithoutIndex = 20_000;
+
     internal static string Write(Timeline input, Cmx3600WriteOptions options)
     {
         var tracks = input.Tracks.Children.Select(child => child as Track
@@ -196,15 +198,22 @@ internal static class EdlWriter
         _ = Cmx3600Styles.Name(options.Style);
         var rate = options.Rate is > 0 ? options.Rate.Value : tracks[0].Duration.Rate;
 
-        return ContentForTrack(input.Tracks, tracks[0], input.Name, rate, options.Style, options.ReelNameLength);
+        return ContentForTrack(input.Tracks, tracks[0], input.Name, rate, options);
     }
 
-    private static string ContentForTrack(Stack stack, Track track, string title, double rate, Cmx3600Style style, int? reelNameLength)
+    private static string ContentForTrack(Stack stack, Track track, string title, double rate, Cmx3600WriteOptions options)
     {
+        var style = options.Style;
+        var reelNameLength = options.ReelNameLength;
         var children = track.Children;
         if (children.Count == 0)
         {
             throw new EdlNotSupportedException("The track to write has no children.");
+        }
+
+        if (children.Count > options.MaxEvents)
+        {
+            throw new EdlNotSupportedException($"The track has more than {options.MaxEvents} children (MaxEvents).");
         }
 
         if (children[children.Count - 1] is Transition lastTransition)
@@ -216,6 +225,17 @@ internal static class EdlWriter
         }
 
         AdjustCutPoints(children, rate);
+
+        var fastRanges = RecordRanges.TryCreate(stack, track);
+        if (fastRanges is null && children.Count > MaxChildrenWithoutIndex)
+        {
+            throw new EdlNotSupportedException(
+                $"A track with more than {MaxChildrenWithoutIndex} children must hold only clips, gaps and transitions that share one rate.");
+        }
+
+        Func<Item, int, TimeRange> rangeOf = fastRanges is null
+            ? (item, _) => Items.RangeInStack(item, stack)
+            : fastRanges.Of;
 
         var events = new List<IEdlEvent>();
         var video = track.Kind == "Video";
@@ -235,11 +255,11 @@ internal static class EdlWriter
                     throw new EdlNotSupportedException($"A transition must be followed by a clip or gap; found a {child.SchemaName}.");
                 }
 
-                events.Add(new DissolveEvent(events.Count > 0 ? events[^1] : null, transition, (Item)child, stack, video, rate, style, reelNameLength));
+                events.Add(new DissolveEvent(events.Count > 0 ? events[^1] : null, transition, (Item)child, item => rangeOf(item, index), video, rate, style, reelNameLength));
             }
             else if (child is Clip clip && clip.Enabled)
             {
-                events.Add(new CutEvent(clip, stack, video, rate, style, reelNameLength));
+                events.Add(new CutEvent(clip, item => rangeOf(item, index), video, rate, style, reelNameLength));
             }
             else if (child is not (Clip or Gap))
             {

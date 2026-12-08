@@ -21,8 +21,11 @@ internal sealed class ClipHandler
     private string sourceTcIn = string.Empty;
     private string sourceTcOut = string.Empty;
 
-    internal ClipHandler(string line, CommentData commentData, double rate, string? transitionLine)
+    private readonly EdlBudget budget;
+
+    internal ClipHandler(string line, CommentData commentData, double rate, string? transitionLine, EdlBudget budget)
     {
+        this.budget = budget;
         EdlRate = rate;
         Parse(line);
         if (transitionLine is not null)
@@ -50,6 +53,12 @@ internal sealed class ClipHandler
     internal string RecordTcOut { get; private set; } = string.Empty;
 
     internal Clip Clip { get; }
+
+    internal long ClipUnits { get; private set; }
+
+    internal long TransitionUnits { get; private set; }
+
+    internal int MarkerCount { get; private set; }
 
     internal Transition? Transition { get; }
 
@@ -127,6 +136,7 @@ internal sealed class ClipHandler
             clip.Name = PyCompat.StripExtension(PyCompat.Basename(ImageSequenceUrls.ForClip(clip)));
         }
 
+        ChargeClip(clip, commentData);
         ApplyCdl(clip, commentData);
 
         if (commentData.DestClipName is not null)
@@ -136,6 +146,7 @@ internal sealed class ClipHandler
 
         if (commentData.Locators is not null)
         {
+            ChargeMarkers(commentData.Locators);
             foreach (var locator in commentData.Locators)
             {
                 AddMarker(clip, locator);
@@ -147,6 +158,37 @@ internal sealed class ClipHandler
             Timecodes.FromTimecode(sourceTcOut, EdlRate));
         return clip;
     }
+
+    private void ChargeClip(Clip clip, CommentData commentData)
+    {
+        var url = commentData.MediaReference;
+        var units = 2L + EdlBudget.Weight(clip.Name) + (url is null ? 0 : EdlBudget.Weight(url));
+        if (!string.IsNullOrEmpty(commentData.AscSop) || !string.IsNullOrEmpty(commentData.AscSat))
+        {
+            units += CdlUnits;
+        }
+
+        budget.ChargeObjects(units);
+        ClipUnits += units;
+    }
+
+    private void ChargeMarkers(List<string> locators)
+    {
+        var units = 0L;
+        foreach (var locator in locators)
+        {
+            units += MarkerUnits + EdlBudget.Weight(locator);
+        }
+
+        budget.ChargeMarkers(locators.Count);
+        budget.ChargeObjects(units);
+        ClipUnits += units;
+        MarkerCount = locators.Count;
+    }
+
+    private const int CdlUnits = 12;
+
+    private const int MarkerUnits = 4;
 
     private static void ApplyCdl(Clip clip, CommentData commentData)
     {
@@ -312,6 +354,9 @@ internal sealed class ClipHandler
             name = $"{transitionKind} from {commentData.ClipName} to {commentData.DestClipName}";
         }
 
+        var units = 4L + EdlBudget.Weight(name);
+        budget.ChargeObjects(units);
+        TransitionUnits = units;
         var transition = new Transition
         {
             Name = name,

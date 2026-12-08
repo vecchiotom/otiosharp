@@ -24,6 +24,8 @@ internal sealed class CommentData
 
 internal sealed class CommentHandler
 {
+    private readonly EdlBudget budget;
+
     private static readonly (Regex Pattern, string Kind)[] CommentIdMap =
     [
         Entry("FROM CLIP NAME", "clip_name"),
@@ -38,8 +40,9 @@ internal sealed class CommentHandler
         Entry("\\* OTIO REFERENCE [a-zA-Z]+", "media_reference"),
     ];
 
-    internal CommentHandler(IEnumerable<string> comments)
+    internal CommentHandler(IEnumerable<string> comments, EdlBudget budget)
     {
+        this.budget = budget;
         foreach (var comment in comments)
         {
             Parse(comment);
@@ -88,7 +91,9 @@ internal sealed class CommentHandler
                 Handled.MediaReference = body;
                 break;
             case "locators":
-                (Handled.Locators ??= []).Add(body);
+                var locators = Handled.Locators ??= [];
+                locators.Add(body);
+                budget.CheckLocatorsInEvent(locators.Count);
                 break;
             case "asc_sop":
                 Handled.AscSop = body;

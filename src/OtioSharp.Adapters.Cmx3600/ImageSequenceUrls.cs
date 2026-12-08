@@ -72,3 +72,67 @@ internal static class Items
         return new TimeRange(start, range.Duration);
     }
 }
+
+internal sealed class RecordRanges
+{
+    private readonly RationalTime[] offsets;
+    private readonly Track track;
+    private (RationalTime TrimmedStart, RationalTime StartInParent)? trackStart;
+
+    private RecordRanges(RationalTime[] offsets, Track track)
+    {
+        this.offsets = offsets;
+        this.track = track;
+    }
+
+    internal static RecordRanges? TryCreate(Stack stack, Track track)
+    {
+        if (track.Parent?.IsSameObject(stack) != true)
+        {
+            return null;
+        }
+
+        var children = track.Children;
+        var offsets = new RationalTime[children.Count];
+        RationalTime? running = null;
+        for (var index = 0; index < children.Count; index++)
+        {
+            var child = children[index];
+            if (child is Transition)
+            {
+                offsets[index] = running ?? RationalTime.Zero;
+                continue;
+            }
+
+            if (child is not Item item)
+            {
+                return null;
+            }
+
+            var duration = item.Duration;
+            if (running is null)
+            {
+                running = new RationalTime(0, duration.Rate);
+            }
+            else if (running.Value.Rate != duration.Rate)
+            {
+                return null;
+            }
+
+            offsets[index] = running.Value;
+            running = running.Value + duration;
+        }
+
+        return new RecordRanges(offsets, track);
+    }
+
+    internal TimeRange Of(Item item, int index)
+    {
+        var range = Items.TrimmedRange(item);
+        var start = range.StartTime;
+        start = start - range.StartTime + offsets[index];
+        trackStart ??= (Items.TrimmedRange(track).StartTime, track.RangeInParent.StartTime);
+        start = start - trackStart.Value.TrimmedStart + trackStart.Value.StartInParent;
+        return new TimeRange(start, range.Duration);
+    }
+}

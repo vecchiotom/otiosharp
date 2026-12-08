@@ -203,7 +203,7 @@ public class SecurityTests
     [Fact]
     public void Many_lines_are_read_in_linear_time()
     {
-        var text = Header + string.Concat(Enumerable.Repeat("* c\n", 150_000));
+        var text = Header + string.Concat(Enumerable.Repeat("* c\n", 90_000));
         var watch = Stopwatch.StartNew();
         var timeline = Cmx3600.ReadString(text);
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(20), watch.Elapsed.ToString());

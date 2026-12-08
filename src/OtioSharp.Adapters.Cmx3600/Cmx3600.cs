@@ -7,7 +7,7 @@ namespace OtioSharp.Adapters.Cmx3600;
 /// <summary>Reads and writes CMX 3600 edit decision lists as OtioSharp timelines. A port of the OpenTimelineIO cmx_3600 adapter.</summary>
 public static class Cmx3600
 {
-    /// <summary>Reads EDL text. An <see cref="EdlParseException"/>, <see cref="EdlTimecodeException"/> or <see cref="OtioException"/> is thrown when the text cannot be read; nothing is skipped silently. Text larger than <see cref="Cmx3600ReadOptions.MaxBytes"/> is refused before it is split.</summary>
+    /// <summary>Reads EDL text. An <see cref="EdlParseException"/>, <see cref="EdlTimecodeException"/> or <see cref="OtioException"/> is thrown when the text cannot be read or exceeds a read limit (see <see cref="EdlParseException.Limit"/>). Text larger than <see cref="Cmx3600ReadOptions.MaxBytes"/> is refused before it is split.</summary>
     public static Timeline ReadString(string edl, Cmx3600ReadOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(edl);
@@ -89,7 +89,20 @@ public static class Cmx3600
             throw new ArgumentOutOfRangeException(nameof(options), effective.MaxEvents, "MaxEvents must be positive.");
         }
 
+        RequirePositive(effective.MaxCommentLines, nameof(effective.MaxCommentLines), options);
+        RequirePositive(effective.MaxCommentLinesPerEvent, nameof(effective.MaxCommentLinesPerEvent), options);
+        RequirePositive(effective.MaxMarkers, nameof(effective.MaxMarkers), options);
+        RequirePositive(effective.MaxMarkersPerEvent, nameof(effective.MaxMarkersPerEvent), options);
+        RequirePositive(effective.MaxObjects, nameof(effective.MaxObjects), options);
         return effective;
+    }
+
+    private static void RequirePositive(long value, string name, Cmx3600ReadOptions? options)
+    {
+        if (value <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), value, name + " must be positive.");
+        }
     }
 
     private static int ReadChunk(Func<int> read)
@@ -105,13 +118,13 @@ public static class Cmx3600
     }
 
     private static EdlParseException TooLarge(Cmx3600ReadOptions options) =>
-        new($"The EDL is larger than the limit of {options.MaxBytes} bytes.");
+        new($"The EDL is larger than the limit of {options.MaxBytes} bytes.", EdlLimit.MaxBytes);
 
     private static Timeline Parse(string edl, Cmx3600ReadOptions options)
     {
         try
         {
-            return new EdlParser(edl, options.Rate, options.IgnoreTimecodeMismatch, options.MaxEvents).Timeline;
+            return new EdlParser(edl, options).Timeline;
         }
         catch (RegexMatchTimeoutException error)
         {
@@ -132,6 +145,11 @@ public static class Cmx3600
         if (effective.Rate is { } rate && !double.IsFinite(rate))
         {
             throw new ArgumentOutOfRangeException(nameof(options), rate, "The rate must be finite.");
+        }
+
+        if (effective.MaxEvents <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), effective.MaxEvents, "MaxEvents must be positive.");
         }
 
         var copy = (Timeline)timeline.Clone();
