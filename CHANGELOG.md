@@ -7,6 +7,17 @@ follow the git tags (`vX.Y.Z-preview.N`).
 
 ## [Unreleased]
 
+### Changed
+
+- `OtioObject.ReadFile`, `ReadStream` and `ReadString` read and check the document in one buffer
+  owned by the native library and parse from it in place, so the managed `byte[]` copy of the whole
+  document is gone. The native library has six new functions (`otio_document_alloc`,
+  `otio_document_data`, `otio_document_capacity`, `otio_document_resize`, `otio_document_parse`,
+  `otio_document_free`). In a fresh process, reading a 50,000-clip timeline now grows the peak
+  resident set by 303 to 308 MiB instead of 383 to 385 MiB, and .NET allocation per read drops from
+  76.74 MB to 1.44 KB. No public API change; the limits and error codes are unchanged. The memory
+  attribution is in `docs/read-path-memory.md`.
+
 ## [0.1.0-preview.3] - Unreleased
 
 ### Added
