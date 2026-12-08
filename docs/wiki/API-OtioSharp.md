@@ -443,11 +443,11 @@ Ownership: a wrapper holds one reference to a reference-counted native object. D
 ### Methods
 
 - `OtioObject Clone()` - Makes a deep copy.
-- `bool IsEquivalentTo(OtioObject other)` - Whether the core considers both objects equivalent (deep structural equality).
+- `bool IsEquivalentTo(OtioObject other)` - Whether the core considers both objects equivalent (deep structural equality). Returns `false` when a limit refuses the comparison: a tree nested deeper than 64 levels, or more than 300,000 visits.
 - `bool IsSameObject(OtioObject other)` - Whether both wrappers refer to the same native object.
 - `static OtioObject ReadFile(string path, OtioReadOptions options = null)` - Reads an .otio file and returns the root object as its typed wrapper. The file content is read once, checked against `options` (default `Default`), and that same content is parsed.
 - `static OtioObject ReadStream(Stream stream, OtioReadOptions options = null)` - Reads an OTIO JSON document from a stream, at most `MaxBytes` bytes, checks it, and parses it.
-- `static OtioObject ReadString(string json, OtioReadOptions options = null)` - Parses an OTIO JSON document and returns the root object as its typed wrapper. The text is checked against `options` (default `Default`) first.
+- `static OtioObject ReadString(string json, OtioReadOptions options = null)` - Parses an OTIO JSON document and returns the root object as its typed wrapper. The text is checked against `options` (default `Default`) first. A NUL character in the text is not rejected; the native parser stops there and ignores what follows.
 - `string ToJson(IReadOnlyDictionary<string, int> targetVersions, int indent = 4)` - Serializes the object, downgrading each named schema to the given version. A name that is not a registered schema (for example the upstream family names Adapter, HookScript, MediaLinker, PluginManifest, SchemaDef and Test) is ignored.
 - `string ToJson(int indent = 4)` - Serializes the object to OTIO JSON. The indent is clamped to 0..`MaxIndent`.
 
