@@ -48,6 +48,21 @@ public sealed class WriteFileTests : IDisposable
         Assert.Equal(new[] { target }, Directory.GetFileSystemEntries(directory));
     }
 
+    [Theory]
+    [InlineData(Cmx3600Style.Avid)]
+    [InlineData(Cmx3600Style.Nucoda)]
+    [InlineData(Cmx3600Style.Premiere)]
+    public void The_file_holds_the_UTF8_bytes_of_the_returned_text(Cmx3600Style style)
+    {
+        var target = PathOf("bytes.edl");
+        var options = new Cmx3600WriteOptions { Style = style };
+        var timeline = MakeTimeline("t\u00edtulo \ud83c\udfac", MakeClip("cl\u00edp", "/var/tmp/cl\u00edp.mov", 0, 24), MakeClip("two", "/var/tmp/two.mov", 24, 48));
+
+        Cmx3600.WriteFile(timeline, target, options);
+
+        Assert.Equal(new System.Text.UTF8Encoding(false).GetBytes(Cmx3600.Write(timeline, options)), File.ReadAllBytes(target));
+    }
+
     [Fact]
     public void A_successful_write_replaces_the_file_and_leaves_no_temporary_file()
     {

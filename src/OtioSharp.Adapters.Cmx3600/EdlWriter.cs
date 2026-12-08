@@ -112,7 +112,7 @@ internal sealed class CutEvent : IEdlEvent
     public int EditNumber { private get; set; }
 
     public string ToEdlFormat() =>
-        string.Join("\n", new[] { line.ToEdlFormat(EditNumber) }.Concat(comments));
+        EdlLines.Join(line.ToEdlFormat(EditNumber), comments);
 }
 
 internal sealed class DissolveEvent : IEdlEvent
@@ -171,13 +171,85 @@ internal sealed class DissolveEvent : IEdlEvent
     public int EditNumber { private get; set; }
 
     public string ToEdlFormat() =>
-        string.Join("\n", new[] { cutLine.ToEdlFormat(EditNumber), dissolveLine.ToEdlFormat(EditNumber) }.Concat(fromComments).Concat(toComments));
+        EdlLines.Join(cutLine.ToEdlFormat(EditNumber) + "\n" + dissolveLine.ToEdlFormat(EditNumber), fromComments, toComments);
+}
+
+internal static class EdlLines
+{
+    internal static string Join(string head, params List<string>[] tails)
+    {
+        var length = head.Length;
+        var count = 0;
+        foreach (var tail in tails)
+        {
+            count += tail.Count;
+        }
+
+        if (count == 0)
+        {
+            return head;
+        }
+
+        var builder = new System.Text.StringBuilder(head, length + (count * 48));
+        foreach (var tail in tails)
+        {
+            foreach (var line in tail)
+            {
+                builder.Append('\n').Append(line);
+            }
+        }
+
+        return builder.ToString();
+    }
+}
+
+internal sealed class PreparedEdl
+{
+    private readonly string title;
+    private readonly bool enabled;
+    private readonly List<IEdlEvent> events;
+
+    internal PreparedEdl(string title, bool enabled, List<IEdlEvent> events)
+    {
+        this.title = title;
+        this.enabled = enabled;
+        this.events = events;
+    }
+
+    internal void WriteTo(TextWriter output)
+    {
+        if (title.Length > 0)
+        {
+            output.Write("TITLE: ");
+            output.Write(title);
+            output.Write("\n\n");
+        }
+
+        if (!enabled)
+        {
+            return;
+        }
+
+        for (var index = 0; index < events.Count; index++)
+        {
+            events[index].EditNumber = index + 1;
+            output.Write(events[index].ToEdlFormat());
+            output.Write('\n');
+        }
+    }
 }
 
 internal static class EdlWriter
 {
-
     internal static string Write(Timeline input, Cmx3600WriteOptions options)
+    {
+        var prepared = Prepare(input, options);
+        using var output = new StringWriter(System.Globalization.CultureInfo.InvariantCulture);
+        prepared.WriteTo(output);
+        return output.ToString();
+    }
+
+    internal static PreparedEdl Prepare(Timeline input, Cmx3600WriteOptions options)
     {
         var tracks = input.Tracks.Children.Select(child => child as Track
             ?? throw new EdlNotSupportedException($"The timeline contains a {child.SchemaName}; only tracks are supported.")).ToList();
@@ -200,7 +272,7 @@ internal static class EdlWriter
         return ContentForTrack(input.Tracks, tracks[0], input.Name, rate, options);
     }
 
-    private static string ContentForTrack(Stack stack, Track track, string title, double rate, Cmx3600WriteOptions options)
+    private static PreparedEdl ContentForTrack(Stack stack, Track track, string title, double rate, Cmx3600WriteOptions options)
     {
         var style = options.Style;
         var reelNameLength = options.ReelNameLength;
@@ -267,22 +339,7 @@ internal static class EdlWriter
         }
 
         PyCompat.RejectLineBreaks(title, "timeline name");
-        var content = new System.Text.StringBuilder();
-        if (title.Length > 0)
-        {
-            content.Append("TITLE: ").Append(title).Append("\n\n");
-        }
-
-        if (track.Enabled)
-        {
-            for (var index = 0; index < events.Count; index++)
-            {
-                events[index].EditNumber = index + 1;
-                content.Append(events[index].ToEdlFormat()).Append('\n');
-            }
-        }
-
-        return content.ToString();
+        return new PreparedEdl(title, track.Enabled, events);
     }
 
     private static void AdjustCutPoints(OtioList<Composable> children, double rate)

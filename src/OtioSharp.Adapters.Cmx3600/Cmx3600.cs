@@ -34,7 +34,7 @@ public static class Cmx3600
     {
         ArgumentNullException.ThrowIfNull(stream);
         var effective = Validate(options);
-        using var buffer = new MemoryStream();
+        using var buffer = new MemoryStream(InitialCapacity(stream, effective));
         var chunk = new byte[81920];
         int read;
         while ((read = ReadChunk(() => stream.Read(chunk, 0, chunk.Length))) > 0)
@@ -48,6 +48,18 @@ public static class Cmx3600
         }
 
         return Parse(Decode(buffer.GetBuffer(), (int)buffer.Length, effective), effective);
+    }
+
+    private static int InitialCapacity(Stream stream, Cmx3600ReadOptions options)
+    {
+        try
+        {
+            return stream.CanSeek ? (int)Math.Clamp(stream.Length - stream.Position, 0, Math.Min(options.MaxBytes, Array.MaxLength)) : 0;
+        }
+        catch (Exception error) when (error is IOException or ObjectDisposedException or NotSupportedException)
+        {
+            return 0;
+        }
     }
 
     private static long ByteCount(string text, Cmx3600ReadOptions options)
@@ -187,6 +199,14 @@ public static class Cmx3600
     /// <summary>Writes the first track of the timeline as EDL text. The timeline passed in is not modified. Every child of <c>Tracks</c> must be a <see cref="Track"/>, and the timeline must hold exactly one enabled Video track and at most two enabled Audio tracks; otherwise <see cref="EdlNotSupportedException"/> is thrown. Only the first child of <c>Tracks</c> is written, so put the video track first. A null timeline throws <see cref="ArgumentNullException"/>.</summary>
     public static string Write(Timeline timeline, Cmx3600WriteOptions? options = null)
     {
+        var prepared = Prepare(timeline, options);
+        using var output = new StringWriter(System.Globalization.CultureInfo.InvariantCulture);
+        prepared.WriteTo(output);
+        return output.ToString();
+    }
+
+    private static PreparedEdl Prepare(Timeline timeline, Cmx3600WriteOptions? options)
+    {
         ArgumentNullException.ThrowIfNull(timeline);
         var effective = options ?? new Cmx3600WriteOptions();
         if (effective.ReelNameLength is < 0)
@@ -212,7 +232,7 @@ public static class Cmx3600
         var copy = (Timeline)timeline.Clone();
         try
         {
-            return EdlWriter.Write(copy, effective);
+            return EdlWriter.Prepare(copy, effective);
         }
         catch (RegexMatchTimeoutException error)
         {
@@ -228,7 +248,7 @@ public static class Cmx3600
     public static void WriteFile(Timeline timeline, string path, Cmx3600WriteOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(path);
-        var text = Write(timeline, options);
+        var prepared = Prepare(timeline, options);
         var directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
         var temporary = Path.Combine(directory, "." + Guid.NewGuid().ToString("N")[..8] + ".tmp");
         try
@@ -241,7 +261,7 @@ public static class Cmx3600
 
             using (var stream = new StreamWriter(temporary, new UTF8Encoding(false), create))
             {
-                stream.Write(text);
+                prepared.WriteTo(stream);
             }
 
             if (!OperatingSystem.IsWindows())
