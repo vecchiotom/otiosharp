@@ -29,6 +29,9 @@ follow the git tags (`vX.Y.Z-preview.N`).
   `EdlParseException.Limit` (`EdlLimit`) names the limit that tripped.
 - `OtioSharp.Adapters.Cmx3600`: write options `MaxEvents` (1,000,000) and `MaxFallbackChildren`
   (5,000), refused with `EdlNotSupportedException`.
+- `OtioSharp.Adapters.Fcpx`: write options `MaxWork` (10,000,000, code `work-limit-exceeded`) and
+  `MaxOutputChars` (64 Mi characters, code `output-limit-exceeded`), both refused with
+  `FcpxLimitException`.
 
 ### Fixed
 
@@ -48,6 +51,13 @@ follow the git tags (`vX.Y.Z-preview.N`).
 - `OtioSharp.Bundles`: on Windows, a media root below a junction, behind a chain of junctions, behind a
   directory symlink to a junction, or named by an 8.3 short name works and stays confined, because
   the root is resolved once from its own handle.
+- `OtioSharp.Adapters.Fcpx`: `WriteFile` writes a temporary file in the destination directory and
+  renames it over the destination, so a refused write leaves the destination unchanged and a
+  symbolic link at the path is replaced, not followed. The new file keeps the old file's permission
+  bits less setuid, setgid, sticky and group or other write, or is 0600 when there was none or the
+  path is a link.
+- `OtioSharp.Adapters.Fcpx`: the writer computes the offsets of a track in one pass instead of one
+  native range lookup per item, and bounds its work and its output size.
 - `OtioSharp.Adapters.Fcpx` and `OtioSharp.Adapters.Cmx3600`: a failing, disposed or unreadable
   caller-supplied stream is reported as `FcpxParseException` (`io-error`) or `EdlParseException`.
 - Benchmarks pass explicit read options with `MaxBytes` raised to 512 MiB, because the generated
