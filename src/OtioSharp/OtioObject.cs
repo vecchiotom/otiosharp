@@ -117,7 +117,7 @@ public abstract class OtioObject : SafeHandle
         return TakeString(NativeMethods.WriteString(pin.Handle, ClampIndent(indent), &error), error);
     }
 
-    /// <summary>Serializes the object, downgrading each named schema to the given version. A name that is not a registered schema raises <see cref="OtioException"/> with code 13 (<see cref="OtioReadOptions.UnknownSchemaCode"/>).</summary>
+    /// <summary>Serializes the object, downgrading each named schema to the given version. A name that is not a registered schema (for example the upstream family names Adapter, HookScript, MediaLinker, PluginManifest, SchemaDef and Test) is ignored.</summary>
     public unsafe string ToJson(IReadOnlyDictionary<string, int> targetVersions, int indent = 4)
     {
         ArgumentNullException.ThrowIfNull(targetVersions);

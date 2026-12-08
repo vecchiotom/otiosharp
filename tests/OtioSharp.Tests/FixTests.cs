@@ -328,12 +328,11 @@ public unsafe class FixTests
     }
 
     [Fact]
-    public void Downgrade_refuses_unregistered_schemas_and_rejects_bad_manifests()
+    public void Downgrade_ignores_unregistered_schemas_and_rejects_bad_manifests()
     {
         using var clip = new Clip { Name = "c" };
 
-        var unregistered = Assert.Throws<OtioException>(() => clip.ToJson(new Dictionary<string, int> { ["NoSuchSchema"] = 1 }));
-        Assert.Equal(OtioReadOptions.UnknownSchemaCode, unregistered.Code);
+        Assert.Equal(clip.ToJson(), clip.ToJson(new Dictionary<string, int> { ["NoSuchSchema"] = 1 }));
         Assert.Equal(clip.ToJson(), clip.ToJson(new Dictionary<string, int> { ["Clip"] = 99 }));
         Assert.Contains("Clip.1", clip.ToJson(new Dictionary<string, int> { ["Clip"] = 1 }));
         Assert.Throws<ArgumentNullException>(() => clip.ToJson(null!));

@@ -2,18 +2,20 @@
 
 ## Untrusted `.otio` input
 
-`OtioObject.ReadFile`, `ReadString` and `ReadStream` read the content once, check it against `OtioReadOptions` in one linear pass that allocates nothing proportional to the input, and parse that same content. The native parser costs far more than the file size suggests: about 0.7 to 2.1 KiB per OTIO object, up to about 230 bytes per JSON value, and CPU that grows with nesting because it copies each finished subtree into its parent at every level. A hostile 64 MiB file can therefore ask for several GiB or many minutes if only the size is limited, so the options bound the work as well:
+`OtioObject.ReadFile`, `ReadString` and `ReadStream` read the content once, check it against `OtioReadOptions` in one linear pass that allocates nothing proportional to the input, and parse that same content. The native parser costs far more than the file size suggests: about 0.7 to 2.1 KiB per counted OTIO object, up to about 230 bytes per JSON value, and CPU that grows with nesting because it copies each finished subtree into its parent at every level. Only the size limit would therefore leave several GiB and many minutes reachable, so the options bound the work as well:
 
 | Option | Default | Refused with | Bounds |
 | --- | --- | --- | --- |
 | `MaxBytes` | 64 MiB | code 8 | the input size (1 to `Int32.MaxValue`) |
 | `MaxDepth` | 256 | code 7 | JSON nesting (1 to 1024) |
-| `MaxObjects` | 200,000 | code 9 | objects carrying an `OTIO_SCHEMA` key, at any depth; about 420 MiB at the limit |
+| `MaxObjects` | 200,000 | code 9 | objects carrying an `OTIO_SCHEMA` key, at any depth, not counting value schemas (`RationalTime`, `TimeRange`, `TimeTransform`, `Color`, `V2d`, `Box2d`); a clip with a source range and a media reference counts as two |
 | `MaxObjectDepth` | 64 | code 10 | OTIO objects nested inside one another, counted apart from JSON nesting (1 to 512); real timelines nest about 5 to 10 levels |
-| `MaxValues` | 3,000,000 | code 11 | every JSON value, at any depth; about 700 MiB at the limit |
-| `MaxWork` | 33,554,432 | code 12 | the sum over every JSON value of its nesting depth; about 8 seconds of native CPU at the limit |
+| `MaxValues` | 3,000,000 | code 11 | every JSON value, at any depth |
+| `MaxWork` | 33,554,432 | code 12 | the sum over every JSON value of its nesting depth, plus the nesting depth for every 64 bytes of each string or key |
 
-At the defaults the worst case measured on Linux x64 stays near 1 GiB of native memory and about 8 seconds of CPU, instead of about 5 GiB and about 11 minutes. The native lock is held for the whole parse, so every other OTIO call in the process waits; lower `MaxWork` where that matters. Genuine files at the defaults: a 16 MiB timeline of 100,000 clips uses about 225 MiB and 0.6 seconds. Raise the limits per call for larger trusted files. `OtioReadOptions.Default` is immutable; use `OtioReadOptions.Default with { MaxObjects = 1_000_000 }` to derive a variant.
+Object references (an `OTIO_REF_ID` key, and so the `SerializableObjectRef` schema) are refused with code 13 whatever the limits: this library never writes them, and a reference lets a few hundred bytes describe a cycle (which crashes a tree walk) or a shared subtree that expands exponentially.
+
+Measured on Linux x64 at the defaults, per worst shape: 3,000,000 keys 650 MiB and 2.7 s; 200,000 `Clip.1` objects at the limit 450 MiB and 1.5 s; objects and values both at their limits about 1.1 GiB and 3.5 s; nested dictionaries at the work limit about 5 to 8 s; one 60 MB string at depth 8 about 1.3 s. The native lock is held for the whole parse, so every other OTIO call in the process waits. A 50,000-clip track with source ranges and media references (about 34 MB compact) reads in about 1 second and 185 MiB. The managed copies of a 64 MiB input add about 256 MiB. Raise the limits per call for larger trusted files. `OtioReadOptions.Default` is immutable; use `OtioReadOptions.Default with { MaxObjects = 1_000_000 }` to derive a variant.
 
 ```csharp readme:read-limits
 var limits = new OtioReadOptions { MaxDepth = 64, MaxBytes = 16 };
@@ -28,7 +30,7 @@ catch (OtioException error) when (error.Code == OtioReadOptions.DocumentTooLarge
 ```
 
 - The native parser applies the same checks to every text it parses, including metadata set through the API (with the default limits), and refuses text nested deeper than 1024 levels.
-- Objects built through the API are checked for cycles on insert. Writing, cloning and comparing a tree nested deeper than 512 object levels is refused with code 7 (comparison returns `false`), so a deep tree built in code no longer exhausts the native stack on those calls; releasing such a tree is not guarded.
+- Objects built through the API are checked for cycles on insert. Writing, cloning, downgrading, comparing and searching a tree nested deeper than 512 object levels, or that visits more than 4,000,000 nodes (a shared child inserted many times), is refused with code 7 or 9 (comparison returns `false`), so neither a deep tree nor an exponentially shared one built in code exhausts the stack or the CPU on those calls; releasing a very deep tree is not guarded.
 - A native file read refuses anything that is not a regular file (a pipe, a device, a directory) with code 14, and opens files without blocking.
 - A file that cannot be opened fails closed with an `OtioException` whose `Code` is `OtioReadOptions.FileOpenFailedCode`.
 

@@ -21,7 +21,7 @@ Every error this library raises for its own reasons is one of the types below. E
 | 10 | `OtioReadOptions.ObjectsTooDeepCode` | OTIO objects nest deeper than `MaxObjectDepth`. |
 | 11 | `OtioReadOptions.TooManyValuesCode` | The document holds more JSON values than `MaxValues`. |
 | 12 | `OtioReadOptions.TooMuchWorkCode` | The document costs more to parse than `MaxWork`. |
-| 13 | `OtioReadOptions.UnknownSchemaCode` | A downgrade manifest names a schema that is not registered. |
+| 13 | `OtioReadOptions.ObjectReferencesCode` | The document uses object references (an `OTIO_REF_ID` key), which are refused. |
 | 14 | `OtioReadOptions.NotRegularFileCode` | A native file read targeted something other than a regular file. |
 | 1005 | none | The document is not valid UTF-8 or contains a NUL character. |
 | 1007 | `OtioReadOptions.FileOpenFailedCode` | The file cannot be opened. |

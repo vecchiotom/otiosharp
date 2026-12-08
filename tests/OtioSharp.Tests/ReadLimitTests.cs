@@ -248,13 +248,102 @@ public unsafe class ReadLimitTests
     }
 
     [Fact]
-    public void Downgrading_with_a_schema_that_is_not_registered_is_refused_not_a_crash()
+    public void Downgrading_with_a_schema_that_is_not_registered_is_ignored_and_does_not_crash()
     {
         using var clip = OtioObject.ReadString("{\"OTIO_SCHEMA\":\"Clip.1\",\"metadata\":{\"x\":{\"OTIO_SCHEMA\":\"Foo.5\"}}}");
 
-        var error = Assert.Throws<OtioException>(() => clip.ToJson(new Dictionary<string, int> { ["Foo"] = 1 }));
+        var json = clip.ToJson(new Dictionary<string, int> { ["Foo"] = 1 });
 
-        Assert.Equal(OtioReadOptions.UnknownSchemaCode, error.Code);
+        Assert.Contains("Foo.5", json);
+    }
+
+    [Fact]
+    public void An_upstream_style_version_manifest_is_accepted()
+    {
+        using var clip = new Clip { Name = "c" };
+        var manifest = new Dictionary<string, int>
+        {
+            ["Adapter"] = 1,
+            ["HookScript"] = 1,
+            ["MediaLinker"] = 1,
+            ["PluginManifest"] = 1,
+            ["SchemaDef"] = 1,
+            ["Test"] = 1,
+            ["Clip"] = 1,
+        };
+
+        Assert.Contains("Clip.1", clip.ToJson(manifest));
+    }
+
+    [Theory]
+    [InlineData("{\"OTIO_SCHEMA\":\"Stack.1\",\"OTIO_REF_ID\":\"a\",\"children\":[{\"OTIO_SCHEMA\":\"SerializableObjectRef.1\",\"id\":\"a\"}]}")]
+    [InlineData("{\"OTIO_SCHEMA\":\"Stack.1\",\"OTIO\\u005fREF\\u005fID\":\"a\",\"children\":[]}")]
+    [InlineData("{\"OTIO_SCHEMA\":\"SerializableCollection.1\",\"metadata\":{\"OTIO_REF_ID\":\"a\"},\"children\":[]}")]
+    public void Object_references_are_refused_at_every_depth(string json)
+    {
+        Refused(() => OtioObject.ReadString(json), OtioReadOptions.ObjectReferencesCode);
+    }
+
+    [Fact]
+    public void A_shared_child_nested_many_times_through_the_api_is_refused_not_expanded()
+    {
+        var current = new SerializableCollection();
+        var levels = new List<SerializableCollection> { current };
+        for (var level = 0; level < 30; level++)
+        {
+            var parent = new SerializableCollection();
+            parent.Children.Add(current);
+            parent.Children.Add(current);
+            levels.Add(parent);
+            current = parent;
+        }
+
+        var clock = Stopwatch.StartNew();
+        Assert.Equal(OtioReadOptions.TooManyObjectsCode, Assert.Throws<OtioException>(() => current.ToJson()).Code);
+        Assert.Equal(OtioReadOptions.TooManyObjectsCode, Assert.Throws<OtioException>(() => current.Clone()).Code);
+        Assert.False(current.IsEquivalentTo(levels[^2]));
+        Assert.True(clock.Elapsed < Budget);
+        foreach (var level in levels)
+        {
+            level.Dispose();
+        }
+    }
+
+    [Fact]
+    public void Bytes_in_deep_strings_are_charged_to_the_work_limit()
+    {
+        var json = Wrap(new string('[', 100) + "\"" + new string('x', 40_000_000) + "\"" + new string(']', 100));
+
+        Refused(() => OtioObject.ReadString(json), OtioReadOptions.TooMuchWorkCode);
+    }
+
+    [Fact]
+    public void A_realistic_fifty_thousand_clip_track_reads_at_default_options()
+    {
+        var time = "{\"OTIO_SCHEMA\":\"TimeRange.1\",\"duration\":{\"OTIO_SCHEMA\":\"RationalTime.1\",\"rate\":24.0,\"value\":10.0},\"start_time\":{\"OTIO_SCHEMA\":\"RationalTime.1\",\"rate\":24.0,\"value\":0.0}}";
+        var clip = "{\"OTIO_SCHEMA\":\"Clip.2\",\"name\":\"clip\",\"source_range\":" + time + ",\"metadata\":{},\"effects\":[],\"markers\":[],\"enabled\":true,"
+            + "\"media_references\":{\"DEFAULT_MEDIA\":{\"OTIO_SCHEMA\":\"ExternalReference.1\",\"name\":\"\",\"available_range\":" + time
+            + ",\"available_image_bounds\":null,\"target_url\":\"file:///media/c.mov\",\"metadata\":{}}},\"active_media_reference_key\":\"DEFAULT_MEDIA\"}";
+        var json = "{\"OTIO_SCHEMA\":\"Track.1\",\"kind\":\"Video\",\"name\":\"v\",\"metadata\":{},\"enabled\":true,\"source_range\":null,\"effects\":[],\"markers\":[],\"children\":[" + Repeat(clip, 50_000) + "]}";
+        var clock = Stopwatch.StartNew();
+
+        using var read = OtioObject.ReadString(json);
+
+        Assert.NotNull(read);
+        Assert.True(clock.Elapsed < Budget);
+    }
+
+    [Fact]
+    public void A_nonzero_reserved_field_is_an_invalid_argument()
+    {
+        NativeReadLimits limits = new OtioReadOptions().ToNativeLimits();
+        limits.Reserved = 1;
+        NativeError error = default;
+
+        var handle = NativeMethods.ReadStringLimited("{}", &limits, &error);
+
+        Assert.Equal(IntPtr.Zero, handle);
+        Assert.Equal(1, error.Code);
     }
 
     private static Stack Chain(int levels)
@@ -283,11 +372,20 @@ public unsafe class ReadLimitTests
     [Fact]
     public void A_tree_at_the_write_limit_still_writes_and_clones()
     {
-        using var deep = Chain(500);
+        var copied = false;
+        var worker = new Thread(
+            () =>
+            {
+                using var deep = Chain(500);
+                Assert.NotEmpty(deep.ToJson(0));
+                using var copy = deep.Clone();
+                copied = copy is not null;
+            },
+            64 * 1024 * 1024);
+        worker.Start();
+        worker.Join();
 
-        Assert.NotEmpty(deep.ToJson(0));
-        using var copy = deep.Clone();
-        Assert.NotNull(copy);
+        Assert.True(copied);
     }
 }
 

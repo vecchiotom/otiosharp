@@ -117,7 +117,16 @@ inline std::recursive_mutex& shim_mutex()
     return mutex;
 }
 
-bool object_tree_too_deep(otio::SerializableObject* root);
+int32_t object_tree_status(otio::SerializableObject* root);
+
+inline bool tree_within_limits(otio::SerializableObject* root, otio_error* error)
+{
+    const int32_t status = object_tree_status(root);
+    if (status == OTIO_OK)
+        return true;
+    set_error(error, status, status == OTIO_ERR_TOO_DEEP ? "object tree is nested too deeply" : "object tree is too large");
+    return false;
+}
 
 inline otio_read_limits default_read_limits()
 {
@@ -133,7 +142,7 @@ inline otio_read_limits default_read_limits()
 inline bool valid_read_limits(const otio_read_limits& limits)
 {
     return limits.max_objects > 0 && limits.max_values > 0 && limits.max_work > 0 && limits.max_object_depth > 0
-        && limits.max_object_depth <= OTIO_MAX_OBJECT_DEPTH;
+        && limits.max_object_depth <= OTIO_MAX_OBJECT_DEPTH && limits.reserved == 0;
 }
 
 inline int hex_digit_value(unsigned char digit)
@@ -161,14 +170,30 @@ inline char decoded_simple_escape(unsigned char letter)
     }
 }
 
+inline bool is_value_schema(const char* text, int size)
+{
+    static const char* const names[] = {"RationalTime", "TimeRange", "TimeTransform", "Color", "V2d", "Box2d"};
+    int name_length = 0;
+    while (name_length < size && text[name_length] != '.')
+        ++name_length;
+    for (const char* name : names)
+    {
+        if (std::strlen(name) == static_cast<size_t>(name_length) && std::memcmp(text, name, name_length) == 0)
+            return true;
+    }
+    return false;
+}
+
 inline int32_t scan_read_limits(const char* text, size_t length, const otio_read_limits& limits)
 {
     constexpr int words = OTIO_MAX_JSON_DEPTH / 64;
     constexpr int schema_key_length = 11;
+    constexpr int key_capacity = 16;
     static const char schema_key[] = "OTIO_SCHEMA";
+    static const char reference_key[] = "OTIO_REF_ID";
     uint64_t object_flags[words] = {};
     uint64_t dictionary_flags[words] = {};
-    char key[schema_key_length + 1] = {};
+    char key[key_capacity] = {};
     int key_size = 0;
     int depth = 0;
     int object_depth = 0;
@@ -181,6 +206,9 @@ inline int32_t scan_read_limits(const char* text, size_t length, const otio_read
     bool in_scalar = false;
     bool expect_key = false;
     bool string_is_key = false;
+    bool string_is_schema = false;
+    bool pending_object = false;
+    int64_t string_bytes = 0;
 
     auto count_value = [&]() -> int32_t {
         ++values;
@@ -192,11 +220,19 @@ inline int32_t scan_read_limits(const char* text, size_t length, const otio_read
         return OTIO_OK;
     };
 
+    auto settle_pending = [&]() -> int32_t {
+        if (!pending_object)
+            return OTIO_OK;
+        pending_object = false;
+        return ++objects > limits.max_objects ? OTIO_ERR_TOO_MANY_OBJECTS : OTIO_OK;
+    };
+
     for (size_t index = 0; index < length; ++index)
     {
         const unsigned char current = static_cast<unsigned char>(text[index]);
         if (in_string)
         {
+            ++string_bytes;
             char decoded = 0;
             if (escape == -1)
             {
@@ -224,10 +260,23 @@ inline int32_t scan_read_limits(const char* text, size_t length, const otio_read
             else if (current == '"')
             {
                 in_string = false;
+                work += static_cast<int64_t>(depth) * (string_bytes / 64);
+                if (work > limits.max_work)
+                    return OTIO_ERR_TOO_MUCH_WORK;
+                if (string_is_schema)
+                {
+                    string_is_schema = false;
+                    pending_object = false;
+                    if (!is_value_schema(key, key_size) && ++objects > limits.max_objects)
+                        return OTIO_ERR_TOO_MANY_OBJECTS;
+                    continue;
+                }
                 if (!string_is_key)
                     continue;
                 string_is_key = false;
                 expect_key = false;
+                if (key_size == schema_key_length && std::memcmp(key, reference_key, schema_key_length) == 0)
+                    return OTIO_ERR_OBJECT_REFERENCE;
                 if (key_size == schema_key_length && std::memcmp(key, schema_key, schema_key_length) == 0 && depth > 0)
                 {
                     const int level = depth - 1;
@@ -235,8 +284,7 @@ inline int32_t scan_read_limits(const char* text, size_t length, const otio_read
                     if ((object_flags[level / 64] & bit) == 0)
                     {
                         object_flags[level / 64] |= bit;
-                        if (++objects > limits.max_objects)
-                            return OTIO_ERR_TOO_MANY_OBJECTS;
+                        pending_object = true;
                         if (++object_depth > limits.max_object_depth)
                             return OTIO_ERR_OBJECTS_TOO_DEEP;
                     }
@@ -246,12 +294,8 @@ inline int32_t scan_read_limits(const char* text, size_t length, const otio_read
             else
                 decoded = current < 0x80 ? static_cast<char>(current) : static_cast<char>(0x7f);
 
-            if (string_is_key && key_size <= schema_key_length)
-            {
-                if (key_size < schema_key_length)
-                    key[key_size] = decoded;
-                ++key_size;
-            }
+            if ((string_is_key || string_is_schema) && key_size < key_capacity)
+                key[key_size++] = decoded;
             continue;
         }
 
@@ -268,13 +312,18 @@ inline int32_t scan_read_limits(const char* text, size_t length, const otio_read
             in_scalar = false;
             in_string = true;
             string_is_key = expect_key;
+            string_is_schema = !string_is_key && pending_object;
             key_size = 0;
+            string_bytes = 0;
             if (!string_is_key)
                 status = count_value();
             break;
         case '{': case '[':
         {
             in_scalar = false;
+            status = settle_pending();
+            if (status != OTIO_OK)
+                return status;
             status = count_value();
             if (status != OTIO_OK)
                 return status;
@@ -292,6 +341,9 @@ inline int32_t scan_read_limits(const char* text, size_t length, const otio_read
         }
         case '}': case ']':
             in_scalar = false;
+            status = settle_pending();
+            if (status != OTIO_OK)
+                return status;
             if (depth > 0)
             {
                 const int level = depth - 1;
@@ -306,6 +358,9 @@ inline int32_t scan_read_limits(const char* text, size_t length, const otio_read
         {
             in_scalar = false;
             expect_key = false;
+            status = settle_pending();
+            if (status != OTIO_OK)
+                return status;
             if (depth > 0)
             {
                 const int level = depth - 1;
@@ -317,6 +372,9 @@ inline int32_t scan_read_limits(const char* text, size_t length, const otio_read
             if (!in_scalar)
             {
                 in_scalar = true;
+                status = settle_pending();
+                if (status != OTIO_OK)
+                    return status;
                 status = count_value();
             }
             break;
@@ -324,7 +382,7 @@ inline int32_t scan_read_limits(const char* text, size_t length, const otio_read
         if (status != OTIO_OK)
             return status;
     }
-    return OTIO_OK;
+    return settle_pending();
 }
 
 inline const char* read_limit_message(int32_t code)
@@ -335,6 +393,7 @@ inline const char* read_limit_message(int32_t code)
     case OTIO_ERR_TOO_MANY_OBJECTS: return "document holds too many OTIO objects";
     case OTIO_ERR_OBJECTS_TOO_DEEP: return "OTIO objects are nested too deeply";
     case OTIO_ERR_TOO_MANY_VALUES: return "document holds too many json values";
+    case OTIO_ERR_OBJECT_REFERENCE: return "object references (OTIO_REF_ID) are not supported";
     case OTIO_ERR_TOO_MUCH_WORK: return "document is too costly to parse";
     default: return "document exceeds a read limit";
     }

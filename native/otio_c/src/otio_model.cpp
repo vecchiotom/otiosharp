@@ -3,6 +3,7 @@
 #include <map>
 #include <optional>
 #include <sstream>
+#include <unordered_set>
 #include <vector>
 
 #include "opentime/rationalTime.h"
@@ -119,12 +120,15 @@ otio::AnyDictionary* dictionary_of(otio_object* object, const char* key)
 bool subtree_contains(SO* root, const SO* target)
 {
     std::vector<SO*> pending{root};
+    std::unordered_set<const SO*> seen;
     while (!pending.empty())
     {
         SO* current = pending.back();
         pending.pop_back();
         if (current == target)
             return true;
+        if (!seen.insert(current).second)
+            continue;
         if (auto* composition = dynamic_cast<otio::Composition*>(current))
         {
             for (auto& child : composition->children())
@@ -160,15 +164,18 @@ bool would_create_cycle(SO* container, SO* child)
 
 }
 
-bool otio_internal::object_tree_too_deep(otio::SerializableObject* root)
+int32_t otio_internal::object_tree_status(otio::SerializableObject* root)
 {
+    int64_t visits = 0;
     std::vector<std::pair<SO*, int>> pending{{root, 1}};
     while (!pending.empty())
     {
         auto [current, level] = pending.back();
         pending.pop_back();
         if (level > OTIO_MAX_OBJECT_DEPTH)
-            return true;
+            return OTIO_ERR_TOO_DEEP;
+        if (++visits > OTIO_MAX_TREE_VISITS)
+            return OTIO_ERR_TOO_MANY_OBJECTS;
         auto push = [&](SO* child) {
             if (child)
                 pending.emplace_back(child, level + 1);
@@ -198,7 +205,7 @@ bool otio_internal::object_tree_too_deep(otio::SerializableObject* root)
                 push(reference.second);
         }
     }
-    return false;
+    return OTIO_OK;
 }
 
 namespace {
@@ -237,14 +244,11 @@ char* otio_write_string_downgraded(const otio_object* object, int32_t indent, co
                 return nullptr;
             }
             const std::string name = entry.substr(0, split);
-            if (registered.find(name) == registered.end())
-            {
-                set_error(error, OTIO_ERR_UNKNOWN_SCHEMA, "manifest names a schema that is not registered");
-                return nullptr;
-            }
             try
             {
-                targets[name] = std::stoi(entry.substr(split + 1));
+                const int version = std::stoi(entry.substr(split + 1));
+                if (registered.find(name) != registered.end())
+                    targets[name] = version;
             }
             catch (const std::logic_error&)
             {
@@ -252,11 +256,8 @@ char* otio_write_string_downgraded(const otio_object* object, int32_t indent, co
                 return nullptr;
             }
         }
-        if (object_tree_too_deep(object->core.value))
-        {
-            set_error(error, OTIO_ERR_TOO_DEEP, "object tree is nested too deeply");
+        if (!tree_within_limits(object->core.value, error))
             return nullptr;
-        }
         otio::ErrorStatus status;
         std::string json = object->core.value->to_json_string(&status, &targets, clamp_indent(indent));
         if (core_status(error, status) != OTIO_OK)
@@ -323,11 +324,8 @@ otio_object* otio_clone(const otio_object* object, otio_error* error)
             invalid(error, "object is null");
             return nullptr;
         }
-        if (object_tree_too_deep(object->core.value))
-        {
-            set_error(error, OTIO_ERR_TOO_DEEP, "object tree is nested too deeply");
+        if (!tree_within_limits(object->core.value, error))
             return nullptr;
-        }
         otio::ErrorStatus status;
         SO* copy = object->core.value->clone(&status);
         if (!copy || core_status(error, status) != OTIO_OK)
@@ -362,7 +360,7 @@ int32_t otio_is_equivalent(const otio_object* left, const otio_object* right)
         return 0;
     try
     {
-        if (object_tree_too_deep(left->core.value) || object_tree_too_deep(right->core.value))
+        if (object_tree_status(left->core.value) != OTIO_OK || object_tree_status(right->core.value) != OTIO_OK)
             return 0;
         return left->core.value->is_equivalent_to(*right->core.value) ? 1 : 0;
     }
@@ -1055,6 +1053,8 @@ int32_t otio_find_clips(const otio_object* object, const otio_time_range* search
         std::optional<opentime_ns::TimeRange> range;
         if (search_range)
             range = to_cpp(*search_range);
+        if (!tree_within_limits(object->core.value, error))
+            return error ? error->code : OTIO_ERR_TOO_DEEP;
         otio::ErrorStatus status;
         std::vector<otio::SerializableObject::Retainer<otio::Clip>> clips;
         if (auto* composition = as<otio::Composition>(object))

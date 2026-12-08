@@ -17,8 +17,8 @@ public sealed record OtioReadOptions
     public const int TooManyValuesCode = 11;
     /// <summary>The error code raised when the document costs more to parse than <see cref="MaxWork"/>.</summary>
     public const int TooMuchWorkCode = 12;
-    /// <summary>The error code raised when a downgrade manifest names a schema the type registry does not know.</summary>
-    public const int UnknownSchemaCode = 13;
+    /// <summary>The error code raised when a document uses object references (an <c>OTIO_REF_ID</c> key), which this library never writes and refuses to read.</summary>
+    public const int ObjectReferencesCode = 13;
     /// <summary>The error code raised when a native file read targets something other than a regular file.</summary>
     public const int NotRegularFileCode = 14;
     /// <summary>The error code raised when a file cannot be opened.</summary>
@@ -70,7 +70,7 @@ public sealed record OtioReadOptions
             : throw new ArgumentOutOfRangeException(nameof(MaxBytes), value, "MaxBytes must be between 1 and Int32.MaxValue.");
     }
 
-    /// <summary>The most OTIO objects (JSON objects that carry an <c>OTIO_SCHEMA</c> key, at any depth) a document may hold. Default 200,000 (<see cref="DefaultMaxObjects"/>); valid values are 1 to <see cref="long.MaxValue"/>, otherwise the setter throws <see cref="ArgumentOutOfRangeException"/>. Each object costs the native parser about 0.7 to 2.1 KiB, so the default keeps that part under about 420 MiB. A larger document raises <see cref="OtioException"/> with code <see cref="TooManyObjectsCode"/>.</summary>
+    /// <summary>The most OTIO objects (JSON objects that carry an <c>OTIO_SCHEMA</c> key, at any depth) a document may hold. Default 200,000 (<see cref="DefaultMaxObjects"/>); valid values are 1 to <see cref="long.MaxValue"/>, otherwise the setter throws <see cref="ArgumentOutOfRangeException"/>. Objects that only carry a value (RationalTime, TimeRange, TimeTransform, Color, V2d, Box2d) are not counted, so a clip with a source range and a media reference counts as two objects. Each counted object costs the native parser about 0.7 to 2.1 KiB, so the default keeps that part under about 420 MiB. A larger document raises <see cref="OtioException"/> with code <see cref="TooManyObjectsCode"/>.</summary>
     public long MaxObjects
     {
         get => maxObjects;
@@ -79,7 +79,7 @@ public sealed record OtioReadOptions
             : throw new ArgumentOutOfRangeException(nameof(MaxObjects), value, "MaxObjects must be greater than zero.");
     }
 
-    /// <summary>The most JSON values (every object, array, string, number, boolean and null, at any depth) a document may hold. Default 3,000,000 (<see cref="DefaultMaxValues"/>); valid values are 1 to <see cref="long.MaxValue"/>, otherwise the setter throws <see cref="ArgumentOutOfRangeException"/>. Each value costs the native parser up to about 230 bytes, so the default keeps the whole parse near 1 GiB. A larger document raises <see cref="OtioException"/> with code <see cref="TooManyValuesCode"/>.</summary>
+    /// <summary>The most JSON values (every object, array, string, number, boolean and null, at any depth) a document may hold. Default 3,000,000 (<see cref="DefaultMaxValues"/>); valid values are 1 to <see cref="long.MaxValue"/>, otherwise the setter throws <see cref="ArgumentOutOfRangeException"/>. Each value costs the native parser up to about 230 bytes (about 650 MiB for 3,000,000 values; with the object limit also reached, about 1.1 GiB in all). A larger document raises <see cref="OtioException"/> with code <see cref="TooManyValuesCode"/>.</summary>
     public long MaxValues
     {
         get => maxValues;
@@ -88,7 +88,7 @@ public sealed record OtioReadOptions
             : throw new ArgumentOutOfRangeException(nameof(MaxValues), value, "MaxValues must be greater than zero.");
     }
 
-    /// <summary>The most parse work a document may cost: the sum, over every JSON value, of its nesting depth. The native parser copies each finished subtree into its parent at every nesting level, so deeply nested documents cost far more CPU than their size suggests, at about 0.25 microseconds per unit. Default 33,554,432 (<see cref="DefaultMaxWork"/>), about 8 seconds in the worst case; valid values are 1 to <see cref="long.MaxValue"/>, otherwise the setter throws <see cref="ArgumentOutOfRangeException"/>. A larger document raises <see cref="OtioException"/> with code <see cref="TooMuchWorkCode"/>.</summary>
+    /// <summary>The most parse work a document may cost: the sum, over every JSON value, of its nesting depth, plus the nesting depth for every 64 bytes of each string or key. The native parser copies each finished subtree into its parent at every nesting level, so deeply nested documents cost far more CPU than their size suggests, at about 0.1 to 0.25 microseconds per unit. Default 33,554,432 (<see cref="DefaultMaxWork"/>), about 8 seconds in the worst case (measured 5 to 8 seconds for nested dictionaries; byte-heavy strings are cheaper); valid values are 1 to <see cref="long.MaxValue"/>, otherwise the setter throws <see cref="ArgumentOutOfRangeException"/>. A larger document raises <see cref="OtioException"/> with code <see cref="TooMuchWorkCode"/>.</summary>
     public long MaxWork
     {
         get => maxWork;

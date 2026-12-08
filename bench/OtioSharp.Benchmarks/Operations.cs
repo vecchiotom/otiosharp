@@ -29,13 +29,7 @@ public static class Operations
 
     public const long ReadLimitBytes = 512L * 1024 * 1024;
 
-    public static OtioReadOptions OtioReadOptions { get; } = OtioSharp.OtioReadOptions.Default with
-    {
-        MaxBytes = ReadLimitBytes,
-        MaxObjects = 4_000_000,
-        MaxValues = 60_000_000,
-        MaxWork = 4_000_000_000,
-    };
+    public static OtioReadOptions OtioReadOptions { get; } = OtioSharp.OtioReadOptions.Default with { MaxBytes = ReadLimitBytes };
 
     public static Timeline ReadTimeline(string path) => (Timeline)OtioObject.ReadFile(path, OtioReadOptions);
 

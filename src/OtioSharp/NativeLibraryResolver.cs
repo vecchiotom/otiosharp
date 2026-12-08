@@ -71,7 +71,7 @@ internal static class NativeLibraryResolver
         var overrideDirectory = Environment.GetEnvironmentVariable("OTIOSHARP_NATIVE_DIR");
         if (!string.IsNullOrEmpty(overrideDirectory))
         {
-            yield return Path.Combine(overrideDirectory, fileName);
+            yield return Path.Combine(Path.GetFullPath(overrideDirectory), fileName);
         }
 
         yield return Path.Combine(AppContext.BaseDirectory, "runtimes", rid, "native", fileName);

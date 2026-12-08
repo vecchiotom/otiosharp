@@ -76,6 +76,11 @@ bool read_bounded_file(const char* utf8_path, std::string& content, otio_error* 
         set_error(error, OTIO_ERR_NOT_REGULAR_FILE, "path is not a regular file");
         return false;
     }
+    struct descriptor_guard
+    {
+        int value;
+        ~descriptor_guard() { ::close(value); }
+    } guard{descriptor};
     char buffer[65536];
     for (;;)
     {
@@ -85,12 +90,8 @@ bool read_bounded_file(const char* utf8_path, std::string& content, otio_error* 
         if (count <= 0)
             break;
         if (!append_bounded(content, buffer, static_cast<size_t>(count), error))
-        {
-            ::close(descriptor);
             return false;
-        }
     }
-    ::close(descriptor);
     return true;
 }
 
@@ -202,11 +203,8 @@ char* otio_write_string(const otio_object* object, int32_t indent, otio_error* e
     }
     try
     {
-        if (object_tree_too_deep(object->core.value))
-        {
-            set_error(error, OTIO_ERR_TOO_DEEP, "object tree is nested too deeply");
+        if (!tree_within_limits(object->core.value, error))
             return nullptr;
-        }
         otio::ErrorStatus status;
         std::string json = object->core.value->to_json_string(&status, nullptr, clamp_indent(indent));
         if (status.outcome != otio::ErrorStatus::OK)
