@@ -9,7 +9,7 @@ is included as a git submodule under native/OpenTimelineIO and is statically
 linked into the otiosharp_native library.
 
 OpenTimelineIO in turn bundles Imath (BSD-3-Clause) and RapidJSON (MIT); see
-their license files in the submodule for details.
+their license texts in THIRD-PARTY-NOTICES.txt, which ships in every package.
 
 OtioSharp is not affiliated with or endorsed by the Academy Software Foundation
 or the OpenTimelineIO project.

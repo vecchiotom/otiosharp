@@ -252,7 +252,7 @@ Packing needs the native library for every RID under `runtimes/<rid>/native` (CI
 
 ## License
 
-Apache-2.0. See [`LICENSE`](https://github.com/vecchiotom/otiosharp/blob/main/LICENSE) and [`NOTICE`](https://github.com/vecchiotom/otiosharp/blob/main/NOTICE).
+Apache-2.0. See [`LICENSE`](https://github.com/vecchiotom/otiosharp/blob/main/LICENSE) and [`NOTICE`](https://github.com/vecchiotom/otiosharp/blob/main/NOTICE). Licence texts of the bundled native components (OpenTimelineIO, Imath, RapidJSON) are in [`THIRD-PARTY-NOTICES.txt`](https://github.com/vecchiotom/otiosharp/blob/main/THIRD-PARTY-NOTICES.txt), which ships in every package.
 
 ## FCPXML adapter
 

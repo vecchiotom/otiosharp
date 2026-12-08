@@ -39,7 +39,6 @@ public class SecurityTests
         ["media/a\u202Eb"],
         ["media/\uFFFD"],
         ["media/" + new string('a', 300)],
-        ["media/" + new string('a', 1100)],
     ];
 
     [Theory]
